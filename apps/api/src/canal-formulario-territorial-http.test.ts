@@ -469,6 +469,46 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
       }
       expect(await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN), "ninguna dejó borrador").toBe(antes);
     });
+
+    /*
+     * `need.estimated_beneficiaries` es `integer`: una cifra que el JSON
+     * acepta y la columna no guarda llegaba a la base y volvía 500. El tope
+     * es el de la columna, medido por los dos lados; la carga por archivo
+     * aplica la misma regla (#470, C10).
+     */
+    it("B · una cantidad de personas afectadas que no cabe en la columna es 400 en estimatedBeneficiaries; la del tope justo se guarda", async () => {
+      const base = {
+        title: `${RUN} cifra grande`,
+        description: "texto",
+        communeCut: CUT_CHILLAN,
+        sectorCode: SECTOR_DEL_CASO,
+        contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
+        consent: true,
+      };
+      const antes = await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN);
+      const pasada = await postNeeds(SID_TERRITORIAL, { ...base, estimatedBeneficiaries: 2_147_483_648 });
+      expect(pasada.status).toBe(400);
+      const sobre = (await pasada.json()) as Sobre;
+      validarContraContrato("post", "/needs", 400, sobre);
+      expect(sobre.error?.details?.[0]?.field).toBe("estimatedBeneficiaries");
+      expect(await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN), "no deja borrador").toBe(antes);
+
+      const justa = await postNeeds(SID_TERRITORIAL, { ...base, estimatedBeneficiaries: 2_147_483_647 });
+      expect(justa.status).toBe(201);
+      const id = ((await justa.json()) as { id: string }).id;
+      creadas.push({ org: ORG_TERRITORIAL_CHILLAN, id });
+      const guardada = (
+        await enOrganizacion<{ n: number }>(
+          migrador,
+          ORG_TERRITORIAL_CHILLAN,
+          `SELECT estimated_beneficiaries AS n FROM need WHERE id = $1`,
+          [id],
+        )
+      ).rows[0];
+      expect(guardada!.n).toBe(2_147_483_647);
+    });
   });
 
   // ─────────────────────────────────────────── C · quien no es

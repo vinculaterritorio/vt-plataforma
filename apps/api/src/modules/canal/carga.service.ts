@@ -95,8 +95,9 @@ export interface ItemDelInformeDeLaCarga {
   motivo: string | null;
   needId: string | null;
   candidataDe: string | null;
-  /** Sólo aplica a las candidatas: la decisión humana es T024; al nacer,
-   *  'pendiente' (CHECK de la 0125). */
+  /** Sólo las candidatas de un lote aplicado: la decisión humana es T024; al
+   *  nacer, 'pendiente' (CHECK de la 0125). En las demás filas, y en las
+   *  candidatas de un ensayo, `null` (#470). */
   resolucion: ResolucionDeLaCandidata | null;
 }
 
@@ -166,10 +167,17 @@ const deCatalogo = (catalogo: readonly string[], que: string) =>
 
 const textoLibre = (v: string): { ok: true; valor: string } => ({ ok: true, valor: v });
 
-const enteroNoNegativo = (v: string): { ok: true; valor: number } | { ok: false; motivo: string } =>
-  /^\d+$/.test(v)
-    ? { ok: true, valor: Number(v) }
-    : { ok: false, motivo: "tiene que ser un número entero de cero o más" };
+/** `need.estimated_beneficiaries` es `integer`: una cifra mayor pasaba la fila
+ *  en ensayo y, aplicada, tumbaba la carga entera al escribir (#470). Es el
+ *  mismo tope que el del formulario (`need.service.ts`). */
+const TOPE_DE_PERSONAS_AFECTADAS = 2_147_483_647;
+
+const enteroNoNegativo = (v: string): { ok: true; valor: number } | { ok: false; motivo: string } => {
+  if (!/^\d+$/.test(v)) return { ok: false, motivo: "tiene que ser un número entero de cero o más" };
+  const n = Number(v);
+  if (n > TOPE_DE_PERSONAS_AFECTADAS) return { ok: false, motivo: `no puede pasar de ${TOPE_DE_PERSONAS_AFECTADAS}` };
+  return { ok: true, valor: n };
+};
 
 const coordenada = (min: number, max: number) =>
   (v: string): { ok: true; valor: number } | { ok: false; motivo: string } => {
@@ -579,14 +587,22 @@ export const obtenerInformeDeLaCarga = async (tx: Tx, ctx: RequestContext, id: s
       ),
     );
 
-    const items: ItemDelInformeDeLaCarga[] = filas.map((fila) => ({
-      numero: Number(fila.numero_fila),
-      resultado: String(fila.resultado) as ResultadoDeLaFila,
-      motivo: (fila.motivo as string | null) ?? null,
-      needId: (fila.need_id as string | null) ?? null,
-      candidataDe: (fila.candidata_de as string | null) ?? null,
-      resolucion: (fila.resolucion as ResolucionDeLaCandidata | null) ?? null,
-    }));
+    /* La columna nace 'pendiente' en TODAS las filas (0125). Sólo la candidata
+     * de un lote aplicado tiene algo que resolver; de las demás —creadas,
+     * rechazadas, y las candidatas de un ensayo (#470)— el informe no dice
+     * «pendiente» de lo que nadie puede resolver. */
+    const seResuelve = (resultado: ResultadoDeLaFila) => resultado === "candidata" && !lote!.ensayo;
+    const items: ItemDelInformeDeLaCarga[] = filas.map((fila) => {
+      const resultado = String(fila.resultado) as ResultadoDeLaFila;
+      return {
+        numero: Number(fila.numero_fila),
+        resultado,
+        motivo: (fila.motivo as string | null) ?? null,
+        needId: (fila.need_id as string | null) ?? null,
+        candidataDe: (fila.candidata_de as string | null) ?? null,
+        resolucion: seResuelve(resultado) ? ((fila.resolucion as ResolucionDeLaCandidata | null) ?? null) : null,
+      };
+    });
 
     return {
       importId: String(lote!.id),

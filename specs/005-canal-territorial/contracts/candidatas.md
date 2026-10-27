@@ -19,4 +19,4 @@ Candidatas `pendientes` con su contexto: fila cruda (columnas del formulario), e
 | `fusionar` | la candidata queda `fusionada` vinculada a `candidata_de`: nada se copia ni se borra; quien valida enriquece el borrador existente por el camino ordinario de edición (sólo en `draft`) |
 | `descartar` | la candidata queda `descartada`; si la fila era una necesidad distinta, se ingresa a mano por el formulario |
 
-**Errores**: 401 · 404 para quien no tiene mandato, para una candidatura que no existe o para la fila de un ensayo (las tres indistinguibles) · 409 si otra persona ya la resolvió.
+**Errores**: 401 · 404 para quien no tiene mandato, para una candidatura que no existe, para la fila de un ensayo o para una fila que no es candidata —creada o rechazada— (indistinguibles entre sí) · 409 si otra persona ya la resolvió.

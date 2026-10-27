@@ -107,16 +107,16 @@ carga_id      uuid NOT NULL REFERENCES canal_carga(id)
 numero_fila   integer NOT NULL
 columnas      jsonb NOT NULL              -- la fila cruda parseada (columnas del formulario); PII bajo RLS
 resultado     text NOT NULL CHECK (resultado IN ('creada','rechazada','candidata'))
-motivo        text                        -- por qué se rechazó (falta comuna/texto/correo, comuna no en catálogo, sector desconocido, sin organización territorial para la comuna…)
+motivo        text                        -- por qué se rechazó (falta comuna/texto/correo, comuna no en catálogo, sector desconocido, sin organización territorial para la comuna…), o de qué fila del archivo es repetida (#470)
 need_id       uuid REFERENCES need(id)               -- borrador creado
-candidata_de  uuid REFERENCES need(id)               -- borrador existente con el que choca (misma comuna + mismo sector)
+candidata_de  uuid REFERENCES need(id)               -- borrador con el que choca (misma comuna + mismo sector): el que ya existía o el que creó una fila anterior del archivo; NULL en ensayo si es de una fila del archivo (#470)
 resolucion    text NOT NULL DEFAULT 'pendiente'
               CHECK (resolucion IN ('pendiente','fusionada','descartada'))
 resuelta_por  uuid REFERENCES vt_identity(id)
 resuelta_en   timestamptz
 ```
 
-RLS en ambas: dueño el inquilino de la organización validadora (más plataforma), igual que el resto del dominio. Con `resultado` + `resolucion` se computa el informe que SC-004 exige: `creadas + rechazadas + candidatas = filas del archivo`.
+RLS en ambas: dueño el inquilino de la organización validadora (más plataforma), igual que el resto del dominio. Con `resultado` + `resolucion` se computa el informe que SC-004 exige: `creadas + rechazadas + candidatas = filas del archivo`. La columna nace `'pendiente'` en **todas** las filas; el informe sólo la devuelve de las candidatas de un lote aplicado, que son las únicas que se resuelven, y en las demás dice `null` (#470).
 
 ## Transiciones de estado de need (lo que este canal añade)
 

@@ -339,7 +339,9 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       const candidata = informe.items[2]!;
       expect(candidata.resultado).toBe("candidata");
       expect(candidata.candidataDe).toBe(borradorExistente);
-      expect(candidata.resolucion).toBe("pendiente");
+      // Desde #470 la candidata de un ensayo no se resuelve (su fila no se
+      // cargó): el informe no la llama «pendiente». La del lote aplicado, sí (C9).
+      expect(candidata.resolucion).toBeNull();
       expect(candidata.needId).toBeNull();
     });
   });
@@ -660,7 +662,7 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       expect(segunda.resultado).toBe("candidata");
       // En ensayo no hay borrador que nombrar: el motivo dice de qué fila.
       expect(segunda.candidataDe).toBeNull();
-      expect(segunda.motivo).toContain("fila 1");
+      expect(segunda.motivo).toBe("Misma comuna y sector que la fila 1 de este archivo.");
       expect(await contarNecesidadesDeChillan(), "el ensayo sigue sin escribir").toBe(antes);
     });
 
@@ -691,6 +693,8 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       expect(deEnsayo.map((i) => i.resultado), "el ensayo dice lo que hará la carga").toEqual(
         deAplicado.map((i) => i.resultado),
       );
+      expect(deEnsayo.map((i) => i.motivo), "y por el mismo motivo").toEqual(deAplicado.map((i) => i.motivo));
+      expect(deAplicado[4]!.motivo).toBe("Misma comuna y sector que la fila 1 de este archivo.");
       expect([ensayo.creadas, ensayo.rechazadas, ensayo.candidatas]).toEqual([
         aplicado.creadas,
         aplicado.rechazadas,
@@ -701,6 +705,50 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       expect(deAplicado[2]!.candidataDe).toBe(creada!.needId);
       expect(deAplicado[4]!.candidataDe).toBe(creada!.needId);
       expect(deAplicado[3]!.candidataDe).toBe(borradorExistente);
+
+      // El informe sólo dice «pendiente» de lo que se puede resolver: una
+      // candidata de un lote aplicado. La columna nace 'pendiente' en todas
+      // las filas (0125); una creada, una rechazada o la candidata de un
+      // ensayo no tienen nada que resolver.
+      expect(deEnsayo.map((i) => i.resolucion)).toEqual([null, null, null, null, null]);
+      expect(deAplicado.map((i) => i.resolucion)).toEqual([null, null, "pendiente", "pendiente", "pendiente"]);
+    });
+
+    /*
+     * #470, criterio 2, por otra puerta: `need.estimated_beneficiaries` es
+     * `integer`. Una cifra que la regla de la fila aceptaba y la columna no
+     * guarda salía `creada` en el ensayo y, aplicada, tumbaba la carga entera
+     * con un 500. El tope es el de la columna, medido por los dos lados.
+     */
+    it("C10 · una cantidad de personas afectadas que no cabe en la columna se rechaza igual en ensayo y aplicado; la del tope justo pasa", async () => {
+      const csv = [
+        `${CABECERA};estimatedBeneficiaries`,
+        `16101;juventud;${RUN} Pasado del tope;Una cifra que la columna no guarda;${CORREO};true;${SEGMENTO};2147483648`,
+        `16101;juventud;${RUN} Tope justo;La mayor cifra que la columna guarda;${CORREO};true;${SEGMENTO};2147483647`,
+      ].join("\n");
+
+      const ensayo = await postImports(SID_VALIDADOR, csv);
+      expect(ensayo.status).toBe(200);
+      const deEnsayo = (await ensayo.json()) as ResumenDeLaCarga;
+      lotes.push(deEnsayo.importId);
+      const aplicado = await postImports(SID_VALIDADOR, csv, true);
+      expect(aplicado.status, "aplicar no tumba la carga").toBe(200);
+      const deAplicado = (await aplicado.json()) as ResumenDeLaCarga;
+      lotes.push(deAplicado.importId);
+
+      const filasDe = async (id: string) =>
+        ((await (await getInforme(SID_VALIDADOR, id)).json()) as { items: ItemDelInforme[] }).items;
+      const filasDelEnsayo = await filasDe(deEnsayo.importId);
+      const filasAplicadas = await filasDe(deAplicado.importId);
+      const justa = filasAplicadas[1]!;
+      if (justa.needId) creadas.push(justa.needId);
+
+      for (const filas of [filasDelEnsayo, filasAplicadas]) {
+        expect(filas[0]!.resultado).toBe("rechazada");
+        expect(filas[0]!.motivo).toContain("personas afectadas");
+        expect(filas[1]!.resultado, "el tope justo no se rechaza").not.toBe("rechazada");
+      }
+      expect(filasDelEnsayo.map((i) => [i.resultado, i.motivo])).toEqual(filasAplicadas.map((i) => [i.resultado, i.motivo]));
     });
   });
 

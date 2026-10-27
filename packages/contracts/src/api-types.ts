@@ -410,14 +410,21 @@ export interface ResumenDeLaCargaDelCanal {
 export interface ItemDelInformeDeLaCarga {
   nroFila: number;
   resultado: ResultadoDeLaCarga;
-  /** Por qué se rechazó; `null` en creadas y candidatas. */
+  /** Por qué se rechazó, o de qué fila del mismo archivo es repetida
+   *  («Misma comuna y sector que la fila N de este archivo.», en los dos
+   *  modos, #470); `null` en las creadas y en las candidatas de un borrador
+   *  que ya existía. */
   motivo: string | null;
   /** El borrador creado; `null` en ensayo (no se escribe) y en rechazadas. */
   needId: string | null;
-  /** El borrador existente con el que chocó (misma comuna + mismo sector, Q3=A). */
+  /** El borrador con el que chocó (misma comuna + mismo sector, Q3=A): el que
+   *  ya existía, o el que creó la fila anterior del mismo archivo. En ensayo
+   *  esa fila no escribe, así que la repetida del archivo trae `null` y el
+   *  motivo nombra la fila (#470). */
   candidataDe: string | null;
-  /** Sólo las candidatas: la decisión humana (fusionar/descartar) la construye
-   *  T024; al nacer, 'pendiente'. */
+  /** Sólo las candidatas de un lote APLICADO: 'pendiente' hasta que alguien
+   *  la resuelve (T024). `null` en creadas, rechazadas y en las candidatas de
+   *  un ensayo, que no se resuelven (#470). */
   resolucion: "pendiente" | "fusionada" | "descartada" | null;
 }
 

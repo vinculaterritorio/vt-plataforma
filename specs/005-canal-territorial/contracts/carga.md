@@ -25,7 +25,11 @@
 
 En modo ensayo, la regla 4 no escribe: reporta qué se crearía. Las candidatas se evalúan igual en ambos modos (no dependen de escribir).
 
-Eso incluye las filas del **mismo archivo** (#470): una fila con la misma organización, comuna y sector que otra anterior del archivo que fue `creada` es `candidata` en los dos modos. Aplicando, `candidata_de` es el borrador que creó esa fila; en ensayo no existe todavía, así que va vacío y el motivo nombra la fila («Misma comuna y sector que la fila N de este archivo»). Antes, el ensayo de un archivo de 400 filas que aplicado crea 6 decía `creadas: 400`.
+Eso incluye las filas del **mismo archivo** (#470): una fila con la misma organización, comuna y sector que otra anterior del archivo que fue `creada` es `candidata` en los dos modos. En los dos modos el motivo nombra la fila («Misma comuna y sector que la fila N de este archivo.»), así que ensayo y aplicado dan el mismo `resultado` y el mismo `motivo` fila a fila. Aplicando, `candidata_de` es el borrador que creó esa fila; en ensayo no existe todavía, así que va vacío. Antes, el ensayo de un archivo de 400 filas que aplicado crea 6 decía `creadas: 400`.
+
+Por lo mismo, una fila que el ensayo da por buena no puede tumbar la carga al aplicarla: `estimatedBeneficiaries` llega a una columna `integer`, y una cifra mayor que 2147483647 es `rechazada` con su motivo en los dos modos (antes, el ensayo la daba por `creada` y aplicar respondía 500 sin cargar nada).
+
+En el informe (`GET /canal-territorial/imports/:id`), `resolucion` sólo tiene valor en las candidatas de un lote aplicado; en las demás filas, y en las candidatas de un ensayo, es `null`.
 
 **Response 200/201**:
 

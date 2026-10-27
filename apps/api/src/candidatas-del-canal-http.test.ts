@@ -545,6 +545,8 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
       expect(alta.status).toBe(201);
       creadas.push(((await alta.json()) as { id: string }).id);
 
+      const totalAntes = ((await (await getCandidatas(SID_VALIDADOR)).json()) as { total: number }).total;
+
       // Una candidata contra la base y otra dentro del archivo (juventud no
       // tiene borrador en este fichero).
       const ensayo = await pedir("/canal-territorial/imports", SID_VALIDADOR, {
@@ -567,6 +569,9 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
       const lista = (await (await getCandidatas(SID_VALIDADOR)).json()) as { items: Candidata[]; total: number };
       expect(lista.items.filter((i) => i.lote.importId === resumen.importId)).toEqual([]);
       expect(lista.items.every((i) => i.lote.ensayo === false), "la cola sólo trae lotes aplicados").toBe(true);
+      // Los ficheros corren uno tras otro (fileParallelism: false): nada más
+      // añade candidatas entre las dos lecturas.
+      expect(lista.total, "y el conteo tampoco cuenta el ensayo").toBe(totalAntes);
 
       const delEnsayo = await enElCanal<{ id: string }>(
         migrador,
@@ -578,6 +583,27 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
       for (const { id } of delEnsayo) {
         const res = await postResolucion(SID_VALIDADOR, id, "fusionar");
         expect(res.status, id).toBe(404);
+        expect(sinCorrelacion(await res.json())).toBe(cuerpoInexistente);
+      }
+    });
+
+    /*
+     * Toda fila nace con `resolucion = 'pendiente'` (0125), también las
+     * creadas y las rechazadas. Sin exigir `resultado = 'candidata'`, resolver
+     * una de ésas respondía 409 «ya fue resuelta», que era falso: no había
+     * nada que resolver.
+     */
+    it("E2 · una fila creada o rechazada de un lote aplicado no es una candidata: resolverla es el 404 de una inexistente", async () => {
+      const filas = await enElCanal<{ id: string; resultado: string }>(
+        migrador,
+        `SELECT id, resultado FROM canal_carga_fila WHERE carga_id = $1 AND resultado <> 'candidata' ORDER BY numero_fila`,
+        [importIdDeLaCarga],
+      );
+      expect(filas.map((f) => f.resultado), "la primera carga trae una de cada").toEqual(["creada", "rechazada"]);
+      const cuerpoInexistente = sinCorrelacion(await (await postResolucion(SID_VALIDADOR, UUID_INEXISTENTE, "fusionar")).json());
+      for (const { id, resultado } of filas) {
+        const res = await postResolucion(SID_VALIDADOR, id, "descartar");
+        expect(res.status, resultado).toBe(404);
         expect(sinCorrelacion(await res.json())).toBe(cuerpoInexistente);
       }
     });

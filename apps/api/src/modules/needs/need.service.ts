@@ -292,6 +292,9 @@ const VISIBILIDADES_DESEADAS = ["private", "ecosystem", "public"] as const;
  *  módulo no importa el interior del canal (ADR-001). */
 const BENEFICIARIOS_DEL_CANAL = ["personas", "familias", "organizaciones", "territorio"] as const;
 const URGENCIAS_DEL_CANAL = ["baja", "media", "alta"] as const;
+/** `need.estimated_beneficiaries` es `integer`: una cifra mayor llegaba a la
+ *  base y volvía 500. El mismo tope está en `carga.service` (#470). */
+const TOPE_DE_PERSONAS_AFECTADAS = 2_147_483_647;
 const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CAMPOS_DEL_CANAL_VACIOS = {
@@ -331,11 +334,13 @@ function validarCamposDelCanal(input: NeedDraftInput): {
   }
   if (
     input.estimatedBeneficiaries != null &&
-    (!Number.isInteger(input.estimatedBeneficiaries) || input.estimatedBeneficiaries < 0)
+    (!Number.isInteger(input.estimatedBeneficiaries) ||
+      input.estimatedBeneficiaries < 0 ||
+      input.estimatedBeneficiaries > TOPE_DE_PERSONAS_AFECTADAS)
   ) {
     throw new DomainError(
       ErrorCodes.VALIDATION_FAILED,
-      "La cantidad de personas afectadas tiene que ser un número entero de cero o más, y no se guardó nada. Revísala.",
+      `La cantidad de personas afectadas tiene que ser un número entero entre 0 y ${TOPE_DE_PERSONAS_AFECTADAS}, y no se guardó nada. Revísala.`,
       [{ field: "estimatedBeneficiaries" }],
     );
   }
