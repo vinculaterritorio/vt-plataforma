@@ -302,6 +302,9 @@ describe("serie de la organización (#424)", () => {
     expect(comparacion).not.toHaveBeenCalled();
   });
 
+  // Rama DEFENSIVA, inalcanzable hoy: indicator_measurement.value es NOT NULL
+  // (0015) y el API hace Number(r.value). Esta prueba vigila que un null futuro
+  // no se pinte como 0; no cubre un caso que llegue hoy (CONTRA, 27-10-2026).
   it("un valor ausente se lee «sin dato» y no como 0", async () => {
     serie.mockResolvedValue([fila(null)]);
     definiciones.mockResolvedValue([def() as never]);
