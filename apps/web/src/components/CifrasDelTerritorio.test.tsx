@@ -20,15 +20,28 @@ import {
   type TerritorialIndicatorCell,
   type TerritorialIndicators,
 } from '@/services/cifrasDelTerritorio';
+import { getComparison } from '@/services/indicator-catalog';
 
 expect.extend(toHaveNoViolations);
 
 vi.mock('@/services/cifrasDelTerritorio', () => ({ obtenerCifrasDelTerritorio: vi.fn() }));
+vi.mock('@/services/indicator-catalog', () => ({ getComparison: vi.fn() }));
 
 let claveDeContexto = 'm-1';
 vi.mock('@/contexts/clave-de-contexto', () => ({ useClaveDeContexto: () => claveDeContexto }));
 
 const pedir = vi.mocked(obtenerCifrasDelTerritorio);
+const comparar = vi.mocked(getComparison);
+
+const comparacionVacia = {
+  code: 'M-03',
+  periodStart: '2026-09-01',
+  periodEnd: '2026-10-31',
+  rows: [] as { organizationId: string; organizationName: string; value: number | null; sampleSize: number | null }[],
+  hiddenBySmallN: 0,
+  ranked: false,
+  threshold: 5,
+};
 
 const AVISO = 'Fórmulas en propuesta (P-03): no es un resultado atribuible.';
 
@@ -74,6 +87,7 @@ const error = (status: number, message: string, code?: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   claveDeContexto = 'm-1';
+  comparar.mockResolvedValue(comparacionVacia);
 });
 
 describe('CifrasDelTerritorio — la tabla', () => {
@@ -255,7 +269,62 @@ describe('CifrasDelTerritorio — teclado y axe', () => {
     pedir.mockResolvedValue(datos({ celdas: [] }));
     const b = render(<CifrasDelTerritorio />);
     await screen.findByRole('heading', { name: /Todavía no hay cifras/ });
+    await screen.findByText(/No hay organizaciones que se puedan comparar/);
     expect(await axe(b.container)).toHaveNoViolations();
+  });
+});
+
+describe('comparación entre organizaciones (#424)', () => {
+  const bloque = async () =>
+    (await screen.findByRole('heading', { name: /Comparación entre organizaciones/ })).closest('section')!;
+
+  it('pide la comparación del primer indicador y pinta la fila', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockResolvedValue({
+      ...comparacionVacia,
+      rows: [{ organizationId: 'o-1', organizationName: 'Agrícola Las Vegas', value: 3, sampleSize: 6 }],
+    });
+    render(<CifrasDelTerritorio />);
+    expect(await screen.findByText('Agrícola Las Vegas: 3')).not.toBeNull();
+    expect(comparar).toHaveBeenCalledWith('M-03', '2026-09-01', '2026-10-31');
+  });
+
+  it('sin filas no dibuja un cero', async () => {
+    pedir.mockResolvedValue(datos());
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(await within(zona).findByText(/No hay organizaciones que se puedan comparar/)).not.toBeNull();
+    expect(within(zona).queryByText('0')).toBeNull();
+  });
+
+  it('un valor ausente se lee «sin dato»', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockResolvedValue({
+      ...comparacionVacia,
+      rows: [{ organizationId: 'o-1', organizationName: 'Cooperativa', value: null, sampleSize: null }],
+    });
+    render(<CifrasDelTerritorio />);
+    const fila = await screen.findByText(/Cooperativa: sin dato/);
+    expect(fila.textContent).not.toMatch(/:\s*0$/);
+  });
+
+  it('un 403 muestra el aviso de quien no observa y no un cero', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockRejectedValue(error(403, 'No.', 'VT_AUTH_FORBIDDEN'));
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(await within(zona).findByText(/gobierno regional que observa su región/)).not.toBeNull();
+    expect(within(zona).queryByText('0')).toBeNull();
+  });
+
+  it('sin contexto, VT_CONTEXT_INVALID no inventa cifras', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockRejectedValue(error(403, 'Elige una organización.', 'VT_CONTEXT_INVALID'));
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(await within(zona).findByText(/Elige un contexto de trabajo/)).not.toBeNull();
+    expect(within(zona).queryByText('0')).toBeNull();
+    expect(within(zona).queryByText('Agrícola Las Vegas: 3')).toBeNull();
   });
 });
 
