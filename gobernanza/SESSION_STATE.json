@@ -1,6 +1,32 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "CIERRE DE JORNADA 2026-10-30 (L-253 + L-254) · L-254: riesgo braces renovado interinamente al 2026-11-16; HALLAZGO — el paso de auditoría de dependencias está ROJO en main desde el 23-10 por 4 highs sin triar (vite y zod de dev; body-parser y multer RUNTIME del API vía @nestjs/platform-express); triaje 002 archivado en definicion/99_Historico. Producción al día (L-252): migraciones 0099–0127 y API c7381213, 57/57 rutas, el 404 del dueño es 401. #467 medida y abierta (L-251, pide P-27). railway CLI autenticado y clave railway_deploy persisten en esta máquina. Pendiente del dueño: #469, cierres #391/#404/#332, P-04, #348, I-32/I-35, P-27, acceso bot→Vercel, evidencia de #335, triaje de los 4 high",
+ "actualizado": "CIERRE DE SESIÓN 2026-10-30 (L-253 + L-254 + L-255) · PRÓXIMA APERTURA: lunes 2026-11-02 — AL ARRANQUE presentar al dueño el checklist completo del campo «pendientes_arranque_2026_11_02» (cierres #469/#391/#404/#332/#335, acceso bot→Vercel, P-27, cuenta #348, triaje de los 4 highs, P-04, #355, #351 S3, ratificar I-32/I-35 y braces, destino #466/#464/PR #471). Producción al día (L-252): migraciones 0099–0127 y API c7381213, 57/57 rutas. #467 medida y abierta (L-251, pide P-27). railway CLI autenticado y clave railway_deploy persisten en esta máquina. Sin construcción en curso; WIP=1 libre.",
+ "pendientes_arranque_2026_11_02": {
+  "instruccion": "PRÓXIMA APERTURA (lunes 2026-11-02): lo PRIMERO es presentar al dueño este checklist completo y pedirle que decida por dónde empezar. Nada de esto se trabaja sin su luz verde; WIP=1. Todo está medido: cierres en gobernanza/LEDGER.md (L-249 a L-255) y actas del concilio del 15-10.",
+  "cierres_rapidos": [
+   "#469 — verificar en producción (el alta y la lectura del tipo territorial ya corren en prod: 3d16fc06 está dentro de c7381213) y cerrar",
+   "#391, #404, #332 — cerrar con bloque «## Evidencia» (redactable por el agente a petición); el gate check-cierres los exige",
+   "#335 — añadir «## Evidencia» y responder las 8 preguntas del §8 del diseño (punto 2.2)",
+   "Acceso del bot a Vercel — origen del rojo del vigía"
+  ],
+  "decisiones_negocio": [
+   "P-27 (Gemini de pago / Vertex): destraba #467 (cola p95 del nivel gratuito) y #291 (producción manda el texto real de las necesidades al nivel gratuito; interina L-174 sin ratificar)",
+   "#348 — dar la cuenta de prueba de producción (organización aislada, excluida de métricas, sin datos reales; especificación del concilio D5): habilita el smoke autenticado de las 6 rutas y el primer ingreso real de una persona",
+   "P-04 — ¿quién postula a prácticas? (¿existe el actor «estudiante» y con qué base legal NNA?; la vía «la universidad postula a nombre de la estudiante» exige finalidad escrita en data/privacidad.md y la 0111 en producción)",
+   "#355 — qué organización real es el gobierno regional (destraba #331 y el resto de #332; I-29 retiene filas hasta que exista)",
+   "#351 S3 — ¿el operador puede proponerse, invitarse y aceptarse a sí mismo? (hoy «sin regla por ahora», opción B con texto y bitácora)",
+   "Ratificar I-32 e I-35 (interinas del concilio del 15-10) y la renovación de braces al 2026-11-16 (L-254, segunda renovación interina)"
+  ],
+  "seguridad": [
+   "Triaje de los 4 highs de pnpm audit — el paso está ROJO en main desde el 23-10 (L-254): body-parser 1.20.4→1.20.9 y multer 2.3.0→2.5.0 (RUNTIME del API vía @nestjs/platform-express), zod 4.5.4→4.6.6 y vite 7.3.6→7.3.7 (dev). Decidir uno a uno: subir versión o aceptar con registro y fecha en RIESGOS_ACEPTADOS.json. Con luz verde, el agente prepara la propuesta de upgrade con puerta completa"
+  ],
+  "destino_abiertas": [
+   "#467 — ¿cerrar en la rama «señal» (señal inmediata + p50 3,1 s dentro de franja) o exigir el p95 (= P-27)?",
+   "#466 — ¿cerrar como «evaluado: hoy nada necesita cola» fijando un umbral de re-evaluación, o encargar el vt-worker por adelantado?",
+   "#464 — ¿financiar la búsqueda semántica (épica: embeddings + índice + acreditación) o reescribir/descartar el criterio VT-NFR-PERF-004?",
+   "PR #471 — ¿mezclar a main las pantallas de #314 (#422–#428, 9 hallazgos del CONTRA ya arreglados, sin reviews, 64 ficheros) o pedir concilio primero?"
+  ]
+ },
  "previo_2026-10-30": "2026-10-30 noche (L-252 · PRODUCCIÓN ACTUALIZADA por orden expresa del dueño: migraciones 0099–0127 aplicadas (114/114, conteos intactos) y API desplegada c7381213; las 6 rutas rotas se sirven, 57/57; el 404 de /regional-observation/indicators es ahora 401 con sesión inválida. Respaldo en ~/.vinculaterritorio/respaldos/ sha256 25bad83d. Quedan 2 rojos ajenos: #335 sin '## Evidencia' y el chequeo Vercel del vigía)",
  "rama": "main",
  "sha": "c7381213",
