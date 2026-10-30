@@ -1,14 +1,14 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "2026-10-30 (L-250 · auditoría funcional pedida por el dueño; main verificado desplegable: 57/57 rutas, 160/160 HTTP, 56/56 SQL; API de producción 344 commits atrás sin desplegar)",
+ "actualizado": "2026-10-30 noche (L-251 · #467 medida con proveedor real en el stack local: señal inmediata acreditada; primer resultado útil p50 3 088 ms dentro de la franja ~5–8 s y p95 15 034 ms fuera por la cadena de respaldo del nivel gratuito de Gemini; issue abierta con evidencia, pide proveedor estable P-27)",
  "rama": "main",
- "sha": "9ef1a8637b5bf445047a76a4ff44d55cee79cafc",
+ "sha": "eabdf40d",
  "pr": null,
- "modulo_en_curso": "Sin construcción en curso. Del dueño: empujar a origin/main 558f5d20+9ef1a863 (docs operaciones y gobernanza) y ejecutar el despliegue desde su máquina (respaldo → paso 0 → ensayo sobre copia → migrar 0099–0127 → scripts/desplegar-api.sh → pnpm vigilar); cerrar #391, #404 y #332; P-04 (#314 g2); cuenta de prueba (#348); ratificar I-32/I-35. Local: stack reconstruido sobre el volumen canónico vt_postgres_data; vt_ci (114 migraciones + seed-dev + indicadores-propuestos) sirve las suites.",
- "fase_actual": "Auditoría funcional del 30-10 sobre main (cce71288 + 2 commits docs): producción sirve el API 15142f0b (14-10), 344 commits atrás, y no da 6 de las 57 rutas de main (/canal-territorial/borradores, /canal-territorial/candidatas, /territorio/sectores, /network/by-region, /regional-observation/challenges, /regional-observation/indicators); la web está al día en Vercel. Medido en local: sonda 57/57; 9 suites HTTP de esas rutas 160/160 sobre vt_ci; 56/56 suites SQL con la invocación de la puerta; humo web 307→/login y proxy 401.",
+ "modulo_en_curso": "Sin construcción en curso. Medido hoy: #467 (L-251, instrumento reproducible scripts/medir-asistencia-ia.mjs + dos corridas + diagnóstico por ai_interaction; no cerrada). Del dueño: ejecutar el despliegue desde su máquina (orden en L-250), verificación de #469 (construida y acreditada el 23-10 en main), cierre de #391, #404 y #332, P-04 (#314 g2), cuenta de prueba (#348), ratificar I-32/I-35, P-27 (re-medir #467 y desbloquea la IA en producción). Local: stack levantado sobre el volumen canónico vt_postgres_data; el API sirve la base vt y vt_ci sirve las suites (ambas a 114 migraciones, hasta la 0127).",
+ "fase_actual": "NFR de Gate 9: #467 medida el 30-10 sobre el stack local con proveedor real (corrida 1: 12 muestras, p50 3 088 ms, p95 15 034 ms; corrida 2: 7 muestras ≤ 6 089 ms y un cierre 503 no_disponible a los 20 006 ms). La cola del p95 es la cadena de respaldo del nivel gratuito (503/timeout en 4-5 modelos, linaje en ai_interaction), no lentitud del producto; la señal de la interfaz es inmediata (role=status, aria-busy). Issue abierta: el p95 pide proveedor estable (P-27) o decisión de aceptar la rama de la señal. Resto de abiertas: #469 (construida y acreditada el 23-10; verificación del dueño), #466 (decisión humana: qué operación es «larga»), #464 (búsqueda semántica no construida, épica).",
  "wip": 1,
  "bounded_loop_max": 3,
- "estado_fase": "Producción sin cambios (30-10, L-250): API aún en 15142f0b; base con 84 recibos al 20-10; ni migraciones ni despliegue ejecutados desde la máquina del auditor (sin railway ni ssh vt-pg). pnpm vigilar del 30-10: 3 comprobaciones en rojo (API 66 ficheros atrás de main; 6 de 57 rutas ausentes; #335 cerrada sin bloque «## Evidencia»). La Secretaría Técnica es operador con 3 gestor_regional (#359). NO MEDIDO: el comportamiento con una sesión real (#348, cuenta de prueba).",
+ "estado_fase": "Producción sin cambios (30-10, noche): API aún en 15142f0b; la orden de despliegue sigue siendo de la máquina del dueño (L-250). Sesión de retoma: stack local levantado (vt sirve al API, vt_ci a las suites, ambas 114 migraciones); #467 medida con proveedor real y quedó abierta con evidencia (L-251); #469 sigue esperando la verificación del dueño; #358 cerrada (la sesión paralela lucid-gates no tenía nada que detener). Las cuatro issues abiertas son #469, #467, #466 y #464.",
  "fuentes": [
   "gobernanza/LEDGER.md",
   "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -24,14 +24,16 @@
   "items_observados": 314,
   "evidencia": "Medición en vivo 2026-10-13 (Project 1: 298 Done, 4 In progress, 12 Todo; 15 abiertas en repo)",
   "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso",
-  "items_detalle": "314 ítems: 298 Done, 4 In progress, 12 Todo. Abiertas en el repositorio, 15: #5, #307, #314, #329, #331, #332, #335, #348, #350, #351, #352, #353, #355, #357, #358.",
+  "items_detalle": "Re-medido el 30-10 en el repo: abiertas, 4 (#469, #467, #466, #464). Las 15 que registraba este estado al 13-10 (#5, #307, #314, #329, #331, #332, #335, #348, #350, #351, #352, #353, #355, #357, #358) están cerradas. El conteo del tablero Project 1 no se re-midió.",
   "issues": {
-   "total": 225,
-   "abiertas": 15,
-   "cerradas": 210
+   "total": 294,
+   "abiertas": 4,
+   "cerradas": 290
   }
  },
  "hallazgos_verificados": [
+  "2026-10-30 (L-251): #467 medida en el stack local con proveedor real (instrumento scripts/medir-asistencia-ia.mjs, commit eabdf40d): corrida 1 p50 3 088 ms / p95 15 034 ms; corrida 2 ≤ 6 089 ms + 503 no_disponible a 20 006 ms. La cola p95 es la cadena de respaldo del nivel gratuito de Gemini (linaje ai_interaction), no el producto; la señal de interfaz es inmediata. Trazabilidad actualizada (barrido verde, 0 sin trazar). Issue comentada, NO cerrada (pide P-27 o decisión de señal).",
+  "2026-10-30: retoma de sesión — main = origin/main; #469 ya estaba construida y acreditada el 23-10 (feat 3d16fc06 + 3 commits; queda la verificación del dueño); #358 cerrada. Abiertas reales: #469, #467, #466, #464. El API del stack local sirve la base vt y vt_ci sirve las suites; ambas a 114 migraciones.",
   "2026-10-30 (L-250): los errores en rojo de /territorio/cifras y /red en producción son el API sin desplegar (15142f0b, 344 commits atrás de main; 6 de 57 rutas ausentes), no un defecto de código; main verificado desplegable en local (57/57 rutas, 160/160 HTTP de las rutas rotas, 56/56 suites SQL, 114 migraciones limpias). Commits locales 558f5d20 (runbook 0118–0127) y 9ef1a863 (LEDGER L-250).",
   "2026-10-14 (L-221, L-222): #364, #363, #357 (I-19 ratificada por orden de cierre), #359 (ST → operador en producción) y #351 cerradas y desplegadas; 0096, 0098 y 0095 aplicadas en producción con ensayo sobre copia fiel.",
   "2026-10-14 (L-218 a L-220): 0094 aplicada en producción; #360 y #361 cerradas; acta gobernanza/gates/CONCILIO_2026-10-14_ACTA.md; PR #362 cerrado y rescatado en la etiqueta rescate/pr362-lucid-gates-20261014 (inventario de #332a, LEARN-069 y la prueba de control de #360 integrados).",
@@ -51,15 +53,10 @@
   "LEDGER: numeración no monótona (L-145, L-050…L-054, L-059, L-146) e IDs repetidos (L-156, L-157), ya explicados en L-158. Es de sólo añadir: no se corrige."
  ],
  "siguientes": [
-  352,
-  353,
-  358,
-  355,
-  331,
-  332,
-  314,
-  335,
-  348
+  469,
+  467,
+  466,
+  464
  ],
  "bloqueos": [
   "#355: qué organización real es el gobierno regional (dueño); de esto dependen #331 y el resto de #332.",
@@ -67,7 +64,7 @@
   "S3 de #351: ¿el operador puede proponerse, invitarse y aceptarse a sí mismo? (dueño; hoy «sin regla»).",
   "#348: cuenta de prueba de producción (dueño).",
   "#335 2.2: las 8 preguntas del §8 del diseño (dueño).",
-  "Otra sesión trabaja en paralelo en claude/lucid-gates-58krcc (#358): decidir si se detiene."
+  "P-27 (Gemini pago / Vertex): bloquea la re-medición de #467 y el uso serio de la IA en producción."
  ],
  "invariantes": {
   "definicion_solo_lectura": true,
@@ -892,5 +889,5 @@
    "siguiente": "#284/#285 (rama sin integrar, 65 commits detrás), #286 y #290."
   }
  ],
- "siguientes_nota": "Construibles sin decisión del dueño, en orden. El resto de las abiertas depende de él (checklist en #7) o es épica."
+ "siguientes_nota": "Sin construcción desbloqueada: las cuatro abiertas son #469 (espera la verificación del dueño), #467 (medida el 30-10; pide proveedor estable P-27 o decisión de producto sobre la rama de la señal), #466 (decisión humana: qué operación es «larga») y #464 (búsqueda semántica, épica). El resto depende del dueño (checklist en #7)."
 }
