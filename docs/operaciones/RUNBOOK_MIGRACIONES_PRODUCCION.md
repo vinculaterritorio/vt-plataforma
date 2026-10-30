@@ -735,6 +735,48 @@ para este runbook). Ninguna ruta del API escribe una columna que la 0106
 cierre (`need.service.ts`: alta y guardado; `tools/conciliar-territorio.ts`) ni
 borra necesidades o desafíos.
 
+## De la 0118 a la 0127: el canal territorial (#005)
+
+> Añadido el 30-10-2026, tras la auditoría funcional que halló 6 rutas de
+> `main` ausentes en producción por el API sin desplegar (#70). Este runbook
+> cubría la ventana hasta la 0117; el canal territorial llegó después y su
+> paso de aplicación no estaba escrito.
+
+**Qué son.** Las diez del canal territorial de ingesta
+(`specs/005-canal-territorial`): el quinto tipo de organización
+(0118), las columnas del canal en `need` (0119), el registro por una empresa
+O una territorial (0120), el catálogo de los seis sectores (0121), la tabla
+del mandato del validador (0122), la idempotencia del alta (0123), el alcance
+de validación (0124), la carga por planilla (0125), la resolución única de la
+candidata (0126) y la dueña sin `visibility` ni mudanza congelada (0127).
+
+**No migran datos de negocio, y por eso no tienen paso 0 propio.** Ninguna
+lee ni reescribe filas existentes: crean catálogos sin RLS (`need_sector`,
+`canal_validador`, las del canal), añaden columnas con `DEFAULT` que dejan
+las filas viejas como `'plataforma'`, y sustituyen funciones de disparador
+con `CREATE OR REPLACE`. No hay violaciones que medir a cero antes: cada una
+lleva su postcondición y aborta sola si algo no cuadra. Su comprobación es
+el ensayo del paso 3 (con `--como-produccion`, que hoy no salta ninguna:
+`RETENIDAS.txt` está vacío desde `2ab50c18`).
+
+**Candados.** La 0119 toma `ACCESS EXCLUSIVE` sobre `need` (columnas nuevas,
+`lock_timeout` de segundos) y la 0120 y la 0127 sustituyen la función del
+disparador de la tabla más transitada del producto; el resto toca catálogo
+o tablas nuevas. Misma regla que la ventana anterior: fuera de horas de uso;
+si una tabla está ocupada, abortan enteras sin recibo y se reintenta por
+`migrar.mjs` entero.
+
+**API en la misma ventana, migraciones primero — y esta ventana incluye las
+rutas que hoy fallan en producción.** Las seis rutas sondeables que `main`
+declara y producción no sirve (30-10-2026) son
+`/canal-territorial/borradores`, `/canal-territorial/candidatas`,
+`/territorio/sectores` (canal, 0118-0127),
+`/regional-observation/challenges`, `/regional-observation/indicators`
+(0116/0117) y `/network/by-region` (0112/0117). Sin el API nuevo ni se ven
+(404 marcado); con el API nuevo y la base vieja, las del canal dan 500 (el
+controlador lee `origin`, `sector_code` y `desired_visibility`, que la 0119
+crea). El orden del paso 5 no cambia: migraciones, y el API en el acto.
+
 ### Paso 0, en sólo lectura y en producción, antes de aplicar
 
 Lo exige el acta (I-25): las cinco abortan y NOMBRAN las filas que violan, y no
