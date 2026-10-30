@@ -1,6 +1,6 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "CIERRE DE JORNADA 2026-10-30 (L-253) · Producción al día (L-252): migraciones 0099–0127 y API c7381213, 57/57 rutas, el 404 del dueño es 401. #467 medida y abierta (L-251, pide P-27). railway CLI autenticado y clave railway_deploy persisten en esta máquina. Pendiente del dueño: #469, cierres #391/#404/#332, P-04, #348, I-32/I-35, P-27, acceso bot→Vercel, evidencia de #335",
+ "actualizado": "CIERRE DE JORNADA 2026-10-30 (L-253 + L-254) · L-254: riesgo braces renovado interinamente al 2026-11-16; HALLAZGO — el paso de auditoría de dependencias está ROJO en main desde el 23-10 por 4 highs sin triar (vite y zod de dev; body-parser y multer RUNTIME del API vía @nestjs/platform-express); triaje 002 archivado en definicion/99_Historico. Producción al día (L-252): migraciones 0099–0127 y API c7381213, 57/57 rutas, el 404 del dueño es 401. #467 medida y abierta (L-251, pide P-27). railway CLI autenticado y clave railway_deploy persisten en esta máquina. Pendiente del dueño: #469, cierres #391/#404/#332, P-04, #348, I-32/I-35, P-27, acceso bot→Vercel, evidencia de #335, triaje de los 4 high",
  "previo_2026-10-30": "2026-10-30 noche (L-252 · PRODUCCIÓN ACTUALIZADA por orden expresa del dueño: migraciones 0099–0127 aplicadas (114/114, conteos intactos) y API desplegada c7381213; las 6 rutas rotas se sirven, 57/57; el 404 de /regional-observation/indicators es ahora 401 con sesión inválida. Respaldo en ~/.vinculaterritorio/respaldos/ sha256 25bad83d. Quedan 2 rojos ajenos: #335 sin '## Evidencia' y el chequeo Vercel del vigía)",
  "rama": "main",
  "sha": "c7381213",
@@ -33,6 +33,7 @@
   }
  },
  "hallazgos_verificados": [
+  "2026-10-30 (L-254): el paso de auditoría de dependencias está rojo en main desde el 23-10 (no es de hoy ni de la renovación de braces: exit 1 en HEAD limpio). 4 highs con parche sin triar: vite 7.3.6→7.3.7 y zod 4.5.4→4.6.6 (dev), body-parser 1.20.4→1.20.9 y multer 2.3.0→2.5.0 (runtime del API vía @nestjs/platform-express). Toque decidir uno a uno: subir o aceptar con registro y fecha.",
   "2026-10-30 (L-252): PRODUCCIÓN actualizada a c7381213 con migraciones 0099–0127 (114/114, conteos 3/6/15/17 intactos, membresías vt_app→vt_app_runtime solamente). El 404 de /regional-observation/indicators ahora es 401 VT_AUTH_REQUIRED. 57/57 rutas servidas. Dos brechas del runbook descubiertas y documentadas en L-252: la copia de ensayo debe fijar OWNER de la base a vt_migrator y el grafo de roles global (pg_dump no los trae); el .env Supabase está muerto — la base real es postgres.railway.internal.",
   "2026-10-30 (L-251): #467 medida en el stack local con proveedor real (instrumento scripts/medir-asistencia-ia.mjs, commit eabdf40d): corrida 1 p50 3 088 ms / p95 15 034 ms; corrida 2 ≤ 6 089 ms + 503 no_disponible a 20 006 ms. La cola p95 es la cadena de respaldo del nivel gratuito de Gemini (linaje ai_interaction), no el producto; la señal de interfaz es inmediata. Trazabilidad actualizada (barrido verde, 0 sin trazar). Issue comentada, NO cerrada (pide P-27 o decisión de señal).",
   "2026-10-30: retoma de sesión — main = origin/main; #469 ya estaba construida y acreditada el 23-10 (feat 3d16fc06 + 3 commits; queda la verificación del dueño); #358 cerrada. Abiertas reales: #469, #467, #466, #464. El API del stack local sirve la base vt y vt_ci sirve las suites; ambas a 114 migraciones.",
@@ -61,6 +62,7 @@
   464
  ],
  "bloqueos": [
+  "Triaje de los 4 avisos high de pnpm audit (L-254): 2 runtime del API (body-parser, multer) — subir o aceptar con registro y fecha",
   "#355: qué organización real es el gobierno regional (dueño); de esto dependen #331 y el resto de #332.",
   "#314 grupo 2: quién postula a prácticas (dueño).",
   "S3 de #351: ¿el operador puede proponerse, invitarse y aceptarse a sí mismo? (dueño; hoy «sin regla»).",
