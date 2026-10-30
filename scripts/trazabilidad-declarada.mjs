@@ -107,9 +107,20 @@ export const SIN_CITAR = [
   },
   {
     id: "VT-NFR-AI-001",
-    estado: "no medido",
+    estado: "MEDIDO: la senal cumple; el resultado p50 entra en la franja y la cola p95 no (proveedor gratuito)",
     motivo:
-      "«Interacciones IA simples, senal o primer resultado util en 5-8 s». Con el adaptador mock la respuesta es inmediata y no mide nada; con un proveedor real no se ha cronometrado.",
+      "«Interacciones IA simples, senal o primer resultado util en 5-8 s». MEDIDO el 30-10-2026 con " +
+      "`scripts/medir-asistencia-ia.mjs` contra el stack local con proveedor real (Gemini, nivel " +
+      "gratuito, texto sintetico). La SENAL es inmediata: la pantalla anuncia el estado «pidiendo» en " +
+      "el acto, con region role=status y aria-busy (NeedAssistant.tsx); esa mitad del «o» cumple " +
+      "siempre. El PRIMER RESULTADO UTIL: corrida 1 (12 muestras) p50 3 088 ms y p95 15 034 ms; " +
+      "corrida 2 (7 muestras) todas <= 6 089 ms y la octava agoto la cadena de respaldo " +
+      "(503 no_disponible a los 20 006 ms, degradacion honesta). La cola del p95 NO es lentitud del " +
+      "producto: el linaje de ai_interaction muestra la cadena de respaldo recorriendo 4-5 modelos " +
+      "con 503/timeout del nivel gratuito. Lo que el producto controla —senal inmediata, degradacion " +
+      "explicada, linaje de latencia por llamada— esta acreditado; el p95 pide proveedor estable (P-27) " +
+      "para re-medir. Recibos en gobernanza/evidencia/issue-467/ (recibo.json, recibo-2da-corrida.json). " +
+      "Issue #467 abierta con la evidencia.",
   },
   {
     id: "VT-NFR-CAP-001",

@@ -1,0 +1,25 @@
+{
+  "medidoEl": "2026-10-30T16:38:08.916Z",
+  "destino": "http://localhost:3001",
+  "necesidadSinteticaId": "e466e428-3ebd-4db1-a760-8d38cb6d1c30",
+  "umbralMs": 8000,
+  "pedidas": 8,
+  "muestras": [
+    3438,
+    3576,
+    2329,
+    2342,
+    1459,
+    2281,
+    6089
+  ],
+  "p50": 2342,
+  "p95": 6089,
+  "maximo": 6089,
+  "respuestasVacias": [],
+  "noDisponible": 1,
+  "fallos": [],
+  "cumple": null,
+  "sinMedir": "sólo 7 muestras, hacen falta 10",
+  "nota": "Texto sintético a propósito: con el nivel gratuito del proveedor el contenido se usa para mejorar sus productos (VT-AI-PRIV-002). La necesidad creada queda en la base local."
+}
