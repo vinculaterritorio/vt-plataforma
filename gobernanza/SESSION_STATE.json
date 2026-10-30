@@ -1,6 +1,7 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "2026-10-30 noche (L-252 · PRODUCCIÓN ACTUALIZADA por orden expresa del dueño: migraciones 0099–0127 aplicadas (114/114, conteos intactos) y API desplegada c7381213; las 6 rutas rotas se sirven, 57/57; el 404 de /regional-observation/indicators es ahora 401 con sesión inválida. Respaldo en ~/.vinculaterritorio/respaldos/ sha256 25bad83d. Quedan 2 rojos ajenos: #335 sin '## Evidencia' y el chequeo Vercel del vigía)",
+ "actualizado": "CIERRE DE JORNADA 2026-10-30 (L-253) · Producción al día (L-252): migraciones 0099–0127 y API c7381213, 57/57 rutas, el 404 del dueño es 401. #467 medida y abierta (L-251, pide P-27). railway CLI autenticado y clave railway_deploy persisten en esta máquina. Pendiente del dueño: #469, cierres #391/#404/#332, P-04, #348, I-32/I-35, P-27, acceso bot→Vercel, evidencia de #335",
+ "previo_2026-10-30": "2026-10-30 noche (L-252 · PRODUCCIÓN ACTUALIZADA por orden expresa del dueño: migraciones 0099–0127 aplicadas (114/114, conteos intactos) y API desplegada c7381213; las 6 rutas rotas se sirven, 57/57; el 404 de /regional-observation/indicators es ahora 401 con sesión inválida. Respaldo en ~/.vinculaterritorio/respaldos/ sha256 25bad83d. Quedan 2 rojos ajenos: #335 sin '## Evidencia' y el chequeo Vercel del vigía)",
  "rama": "main",
  "sha": "c7381213",
  "pr": null,

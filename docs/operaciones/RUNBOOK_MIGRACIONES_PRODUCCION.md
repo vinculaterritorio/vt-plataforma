@@ -273,6 +273,45 @@ sha256 del respaldo, qué se aplicó a mano y qué con `migrar.mjs`, los recibos
 (N de N, y cuáles quedaron retenidas), la salida de `pnpm vigilar` y lo NO
 MEDIDO.
 
+## Correcciones del 30-10-2026 (L-252, despliegue de 0099–0127)
+
+**1 · Acceso sin `ssh vt-pg`.** Si la máquina no tiene el alias `vt-pg`, la base
+de producción se alcanza por el CLI de Railway: `railway login` (el dueño
+autoriza en railway.com/activate), `railway link -p vinculaterritorio-api -s
+vinculaterritorio-api`, una clave SSH registrada (`railway ssh keys add < clave.pub`)
+y `railway connect postgres --tunnel-only -P 55990`, que deja la base en
+`127.0.0.1:55990`. `PSQL_BIN` es entonces un envoltorio que corre
+`docker run --rm --network host -i -e PGPASSWORD=… -e PGOPTIONS=-c role=vt_migrator
+postgres:18-alpine psql postgresql://postgres@127.0.0.1:55990/vt -X` — el mismo
+contrato que `psql-como-migrador.mjs` (stdin tal cual, args a psql, SET ROLE
+vt_migrator). La contraseña sale de `railway variables --service postgres --kv`
+(`POSTGRES_PASSWORD`), nunca del `.env`: el bloque «PRODUCCIÓN — Vercel +
+Railway» de ése está MUERTO (el proyecto Supabase no resuelve por DNS y el
+pooler dice «tenant not found»). La base real es `postgres.railway.internal:5432/vt`.
+
+**2 · Dos fidelidades más de la copia, que pg_dump no trae.** El ensayo del paso 3
+caza lo que la puerta no ve, pero sólo si la copia reproduce DOS cosas que no
+están en el volcado (al 30-10-2026 costaron una corrida fallida en producción):
+
+- **El dueño de la BASE.** En producción `vt` es de `vt_migrator`. Como el
+  esquema `public` es de `pg_database_owner`, eso es lo que le da al migrador
+  el `CREATE` en `public` (PG 15+ no lo da por defecto). La copia debe crearse
+  con `CREATE DATABASE … OWNER TO vt_migrator` ANTES de restaurar; si no, la
+  primera migración que cree algo en `public` falla con «permission denied for
+  schema public» (pasó con la 0099).
+- **El grafo GLOBAL de roles** (membresías y atributos). Producción tenía
+  `GRANT vt_app_runtime TO vt_migrator` — una deriva de un bootstrap viejo; la
+  casa sólo da `vt_app_runtime TO vt_app` (postgres-init/20-local-roles.sql).
+  La 0113 se niega a instalarse mientras esa puerta existe («actúan como
+  vt_app_runtime y son… miembros del propietario de organization»), y la copia
+  con el grafo local por defecto NO lo ve: el ensayo pasó entero y producción
+  falló en la 0113 con 15 migraciones ya aplicadas. Comparar antes de ensayar:
+  `SELECT u.rolname, g.rolname FROM pg_auth_members …` contra producción y
+  replicar el grafo exacto en la instancia desechable (hoy: contenedor aparte,
+  no la `vt` del stack). El plan que pasó fue `REVOKE vt_app_runtime FROM
+  vt_migrator` (superusuario, un acto documentado en el LEDGER) y seguir con
+  `migrar.mjs`.
+
 ---
 
 ## Migraciones retenidas
