@@ -1,14 +1,14 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "2026-10-20 (L-249: integrados #408–#419; abiertas #314, #348 y épicas; #391, #404 y #332 listas para cerrar)",
+ "actualizado": "2026-10-30 (L-250 · auditoría funcional pedida por el dueño; main verificado desplegable: 57/57 rutas, 160/160 HTTP, 56/56 SQL; API de producción 344 commits atrás sin desplegar)",
  "rama": "main",
- "sha": "1b474493c8eae6e8551d9af4a54a4f5e8ece26b2",
+ "sha": "9ef1a8637b5bf445047a76a4ff44d55cee79cafc",
  "pr": null,
- "modulo_en_curso": "Sin construcción en curso de esta sesión. Esperan al dueño: cerrar #391, #404, #332; P-04 (#314 g2); cuenta de prueba (#348); ratificar I-32/I-35; orden de migrar 0114/0115/0117 y desplegar el API. Local: restaurar vt_postgres al volumen vt_postgres_data (COMPOSE_PROJECT_NAME=vt).",
- "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
+ "modulo_en_curso": "Sin construcción en curso. Del dueño: empujar a origin/main 558f5d20+9ef1a863 (docs operaciones y gobernanza) y ejecutar el despliegue desde su máquina (respaldo → paso 0 → ensayo sobre copia → migrar 0099–0127 → scripts/desplegar-api.sh → pnpm vigilar); cerrar #391, #404 y #332; P-04 (#314 g2); cuenta de prueba (#348); ratificar I-32/I-35. Local: stack reconstruido sobre el volumen canónico vt_postgres_data; vt_ci (114 migraciones + seed-dev + indicadores-propuestos) sirve las suites.",
+ "fase_actual": "Auditoría funcional del 30-10 sobre main (cce71288 + 2 commits docs): producción sirve el API 15142f0b (14-10), 344 commits atrás, y no da 6 de las 57 rutas de main (/canal-territorial/borradores, /canal-territorial/candidatas, /territorio/sectores, /network/by-region, /regional-observation/challenges, /regional-observation/indicators); la web está al día en Vercel. Medido en local: sonda 57/57; 9 suites HTTP de esas rutas 160/160 sobre vt_ci; 56/56 suites SQL con la invocación de la puerta; humo web 307→/login y proxy 401.",
  "wip": 1,
  "bounded_loop_max": 3,
- "estado_fase": "Producción (14-10, L-222): API 15142f0b (despliegue 6e49ffbd; punto de retorno 8aabe028); base con 84 de 84 recibos (0094, 0096, 0098 y 0095 aplicadas); la Secretaría Técnica es operador con 3 gestor_regional (#359). NO MEDIDO: el comportamiento con una sesión real (#348, cuenta de prueba).",
+ "estado_fase": "Producción sin cambios (30-10, L-250): API aún en 15142f0b; base con 84 recibos al 20-10; ni migraciones ni despliegue ejecutados desde la máquina del auditor (sin railway ni ssh vt-pg). pnpm vigilar del 30-10: 3 comprobaciones en rojo (API 66 ficheros atrás de main; 6 de 57 rutas ausentes; #335 cerrada sin bloque «## Evidencia»). La Secretaría Técnica es operador con 3 gestor_regional (#359). NO MEDIDO: el comportamiento con una sesión real (#348, cuenta de prueba).",
  "fuentes": [
   "gobernanza/LEDGER.md",
   "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -32,6 +32,7 @@
   }
  },
  "hallazgos_verificados": [
+  "2026-10-30 (L-250): los errores en rojo de /territorio/cifras y /red en producción son el API sin desplegar (15142f0b, 344 commits atrás de main; 6 de 57 rutas ausentes), no un defecto de código; main verificado desplegable en local (57/57 rutas, 160/160 HTTP de las rutas rotas, 56/56 suites SQL, 114 migraciones limpias). Commits locales 558f5d20 (runbook 0118–0127) y 9ef1a863 (LEDGER L-250).",
   "2026-10-14 (L-221, L-222): #364, #363, #357 (I-19 ratificada por orden de cierre), #359 (ST → operador en producción) y #351 cerradas y desplegadas; 0096, 0098 y 0095 aplicadas en producción con ensayo sobre copia fiel.",
   "2026-10-14 (L-218 a L-220): 0094 aplicada en producción; #360 y #361 cerradas; acta gobernanza/gates/CONCILIO_2026-10-14_ACTA.md; PR #362 cerrado y rescatado en la etiqueta rescate/pr362-lucid-gates-20261014 (inventario de #332a, LEARN-069 y la prueba de control de #360 integrados).",
   "2026-10-13 (L-217): cc/343-relleno integrada. 0094 sellada ffebe117; m04 123 veredictos y rf004 16, con mínimo declarado; el juez cuenta casos distintos. Concilio 6 de 6 (acta CONCILIO_2026-10-13_NOCHE_0094_ACTA.md). La 0094 no está en producción.",
