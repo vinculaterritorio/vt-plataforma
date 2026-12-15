@@ -144,13 +144,13 @@ const exigirAnclaPropia = async (
 ): Promise<void> => {
   if (!subjectType && !subjectId) return;
   if (!subjectType || !subjectId) {
-    validacion("Para anclar hace falta el tipo y el identificador del desafío o proyecto.");
+    return validacion("Para anclar hace falta el tipo y el identificador del desafío o proyecto.");
   }
   if (!["challenge", "project"].includes(subjectType)) {
-    validacion("Sólo se puede colgar de un desafío o de un proyecto.");
+    return validacion("Sólo se puede colgar de un desafío o de un proyecto.");
   }
   if (!ES_UUID.test(subjectId)) {
-    validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+    return validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
   }
 
   const sql =
@@ -278,10 +278,10 @@ const filtroAncla = (
 ): { subjectType: string; subjectId: string } | undefined => {
   if (!subjectType && !subjectId) return undefined;
   if (!subjectType || !subjectId || !["challenge", "project"].includes(subjectType)) {
-    validacion("El filtro de ancla pide tipo (challenge|project) e identificador.");
+    return validacion("El filtro de ancla pide tipo (challenge|project) e identificador.");
   }
   if (!ES_UUID.test(subjectId)) {
-    validacion("El filtro de ancla no es válido.");
+    return validacion("El filtro de ancla no es válido.");
   }
   return { subjectType, subjectId };
 };

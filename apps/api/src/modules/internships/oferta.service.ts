@@ -136,7 +136,7 @@ export const editarCarrera = async (
       await t.query(`SELECT * FROM academic_program WHERE id = $1`, [id]),
     )[0];
     if (!actual || String(actual.organization_id) !== ctx.organizationId) {
-      noEncontrado("Esa carrera");
+      return noEncontrado("Esa carrera");
     }
     const name = input.name !== undefined ? String(input.name).trim() : String(actual.name);
     if (name.length < 3) validacion("El nombre de la carrera necesita al menos 3 caracteres.");
@@ -178,7 +178,7 @@ export const archivarCarrera = async (
         [id, ctx.organizationId],
       ),
     )[0];
-    if (!fila) noEncontrado("Esa carrera");
+    if (!fila) return noEncontrado("Esa carrera");
     return fila;
   });
 
@@ -314,7 +314,7 @@ export const editarCupo = async (
       await t.query(`SELECT * FROM internship_supply WHERE id = $1`, [id]),
     )[0];
     if (!actual || String(actual.organization_id) !== ctx.organizationId) {
-      noEncontrado("Ese cupo");
+      return noEncontrado("Ese cupo");
     }
     if (String(actual.status) !== "borrador") {
       throw new DomainError(
@@ -414,7 +414,7 @@ export const reemplazarCarrerasDeOportunidad = async (
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
     if (!opp || String(opp.organization_id) !== ctx.organizationId) {
-      noEncontrado("Esa oportunidad");
+      return noEncontrado("Esa oportunidad");
     }
     if (String(opp.status) === "publicada") {
       throw new DomainError(
@@ -455,7 +455,7 @@ export const reemplazarAreasDeOportunidad = async (
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
     if (!opp || String(opp.organization_id) !== ctx.organizationId) {
-      noEncontrado("Esa oportunidad");
+      return noEncontrado("Esa oportunidad");
     }
     if (String(opp.status) === "publicada") {
       throw new DomainError(

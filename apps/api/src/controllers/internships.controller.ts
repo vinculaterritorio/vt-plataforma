@@ -161,7 +161,11 @@ export class InternshipsController {
     exigirBaseDeDatos(req);
     const limite = acotarLimite(limit);
     const desplazamiento = acotarDesplazamiento(offset);
-    const filtro = { subjectType, subjectId, programId };
+    const filtro = {
+      ...(subjectType !== undefined ? { subjectType } : {}),
+      ...(subjectId !== undefined ? { subjectId } : {}),
+      ...(programId !== undefined ? { programId } : {}),
+    };
     const { filas, total } = await enTransaccion(async (tx) => ({
       filas: await practicas.listarOportunidades(tx, ctx, {
         limite,
@@ -191,7 +195,10 @@ export class InternshipsController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) =>
-      oferta.listarCarreras(tx, ctx, { organizationId, taxonomyId }),
+      oferta.listarCarreras(tx, ctx, {
+        ...(organizationId !== undefined ? { organizationId } : {}),
+        ...(taxonomyId !== undefined ? { taxonomyId } : {}),
+      }),
     );
     return filas.map(comoCarrera);
   }
@@ -245,7 +252,11 @@ export class InternshipsController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) =>
-      oferta.listarCupos(tx, ctx, { period, programId, kind }),
+      oferta.listarCupos(tx, ctx, {
+        ...(period !== undefined ? { period } : {}),
+        ...(programId !== undefined ? { programId } : {}),
+        ...(kind !== undefined ? { kind } : {}),
+      }),
     );
     return filas.map(comoCupo);
   }
