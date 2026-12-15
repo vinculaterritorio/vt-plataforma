@@ -67,6 +67,10 @@ describe("M07 B1: oferta universitaria por HTTP", () => {
   afterAll(async () => {
     if (opportunityId) {
       await migrador.query(
+        `DELETE FROM internship_opportunity_area WHERE opportunity_id = $1`,
+        [opportunityId],
+      );
+      await migrador.query(
         `DELETE FROM internship_opportunity_program WHERE opportunity_id = $1`,
         [opportunityId],
       );
@@ -78,6 +82,7 @@ describe("M07 B1: oferta universitaria por HTTP", () => {
     if (programId) {
       await migrador.query(`DELETE FROM academic_program WHERE id = $1`, [programId]);
     }
+    await migrador.sinTenant(`DELETE FROM capability_taxonomy WHERE code LIKE 'b1.area.%'`);
     await app?.close();
     await closePool();
   });
@@ -100,6 +105,11 @@ describe("M07 B1: oferta universitaria por HTTP", () => {
     const body = (await creada.json()) as { id: string };
     programId = body.id;
 
+    const listado = await pedir("/internships/programs", SID_UNACH);
+    expect(listado.status).toBe(200);
+    const carreras = (await listado.json()) as { id: string }[];
+    expect(carreras.some((c) => c.id === programId)).toBe(true);
+
     const empresa = await pedir("/internships/programs", SID_AGRI, {
       method: "POST",
       body: JSON.stringify({
@@ -108,6 +118,32 @@ describe("M07 B1: oferta universitaria por HTTP", () => {
       }),
     });
     expect(empresa.status).toBe(403);
+  });
+
+  it("PATCH carrera y archivar otra (cobertura de forma 2xx)", async () => {
+    const patch = await pedir(`/internships/programs/${programId}`, SID_UNACH, {
+      method: "PATCH",
+      body: JSON.stringify({ campus: "Chillán" }),
+    });
+    expect(patch.status).toBe(200);
+    expect(((await patch.json()) as { campus?: string }).campus).toBe("Chillán");
+
+    const otra = await pedir("/internships/programs", SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        name: `Carrera a archivar ${Date.now()}`,
+        level: "tecnico",
+      }),
+    });
+    expect(otra.status).toBe(201);
+    const otraId = ((await otra.json()) as { id: string }).id;
+    const arch = await pedir(`/internships/programs/${otraId}/actions/archive`, SID_UNACH, {
+      method: "POST",
+      body: "{}",
+    });
+    expect(arch.status).toBe(200);
+    expect(((await arch.json()) as { status: string }).status).toBe("archivada");
+    await migrador.query(`DELETE FROM academic_program WHERE id = $1`, [otraId]);
   });
 
   it("cupo en borrador: empresa ve 0; tras publicar ve el rango", async () => {
@@ -129,6 +165,13 @@ describe("M07 B1: oferta universitaria por HTTP", () => {
     const enBorrador = ((await borrador.json()) as { id: string }[]).filter((c) => c.id === cupoId);
     expect(enBorrador).toHaveLength(0);
 
+    const antes = await pedir(`/internships/supply/${cupoId}`, SID_UNACH, {
+      method: "PATCH",
+      body: JSON.stringify({ studentsMax: 6, conditions: "Seguro escolar vigente" }),
+    });
+    expect(antes.status).toBe(200);
+    expect(((await antes.json()) as { studentsMax: number }).studentsMax).toBe(6);
+
     const pub = await pedir(`/internships/supply/${cupoId}/actions/publish`, SID_UNACH, {
       method: "POST",
       body: "{}",
@@ -142,7 +185,14 @@ describe("M07 B1: oferta universitaria por HTTP", () => {
     ).find((c) => c.id === cupoId);
     expect(visto).toBeTruthy();
     expect(visto!.studentsMin).toBe(2);
-    expect(visto!.studentsMax).toBe(5);
+    expect(visto!.studentsMax).toBe(6);
+
+    const cierre = await pedir(`/internships/supply/${cupoId}/actions/close`, SID_UNACH, {
+      method: "POST",
+      body: "{}",
+    });
+    expect(cierre.status).toBe(200);
+    expect(((await cierre.json()) as { status: string }).status).toBe("cerrada");
   });
 
   it("empresa dirige oportunidad a carrera; 409 si ya publicada", async () => {
@@ -165,6 +215,19 @@ describe("M07 B1: oferta universitaria por HTTP", () => {
       body: JSON.stringify({ programIds: [programId] }),
     });
     expect(dir.status).toBe(200);
+
+    const tax = await migrador.sinTenant<{ id: string }>(
+      `INSERT INTO capability_taxonomy (code, label) VALUES ($1, $2) RETURNING id`,
+      [`b1.area.${Date.now()}`, "Área B1 de prueba"],
+    );
+    const taxonomyId = tax.rows[0]!.id;
+    const areas = await pedir(`/internships/opportunities/${opportunityId}/areas`, SID_AGRI, {
+      method: "PUT",
+      body: JSON.stringify({ taxonomyIds: [taxonomyId] }),
+    });
+    expect(areas.status).toBe(200);
+    const areaFilas = (await areas.json()) as { taxonomyId: string }[];
+    expect(areaFilas.some((a) => a.taxonomyId === taxonomyId)).toBe(true);
 
     const pub = await pedir(`/internships/opportunities/${opportunityId}/actions/publish`, SID_AGRI, {
       method: "POST",

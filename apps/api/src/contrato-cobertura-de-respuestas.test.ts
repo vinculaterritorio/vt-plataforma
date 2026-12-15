@@ -140,7 +140,12 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         206→207 por operaciones distintas (`getNetworkByRegion` y
  *         `getTerritorialIndicators`). Juntas: 208 + 6 + 5 = 219.
  */
-const VALIDADAS = 208;
+/*
+ *   214 · 15-12-2026 (M07 Oleada B1): se validan las 6 operaciones de oferta
+ *         universitaria que el contrato ya declaraba (programs GET no vacío,
+ *         PATCH/archive, supply PATCH/close, opportunities areas). 214 + 6 + 5.
+ */
+const VALIDADAS = 214;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

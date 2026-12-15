@@ -367,6 +367,19 @@ export const publicarCupo = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
+    const actual = rows(
+      await t.query(
+        `SELECT * FROM internship_supply WHERE id = $1 AND organization_id = $2`,
+        [id, ctx.organizationId],
+      ),
+    )[0];
+    if (!actual) return noEncontrado("Ese cupo");
+    if (String(actual.status) !== "borrador") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Ese cupo no está en borrador.",
+      );
+    }
     const fila = rows(
       await t.query(
         `UPDATE internship_supply
@@ -379,7 +392,7 @@ export const publicarCupo = async (
     if (!fila) {
       throw new DomainError(
         ErrorCodes.CONFLICT,
-        "Ese cupo no está en borrador o no es de tu universidad.",
+        "Ese cupo no está en borrador.",
       );
     }
     return fila;
@@ -392,6 +405,19 @@ export const cerrarCupo = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
+    const actual = rows(
+      await t.query(
+        `SELECT * FROM internship_supply WHERE id = $1 AND organization_id = $2`,
+        [id, ctx.organizationId],
+      ),
+    )[0];
+    if (!actual) return noEncontrado("Ese cupo");
+    if (String(actual.status) !== "publicada") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Sólo se cierra un cupo publicado de tu universidad.",
+      );
+    }
     const fila = rows(
       await t.query(
         `UPDATE internship_supply
