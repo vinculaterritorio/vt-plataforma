@@ -2887,6 +2887,252 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   # ─── M09 prácticas y tesis — controllers/internships.controller.ts · modules/internships/internship.service.ts ───
+  # Oleada B · B1: carreras, cupos y dirección a carreras/áreas.
+  /internships/programs:
+    get:
+      tags: [internships]
+      operationId: listAcademicPrograms
+      summary: "Carreras propias o activas del ecosistema (B1 · D16)"
+      x-vt-policy: internship.view
+      parameters:
+        - name: organizationId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+        - name: taxonomyId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Lista de carreras
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AcademicProgram"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [internships]
+      operationId: createAcademicProgram
+      summary: "Crear carrera (sólo universidad · D25)"
+      x-vt-policy: internship.supply.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, level]
+              properties:
+                name: {type: string, minLength: 3}
+                level: {type: string, enum: [tecnico, profesional, postgrado]}
+                campus: {type: string}
+                taxonomyId: {type: string, format: uuid}
+                unitId: {type: string, format: uuid}
+      responses:
+        "201":
+          description: Carrera creada
+          content: {application/json: {schema: {$ref: "#/components/schemas/AcademicProgram"}}}
+        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/programs/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [internships]
+      operationId: updateAcademicProgram
+      summary: Editar carrera (borrador de datos; universidad)
+      x-vt-policy: internship.supply.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                level: {type: string, enum: [tecnico, profesional, postgrado]}
+                campus: {type: string}
+                taxonomyId: {type: string, format: uuid, nullable: true}
+                unitId: {type: string, format: uuid, nullable: true}
+      responses:
+        "200":
+          description: Carrera actualizada
+          content: {application/json: {schema: {$ref: "#/components/schemas/AcademicProgram"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/programs/{id}/actions/archive:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: archiveAcademicProgram
+      summary: Archivar carrera
+      x-vt-policy: internship.supply.manage
+      responses:
+        "200":
+          description: Carrera archivada
+          content: {application/json: {schema: {$ref: "#/components/schemas/AcademicProgram"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/supply:
+    get:
+      tags: [internships]
+      operationId: listInternshipSupply
+      summary: "Cupos por período (fuera de la univ. sólo publicados en rango · D17)"
+      x-vt-policy: internship.view
+      parameters:
+        - name: period
+          in: query
+          schema: {type: string}
+        - name: programId
+          in: query
+          schema: {type: string, format: uuid}
+        - name: kind
+          in: query
+          schema: {type: string, enum: [practica, tesis, memoria, pasantia]}
+      responses:
+        "200":
+          description: Lista de cupos
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipSupply"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [internships]
+      operationId: createInternshipSupply
+      summary: Crear cupo en borrador (universidad)
+      x-vt-policy: internship.supply.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [programId, period, kinds, studentsMin, studentsMax]
+              properties:
+                programId: {type: string, format: uuid}
+                period: {type: string, pattern: '^[0-9]{4}(-[12])?$'}
+                kinds: {type: array, items: {type: string, enum: [practica, tesis, memoria, pasantia]}, minItems: 1}
+                studentsMin: {type: integer, minimum: 1}
+                studentsMax: {type: integer, minimum: 1}
+                visibility: {type: string, enum: [ecosistema, privada], default: ecosistema}
+      responses:
+        "201":
+          description: Cupo en borrador
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipSupply"}}}
+        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/supply/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [internships]
+      operationId: updateInternshipSupply
+      summary: Editar cupo (borrador)
+      x-vt-policy: internship.supply.manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kinds: {type: array, items: {type: string}}
+                studentsMin: {type: integer}
+                studentsMax: {type: integer}
+                visibility: {type: string, enum: [ecosistema, privada]}
+      responses:
+        "200":
+          description: Cupo actualizado
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipSupply"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/supply/{id}/actions/publish:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: publishInternshipSupply
+      summary: Publicar cupo
+      x-vt-policy: internship.supply.manage
+      responses:
+        "200":
+          description: Cupo publicado
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipSupply"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/supply/{id}/actions/close:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: closeInternshipSupply
+      summary: Cerrar cupo
+      x-vt-policy: internship.supply.manage
+      responses:
+        "200":
+          description: Cupo cerrado
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipSupply"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/opportunities/{id}/programs:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    put:
+      tags: [internships]
+      operationId: setInternshipOpportunityPrograms
+      summary: "Reemplazar carreras dirigidas (409 si la oportunidad está publicada · B1)"
+      x-vt-policy: internship.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [programIds]
+              properties:
+                programIds: {type: array, items: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Lista vigente
+          content: {application/json: {schema: {type: array, items: {type: object, properties: {opportunityId: {type: string, format: uuid}, programId: {type: string, format: uuid}}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
+        "404": {description: Oportunidad no visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Oportunidad publicada — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/opportunities/{id}/areas:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    put:
+      tags: [internships]
+      operationId: setInternshipOpportunityAreas
+      summary: "Reemplazar áreas disciplinares (taxonomía M02); 409 si publicada"
+      x-vt-policy: internship.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taxonomyIds]
+              properties:
+                taxonomyIds: {type: array, items: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Lista vigente
+          content: {application/json: {schema: {type: array, items: {type: object, properties: {opportunityId: {type: string, format: uuid}, taxonomyId: {type: string, format: uuid}}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
+        "404": {description: Oportunidad no visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Oportunidad publicada — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /internships/opportunities:
     post:
       tags: [internships]
@@ -2910,6 +3156,8 @@ paths:
                 endsOn: {type: string, format: date}
                 subjectType: {type: string, enum: [challenge, project]}
                 subjectId: {type: string, format: uuid, description: "Debe existir y ser de la organización activa (desafío o proyecto propio). Mismo 400 si es ajeno o inexistente"}
+                hostArea: {type: string, description: "Área de la empresa donde se hace la práctica (B1 · D18)", minLength: 2, maxLength: 120}
+                unitId: {type: string, format: uuid}
       responses:
         "201":
           description: Oportunidad en 'borrador'; audita InternshipOpportunityCreated
@@ -2943,6 +3191,11 @@ paths:
           required: false
           schema: {type: string, format: uuid}
           description: Filtrar por ancla (junto con subjectType)
+        - name: programId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+          description: "B1 · D16: oportunidades dirigidas a esta carrera"
       responses:
         "200":
           description: Página de oportunidades
@@ -6741,6 +6994,9 @@ components:
     Forbidden.internship.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.internship.supply.manage:
+      description: "Sin contexto, o rol distinto de gestor_institucional — VT_AUTH_FORBIDDEN / VT_CONTEXT_INVALID. La oferta universitaria (carreras y cupos) la administra el gestor institucional (D25). El servicio exige además organizationKind = universidad."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.knowledge.manage:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `knowledge.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -7637,6 +7893,34 @@ components:
           nullable: true
         subjectType: {type: string, enum: [challenge, project], nullable: true}
         subjectId: {type: string, format: uuid, nullable: true}
+        hostArea: {type: string, description: "Área de la empresa (B1 · D18)", nullable: true}
+        unitId: {type: string, format: uuid, nullable: true}
+        status: {type: string, enum: [borrador, publicada, cerrada]}
+    AcademicProgram:
+      type: object
+      required: [id, organizationId, name, level, status]
+      properties:
+        id: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid}
+        organizationName: {type: string, nullable: true}
+        name: {type: string}
+        level: {type: string, enum: [tecnico, profesional, postgrado]}
+        campus: {type: string, nullable: true}
+        taxonomyId: {type: string, format: uuid, nullable: true}
+        status: {type: string, enum: [activa, archivada]}
+    InternshipSupply:
+      type: object
+      required: [id, programId, organizationId, period, kinds, studentsMin, studentsMax, visibility, status]
+      properties:
+        id: {type: string, format: uuid}
+        programId: {type: string, format: uuid}
+        programName: {type: string, nullable: true}
+        organizationId: {type: string, format: uuid}
+        period: {type: string}
+        kinds: {type: array, items: {type: string}}
+        studentsMin: {type: integer}
+        studentsMax: {type: integer}
+        visibility: {type: string, enum: [ecosistema, privada]}
         status: {type: string, enum: [borrador, publicada, cerrada]}
     InternshipApplication:
       type: object

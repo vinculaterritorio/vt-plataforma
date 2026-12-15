@@ -62,6 +62,8 @@ export default defineConfig({
     "**/m03-necesidades.spec.ts",
     "**/m06-convenios.spec.ts",
     "**/m07-practicas.spec.ts",
+    // M07 Oleada B fase B1: carrera + cupo + oportunidad dirigida con área.
+    "**/m07-oleada-b.spec.ts",
     "**/m08-formacion.spec.ts",
     "**/m10-indicadores.spec.ts",
     "**/m11-conocimiento.spec.ts",

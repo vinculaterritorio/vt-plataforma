@@ -1,0 +1,1 @@
+specs/001-vs01/contracts/openapi.yaml is valid
