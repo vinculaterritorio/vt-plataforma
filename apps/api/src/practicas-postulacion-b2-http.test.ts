@@ -21,6 +21,8 @@ import { escucharEnLoopback } from "./pruebas/escuchar";
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_AGRI = "5f000000-0000-4000-8000-00000000b201";
 const SID_UNACH = "5f000000-0000-4000-8000-00000000b202";
+/** Prefijo que pasa el filtro SDLC (`^[a-z0-9][a-z0-9-]*[a-z0-9] `). */
+const MARCA = `b2-post-${Date.now().toString(36)} `;
 
 describe("M07 B2: postulación institucional por HTTP", () => {
   let app: INestApplication;
@@ -29,6 +31,7 @@ describe("M07 B2: postulación institucional por HTTP", () => {
   let programId = "";
   let enrollmentId = "";
   let opportunityId = "";
+  const enrollmentIds: string[] = [];
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -61,10 +64,9 @@ describe("M07 B2: postulación institucional por HTTP", () => {
       membershipId: MEMBERSHIP_MARIA_UNACH,
     });
 
-    // Carrera + oportunidad publicada (ciclo sin SQL de postulación).
     const carrera = await pedir("/internships/programs", SID_UNACH, {
       method: "POST",
-      body: JSON.stringify({ name: `Carrera B2 ${Date.now()}`, level: "profesional" }),
+      body: JSON.stringify({ name: `${MARCA}carrera`, level: "profesional" }),
     });
     expect(carrera.status).toBe(201);
     programId = ((await carrera.json()) as { id: string }).id;
@@ -73,32 +75,46 @@ describe("M07 B2: postulación institucional por HTTP", () => {
       method: "POST",
       body: JSON.stringify({
         kind: "practica",
-        title: `Opp B2 ${Date.now()}`,
+        title: `${MARCA}opp`,
         vacancies: 1,
       }),
     });
     expect(opp.status).toBe(201);
     opportunityId = ((await opp.json()) as { id: string }).id;
-    await pedir(`/internships/opportunities/${opportunityId}/actions/publish`, SID_AGRI, {
+    const pub = await pedir(`/internships/opportunities/${opportunityId}/actions/publish`, SID_AGRI, {
       method: "POST",
       body: JSON.stringify({ applicationsCloseOn: "2030-12-31" }),
     });
-  }, 90_000);
+    expect(pub.status).toBe(200);
+  });
 
   afterAll(async () => {
     if (opportunityId) {
-      await migrador.query(
-        `DELETE FROM internship_application WHERE opportunity_id = $1`,
-        [opportunityId],
-      );
+      await migrador.query(`DELETE FROM internship_application WHERE opportunity_id = $1`, [
+        opportunityId,
+      ]);
       await migrador.query(`DELETE FROM internship_opportunity WHERE id = $1`, [opportunityId]);
     }
-    if (enrollmentId) {
+    for (const id of enrollmentIds) {
+      await migrador.query(`DELETE FROM student_enrollment WHERE id = $1`, [id]);
+    }
+    if (enrollmentId && !enrollmentIds.includes(enrollmentId)) {
       await migrador.query(`DELETE FROM student_enrollment WHERE id = $1`, [enrollmentId]);
     }
     if (programId) {
       await migrador.query(`DELETE FROM academic_program WHERE id = $1`, [programId]);
     }
+    await migrador.query(`DELETE FROM person WHERE full_name LIKE $1`, [`${MARCA}%`]);
+    // Residuos de corridas anteriores con nombres sin marca de arnés.
+    await migrador.query(
+      `DELETE FROM student_enrollment WHERE person_id IN (
+         SELECT id FROM person WHERE full_name LIKE 'Estudiante B2 %'
+            OR full_name LIKE 'Sin consentimiento %')`,
+    );
+    await migrador.query(
+      `DELETE FROM person WHERE full_name LIKE 'Estudiante B2 %'
+          OR full_name LIKE 'Sin consentimiento %'`,
+    );
     await app?.close();
     await closePool();
   });
@@ -107,7 +123,7 @@ describe("M07 B2: postulación institucional por HTTP", () => {
     const alta = await pedir("/internships/students", SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
-        fullName: `Estudiante B2 ${Date.now()}`,
+        fullName: `${MARCA}estudiante`,
         programId,
         period: "2027-1",
         consentConfirmed: true,
@@ -115,6 +131,12 @@ describe("M07 B2: postulación institucional por HTTP", () => {
     });
     expect(alta.status).toBe(201);
     enrollmentId = ((await alta.json()) as { id: string }).id;
+    enrollmentIds.push(enrollmentId);
+
+    const lista = await pedir("/internships/students", SID_UNACH);
+    expect(lista.status).toBe(200);
+    const filas = (await lista.json()) as { id: string }[];
+    expect(filas.some((f) => f.id === enrollmentId)).toBe(true);
 
     const post = await pedir(`/internships/opportunities/${opportunityId}/applications`, SID_UNACH, {
       method: "POST",
@@ -143,11 +165,11 @@ describe("M07 B2: postulación institucional por HTTP", () => {
     expect(res.status).toBe(400);
   });
 
-  it("sin consentimiento (retirada) da 409", async () => {
+  it("sin consentimiento (retirada) da 409; record-consent vuelve a disponible", async () => {
     const alta = await pedir("/internships/students", SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
-        fullName: `Sin consentimiento ${Date.now()}`,
+        fullName: `${MARCA}sin-consent`,
         programId,
         period: "2027-2",
         consentConfirmed: true,
@@ -155,6 +177,7 @@ describe("M07 B2: postulación institucional por HTTP", () => {
     });
     expect(alta.status).toBe(201);
     const id = ((await alta.json()) as { id: string }).id;
+    enrollmentIds.push(id);
     await pedir(`/internships/students/${id}/actions/withdraw`, SID_UNACH, {
       method: "POST",
       body: "{}",
@@ -164,6 +187,14 @@ describe("M07 B2: postulación institucional por HTTP", () => {
       body: JSON.stringify({ enrollmentId: id, motivation: "sin consentimiento" }),
     });
     expect([409, 403]).toContain(post.status);
-    await migrador.query(`DELETE FROM student_enrollment WHERE id = $1`, [id]);
+
+    const reconsent = await pedir(`/internships/students/${id}/actions/record-consent`, SID_UNACH, {
+      method: "POST",
+      body: "{}",
+    });
+    expect(reconsent.status).toBe(200);
+    const cuerpo = (await reconsent.json()) as { status: string; consentRecordedAt: string | null };
+    expect(cuerpo.status).toBe("disponible");
+    expect(cuerpo.consentRecordedAt).toBeTruthy();
   });
 });

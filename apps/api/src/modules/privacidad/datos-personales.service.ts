@@ -47,10 +47,10 @@
  *
  * ────────────────────────────────────────────────────────── SOBRE RLS Y EL ALCANCE
  *
- * Tres tablas del titular llevan RLS por organización: `capability`,
- * `training_enrollment` e `internship_application`. Se leen UNA VEZ POR CADA
- * ORGANIZACIÓN EN LA QUE LA PERSONA TIENE MEMBRESÍA, fijando el contexto con
- * `withTenantContext`, en vez de esquivar la política.
+ * Cuatro tablas del titular llevan RLS por organización: `capability`,
+ * `training_enrollment`, `internship_application` y `student_enrollment`. Se
+ * leen UNA VEZ POR CADA ORGANIZACIÓN EN LA QUE LA PERSONA TIENE MEMBRESÍA,
+ * fijando el contexto con `withTenantContext`, en vez de esquivar la política.
  *
  * Y eso tiene una consecuencia que se declara en la respuesta y no se esconde:
  * si a la persona le revocaron la membresía en una institución, sus datos allí
@@ -95,6 +95,8 @@ export const COLUMNAS_SERVIDAS: readonly string[] = [
   "capability.subject_person_id",
   "training_enrollment.person_id",
   "internship_application.applicant_person_id",
+  "student_enrollment.person_id",
+  "student_enrollment.consent_recorded_by",
   "identity_link_request.candidate_vt_identity_id",
   "session.vt_identity_id",
   "vt_session.vt_identity_id",
@@ -309,6 +311,8 @@ export async function reunirDatosPersonales(tx: Tx, identidad: string): Promise<
   const capacidades: Record<string, unknown>[] = [];
   const formacion: Record<string, unknown>[] = [];
   const practicas: Record<string, unknown>[] = [];
+  const inscripcionesPractica: Record<string, unknown>[] = [];
+  const consentimientosRegistrados: Record<string, unknown>[] = [];
   const alcanceLimitadoA: string[] = [];
 
   if (personaId) {
@@ -349,6 +353,30 @@ export async function reunirDatosPersonales(tx: Tx, identidad: string): Promise<
             ),
           ),
         );
+        // B2 · D19: inscripción universitaria de la persona.
+        inscripcionesPractica.push(
+          ...filas<Record<string, unknown>>(
+            await t.query(
+              `SELECT id, organization_id, program_id, period, status,
+                      consent_recorded_at, created_at
+                 FROM student_enrollment
+                WHERE person_id = $1`,
+              [personaId],
+            ),
+          ),
+        );
+        // Quién selló consentimientos (actuación de la identidad exportada).
+        consentimientosRegistrados.push(
+          ...filas<Record<string, unknown>>(
+            await t.query(
+              `SELECT id, organization_id, person_id, program_id, period, status,
+                      consent_recorded_at
+                 FROM student_enrollment
+                WHERE consent_recorded_by = $1`,
+              [identidad],
+            ),
+          ),
+        );
       });
     }
   }
@@ -366,6 +394,12 @@ export async function reunirDatosPersonales(tx: Tx, identidad: string): Promise<
     capacidades: recortar("capacidades", capacidades, cortadas),
     formacion: recortar("formacion", formacion, cortadas),
     practicas: recortar("practicas", practicas, cortadas),
+    inscripcionesPractica: recortar("inscripcionesPractica", inscripcionesPractica, cortadas),
+    consentimientosRegistrados: recortar(
+      "consentimientosRegistrados",
+      consentimientosRegistrados,
+      cortadas,
+    ),
     sesiones: recortar("sesiones", [...sesionesVigentes, ...sesionesDurables], cortadas),
     eventosDeAcceso: recortar("eventosDeAcceso", eventosDeAcceso, cortadas),
     solicitudesDeVinculacion: recortar(

@@ -144,8 +144,11 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *   219 · 15-12-2026 (M07 Oleada B1): se validan las operaciones de oferta
  *         universitaria que el contrato ya declaraba (programs, supply,
  *         areas) más las que pasaron de listado vacío a filas. 219 + 6 + 5 = 230.
+ *   222 · 15-12-2026 (M07 Oleada B2): POST applications deja de ser
+ *         «2xx-inalcanzable» (D14 A: la universidad postula); se validan
+ *         GET /students y POST …/record-consent. 222 + 6 + 4 = 232.
  */
-const VALIDADAS = 219;
+const VALIDADAS = 222;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;
@@ -177,15 +180,6 @@ const SIN_2XX_QUE_VALIDAR: Readonly<
       "condiciones y dos no se pueden entregar): responde 403 SIEMPRE, también con capacidad de plataforma. " +
       "El contrato conserva el 200 para el día que se abra y lo dice: «Hoy NINGUNA petición obtiene el 200». " +
       "El 403 estable se afirma en platform-admin.test.ts (3)",
-  },
-  "POST /internships/opportunities/{id}/applications": {
-    clase: "2xx-inalcanzable",
-    motivo:
-      "postular está cerrado a propósito (#314 grupo 2, interina I-30; acta del concilio del 15-10-2026, §2) " +
-      "hasta que el dueño decida quién postula: responde 403 SIEMPRE, antes de mirar la oportunidad o el " +
-      "cuerpo, y no escribe nada. El contrato conserva el 201 para el día que se abra y lo dice: «Hoy " +
-      "NINGUNA petición obtiene el 201». El 403 se afirma en practicas-http.test.ts y en " +
-      "practicas-postulante-http.test.ts",
   },
 };
 
