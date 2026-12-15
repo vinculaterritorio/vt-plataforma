@@ -29,11 +29,22 @@ import {
   listCheckpoints,
   createCheckpoint,
   closeAssignment,
+  listPrograms,
+  createProgram,
+  archiveProgram,
+  listSupply,
+  createSupply,
+  publishSupply,
+  setOpportunityPrograms,
   type Opportunity,
   type Application,
   type Assignment,
   type Checkpoint,
+  type AcademicProgram,
+  type InternshipSupply,
 } from '@/services/internships';
+import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
 import { listChallenges, type Challenge } from '@/services/challenges';
 import { listProjects, type Project } from '@/services/projects';
 import { listMemberships, type AdminMembership } from '@/services/memberships';
@@ -61,7 +72,7 @@ const plazoCerrado = (o: Opportunity): boolean =>
   o.applicationsCloseOn !== null &&
   o.applicationsCloseOn.slice(0, 10) < new Date().toISOString().slice(0, 10);
 
-type Pestana = 'oportunidades' | 'asignaciones';
+type Pestana = 'oportunidades' | 'asignaciones' | 'oferta';
 
 export function InternshipsList({
   organizationId,
@@ -70,10 +81,24 @@ export function InternshipsList({
   organizationId: string;
   anclaInicial?: { subjectType: 'challenge' | 'project'; subjectId: string };
 }) {
+  const { session } = useSession();
+  const orgActiva = session ? workingOrganization(session) : null;
+  const esUniversidad = orgActiva?.organizationKind === 'universidad';
   const anclaTipoInicial = anclaInicial?.subjectType ?? '';
   const anclaIdInicial = anclaInicial?.subjectId ?? '';
 
   const [pestana, setPestana] = useState<Pestana>('oportunidades');
+  const [carreras, setCarreras] = useState<AcademicProgram[]>([]);
+  const [cupos, setCupos] = useState<InternshipSupply[]>([]);
+  const [nombreCarrera, setNombreCarrera] = useState('');
+  const [nivelCarrera, setNivelCarrera] = useState('profesional');
+  const [periodoCupo, setPeriodoCupo] = useState('2027-1');
+  const [cupoMin, setCupoMin] = useState('2');
+  const [cupoMax, setCupoMax] = useState('5');
+  const [carreraCupo, setCarreraCupo] = useState('');
+  const [areaEmpresa, setAreaEmpresa] = useState('');
+  const [carrerasDirigidas, setCarrerasDirigidas] = useState<string[]>([]);
+  const [filtroCarrera, setFiltroCarrera] = useState('');
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
   const [totalOportunidades, setTotalOportunidades] = useState<number | null>(null);
   const [postulaciones, setPostulaciones] = useState<Record<string, Application[] | null>>({});
@@ -126,16 +151,18 @@ export function InternshipsList({
     try {
       setLoading(true);
       await recargarOportunidades();
-      const [chs, prjs, mems] = await Promise.all([
+      const [chs, prjs, mems, progs] = await Promise.all([
         listChallenges().catch(() => [] as Challenge[]),
         listProjects()
           .then((r) => r.proyectos)
           .catch(() => [] as Project[]),
         listMemberships().catch(() => [] as AdminMembership[]),
+        listPrograms().catch(() => [] as AcademicProgram[]),
       ]);
       setDesafios(chs.filter((c) => c.ownedByActiveOrganization !== false));
       setProyectos(prjs);
       setTutores(mems.filter((m) => m.status === 'active'));
+      setCarreras(progs);
       setError(null);
       setFallo(null);
     } catch (err) {
@@ -206,7 +233,7 @@ export function InternshipsList({
         </div>
       )}
 
-      <div role="tablist" aria-label="Secciones de prácticas" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+      <div role="tablist" aria-label="Secciones de prácticas" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
         <Button
           variant={pestana === 'oportunidades' ? 'secondary' : 'tertiary'}
           aria-selected={pestana === 'oportunidades'}
@@ -215,15 +242,212 @@ export function InternshipsList({
           Oportunidades
         </Button>
         <Button
+          variant={pestana === 'oferta' ? 'secondary' : 'tertiary'}
+          aria-selected={pestana === 'oferta'}
+          onClick={() => {
+            setPestana('oferta');
+            void Promise.all([listPrograms(), listSupply()])
+              .then(([p, s]) => {
+                setCarreras(p);
+                setCupos(s);
+              })
+              .catch((err) => {
+                setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
+              });
+          }}
+        >
+          Oferta universitaria
+        </Button>
+        <Button
           variant={pestana === 'asignaciones' ? 'secondary' : 'tertiary'}
           aria-selected={pestana === 'asignaciones'}
           onClick={() => setPestana('asignaciones')}
         >
-          Asignaciones
+          Prácticas en curso
         </Button>
       </div>
 
-      {pestana === 'asignaciones' ? (
+      {pestana === 'oferta' && (
+        <div>
+          {esUniversidad ? (
+            <BloqueAlta
+              titulo="Declarar una carrera"
+              acciones={
+                <Button
+                  type="button"
+                  onClick={() =>
+                    void accion(async () => {
+                      await createProgram({
+                        name: nombreCarrera.trim(),
+                        level: nivelCarrera,
+                      });
+                      setNombreCarrera('');
+                      setCarreras(await listPrograms());
+                    })
+                  }
+                  disabled={nombreCarrera.trim().length < 3}
+                >
+                  Guardar carrera
+                </Button>
+              }
+            >
+              <Input
+                id="carrera-nombre"
+                label="Nombre de la carrera"
+                value={nombreCarrera}
+                onChange={(e) => setNombreCarrera(e.target.value)}
+                required
+              />
+              <Select
+                id="carrera-nivel"
+                label="Nivel"
+                value={nivelCarrera}
+                onChange={(e) => setNivelCarrera(e.target.value)}
+                options={[
+                  { value: 'tecnico', label: 'Técnico' },
+                  { value: 'profesional', label: 'Profesional' },
+                  { value: 'postgrado', label: 'Postgrado' },
+                ]}
+              />
+            </BloqueAlta>
+          ) : (
+            <p className={propio.fundamento}>
+              Aquí ves las carreras activas y los cupos publicados del ecosistema. Sólo una
+              universidad administra los suyos.
+            </p>
+          )}
+          <ul className={propio.lista} aria-label="Carreras">
+            {carreras.map((c) => (
+              <li key={c.id} className={propio.fila}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>{c.name}</span>
+                  <span className={propio.meta}>
+                    {c.level} · {c.status}
+                    {c.organizationName ? ` · ${c.organizationName}` : ''}
+                  </span>
+                </span>
+                {esUniversidad && c.organizationId === organizationId && c.status === 'activa' && (
+                  <Button
+                    variant="tertiary"
+                    type="button"
+                    onClick={() =>
+                      void accion(async () => {
+                        await archiveProgram(c.id);
+                        setCarreras(await listPrograms());
+                      })
+                    }
+                  >
+                    Archivar
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {esUniversidad && (
+            <BloqueAlta
+              titulo="Publicar cupos del período"
+              acciones={
+                <Button
+                  type="button"
+                  disabled={!carreraCupo || Number(cupoMin) < 1 || Number(cupoMax) < Number(cupoMin)}
+                  onClick={() =>
+                    void accion(async () => {
+                      const creado = await createSupply({
+                        programId: carreraCupo,
+                        period: periodoCupo,
+                        kinds: ['practica'],
+                        studentsMin: Number(cupoMin),
+                        studentsMax: Number(cupoMax),
+                      });
+                      await publishSupply(creado.id);
+                      setCupos(await listSupply());
+                    })
+                  }
+                >
+                  Guardar y publicar cupo
+                </Button>
+              }
+            >
+              <Select
+                id="cupo-carrera"
+                label="Carrera"
+                value={carreraCupo}
+                onChange={(e) => setCarreraCupo(e.target.value)}
+                options={[
+                  { value: '', label: 'Elige una carrera' },
+                  ...carreras
+                    .filter((c) => c.organizationId === organizationId && c.status === 'activa')
+                    .map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+              <Input
+                id="cupo-periodo"
+                label="Período (año o semestre)"
+                value={periodoCupo}
+                onChange={(e) => setPeriodoCupo(e.target.value)}
+              />
+              <Input
+                id="cupo-min"
+                label="Cupos mínimos"
+                type="number"
+                value={cupoMin}
+                onChange={(e) => setCupoMin(e.target.value)}
+              />
+              <Input
+                id="cupo-max"
+                label="Cupos máximos"
+                type="number"
+                value={cupoMax}
+                onChange={(e) => setCupoMax(e.target.value)}
+              />
+            </BloqueAlta>
+          )}
+          <ul className={propio.lista} aria-label="Cupos">
+            {cupos.map((s) => (
+              <li key={s.id} className={propio.fila}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>
+                    {s.programName ?? 'Carrera'} · {s.period}
+                  </span>
+                  <span className={propio.meta}>
+                    {s.studentsMin}–{s.studentsMax} estudiantes · {s.status}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {pestana === 'oportunidades' && esUniversidad && (
+        <div style={{ marginBottom: '1rem' }}>
+          <Select
+            id="filtro-dirigidas"
+            label="Dirigidas a una de mis carreras"
+            value={filtroCarrera}
+            onChange={(e) => {
+              const v = e.target.value;
+              setFiltroCarrera(v);
+              void listOpportunities(v ? { programId: v } : undefined)
+                .then(({ oportunidades: lista, total }) => {
+                  setOportunidades(lista);
+                  setTotalOportunidades(total);
+                })
+                .catch((err) => {
+                  setError(err instanceof Error ? err.message : 'No se pudo filtrar.');
+                });
+            }}
+            options={[
+              { value: '', label: 'Todas las oportunidades visibles' },
+              ...carreras
+                .filter((c) => c.organizationId === organizationId)
+                .map((c) => ({ value: c.id, label: c.name })),
+            ]}
+          />
+        </div>
+      )}
+
+      {pestana === 'oferta' ? null : pestana === 'asignaciones' ? (
         asignaciones.length === 0 ? (
           <EmptyState
             headingLevel={2}
@@ -698,7 +922,7 @@ export function InternshipsList({
             e.preventDefault();
             void accion(async () => {
               const n = Number(vacantes);
-              await createOpportunity({
+              const creada = await createOpportunity({
                 kind: tipo,
                 title: titulo.trim(),
                 description: descripcion.trim() || undefined,
@@ -707,12 +931,18 @@ export function InternshipsList({
                 endsOn: termina || undefined,
                 subjectType: anclaTipo || undefined,
                 subjectId: anclaId || undefined,
+                hostArea: areaEmpresa.trim() || undefined,
               });
+              if (carrerasDirigidas.length > 0) {
+                await setOpportunityPrograms(creada.id, carrerasDirigidas);
+              }
               setTitulo('');
               setDescripcion('');
               setVacantes('1');
               setInicia('');
               setTermina('');
+              setAreaEmpresa('');
+              setCarrerasDirigidas([]);
               if (!anclaIdInicial) {
                 setAnclaTipo('');
                 setAnclaId('');
@@ -757,6 +987,12 @@ export function InternshipsList({
             label="Descripción"
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
+          />
+          <Input
+            id="op-area"
+            label="Área de la empresa (dónde se hace la práctica)"
+            value={areaEmpresa}
+            onChange={(e) => setAreaEmpresa(e.target.value)}
           />
           <Input
             id="op-vacantes"

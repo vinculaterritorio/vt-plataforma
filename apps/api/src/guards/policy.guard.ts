@@ -129,6 +129,10 @@ const DOMAIN_POLICIES = [
   "internship.view",
   "internship.manage",
   "internship.apply",
+  // M07 Oleada B · B1: carreras y cupos de la universidad (D25).
+  "internship.supply.manage",
+  // M07 Oleada B · B2: inscripción de estudiantes (D25).
+  "internship.students.manage",
   "funding.view",
   "funding.manage",
   "agreement.view",
@@ -771,6 +775,25 @@ export class PolicyGuard implements CanActivate {
           code: "VT_AUTH_FORBIDDEN",
           message:
             "El ingreso de necesidades corresponde a la industria (representante empresarial de la empresa). Tu rol estructura las necesidades ya ingresadas.",
+          correlationId,
+        },
+      });
+    }
+
+    // M07 Oleada B · D25: carreras, cupos y estudiantes los administra el
+    // gestor institucional de una universidad. El servicio vuelve a exigir
+    // organizationKind = universidad (segunda barrera).
+    if (
+      (requiredPolicy === "internship.supply.manage" ||
+        requiredPolicy === "internship.students.manage") &&
+      ctx.role !== "gestor_institucional"
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "Administrar la oferta universitaria o las inscripciones de estudiantes " +
+            "corresponde a quien gestiona la universidad. Cambia de contexto o pídeselo a un gestor institucional.",
           correlationId,
         },
       });

@@ -27,6 +27,34 @@ export interface Opportunity {
   applicationsCloseOn: string | null;
   subjectType: string | null;
   subjectId: string | null;
+  hostArea?: string | null;
+  unitId?: string | null;
+  status: string;
+}
+
+/** B1 · carrera de una universidad. */
+export interface AcademicProgram {
+  id: string;
+  organizationId: string;
+  organizationName: string | null;
+  name: string;
+  level: string;
+  campus: string | null;
+  taxonomyId: string | null;
+  status: string;
+}
+
+/** B1 · cupo en rango (D17). */
+export interface InternshipSupply {
+  id: string;
+  programId: string;
+  programName: string | null;
+  organizationId: string;
+  period: string;
+  kinds: string[];
+  studentsMin: number;
+  studentsMax: number;
+  visibility: string;
   status: string;
 }
 
@@ -73,6 +101,7 @@ export interface Checkpoint {
 export async function listOpportunities(filtro?: {
   subjectType?: string;
   subjectId?: string;
+  programId?: string;
 }): Promise<{
   oportunidades: Opportunity[];
   total: number | null;
@@ -80,6 +109,7 @@ export async function listOpportunities(filtro?: {
   const qs = new URLSearchParams();
   if (filtro?.subjectType) qs.set("subjectType", filtro.subjectType);
   if (filtro?.subjectId) qs.set("subjectId", filtro.subjectId);
+  if (filtro?.programId) qs.set("programId", filtro.programId);
   const base = qs.toString();
   const { datos, total } = await apiClient.getConTotal<Opportunity[]>(
     `/internships/opportunities?${conTope(base)}`,
@@ -96,8 +126,81 @@ export function createOpportunity(input: {
   endsOn?: string;
   subjectType?: string;
   subjectId?: string;
+  hostArea?: string;
+  unitId?: string;
 }): Promise<Opportunity> {
   return apiClient.post<Opportunity>("/internships/opportunities", input);
+}
+
+export function listPrograms(filtro?: {
+  organizationId?: string;
+  taxonomyId?: string;
+}): Promise<AcademicProgram[]> {
+  const qs = new URLSearchParams();
+  if (filtro?.organizationId) qs.set("organizationId", filtro.organizationId);
+  if (filtro?.taxonomyId) qs.set("taxonomyId", filtro.taxonomyId);
+  const q = qs.toString();
+  return apiClient.get<AcademicProgram[]>(`/internships/programs${q ? `?${q}` : ""}`);
+}
+
+export function createProgram(input: {
+  name: string;
+  level: string;
+  campus?: string;
+  taxonomyId?: string;
+  unitId?: string;
+}): Promise<AcademicProgram> {
+  return apiClient.post<AcademicProgram>("/internships/programs", input);
+}
+
+export function archiveProgram(id: string): Promise<AcademicProgram> {
+  return apiClient.post<AcademicProgram>(`/internships/programs/${id}/actions/archive`, {});
+}
+
+export function listSupply(filtro?: {
+  period?: string;
+  programId?: string;
+  kind?: string;
+}): Promise<InternshipSupply[]> {
+  const qs = new URLSearchParams();
+  if (filtro?.period) qs.set("period", filtro.period);
+  if (filtro?.programId) qs.set("programId", filtro.programId);
+  if (filtro?.kind) qs.set("kind", filtro.kind);
+  const q = qs.toString();
+  return apiClient.get<InternshipSupply[]>(`/internships/supply${q ? `?${q}` : ""}`);
+}
+
+export function createSupply(input: {
+  programId: string;
+  period: string;
+  kinds: string[];
+  studentsMin: number;
+  studentsMax: number;
+  visibility?: string;
+}): Promise<InternshipSupply> {
+  return apiClient.post<InternshipSupply>("/internships/supply", input);
+}
+
+export function publishSupply(id: string): Promise<InternshipSupply> {
+  return apiClient.post<InternshipSupply>(`/internships/supply/${id}/actions/publish`, {});
+}
+
+export function setOpportunityPrograms(
+  opportunityId: string,
+  programIds: string[],
+): Promise<{ opportunityId: string; programId: string }[]> {
+  return apiClient.put(`/internships/opportunities/${opportunityId}/programs`, {
+    programIds,
+  });
+}
+
+export function setOpportunityAreas(
+  opportunityId: string,
+  taxonomyIds: string[],
+): Promise<{ opportunityId: string; taxonomyId: string }[]> {
+  return apiClient.put(`/internships/opportunities/${opportunityId}/areas`, {
+    taxonomyIds,
+  });
 }
 
 /** Publicar exige plazo: el API lo explica si falta. */

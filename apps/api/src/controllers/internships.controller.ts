@@ -10,6 +10,8 @@ import {
   Controller,
   Get,
   Post,
+  Put,
+  Patch,
   Body,
   Param,
   Req,
@@ -22,6 +24,7 @@ import { DomainError, ErrorCodes } from "@vt/contracts";
 import { Request, Response } from "express";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as practicas from "../modules/internships/internship.service";
+import * as oferta from "../modules/internships/oferta.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
@@ -43,7 +46,39 @@ const comoOportunidad = (f: Row) => ({
   applicationsCloseOn: comoDia(f.applications_close_on),
   subjectType: f.subject_type ?? null,
   subjectId: f.subject_id ?? null,
+  hostArea: f.host_area ?? null,
+  unitId: f.unit_id ?? null,
   status: f.status,
+});
+
+const comoCarrera = (f: Row) => ({
+  id: f.id,
+  organizationId: f.organization_id,
+  organizationName: f.organization_name ?? null,
+  unitId: f.unit_id ?? null,
+  name: f.name,
+  level: f.level,
+  campus: f.campus ?? null,
+  taxonomyId: f.taxonomy_id ?? null,
+  status: f.status,
+});
+
+const comoCupo = (f: Row) => ({
+  id: f.id,
+  programId: f.program_id,
+  programName: f.program_name ?? null,
+  organizationId: f.organization_id,
+  period: f.period,
+  kinds: f.kinds,
+  studentsMin: f.students_min,
+  studentsMax: f.students_max,
+  durationWeeks: f.duration_weeks ?? null,
+  hoursRequired: f.hours_required ?? null,
+  startsFrom: comoDia(f.starts_from),
+  conditions: f.conditions ?? null,
+  visibility: f.visibility,
+  status: f.status,
+  publishedAt: f.published_at ?? null,
 });
 
 const comoPostulacion = (f: Row) => ({
@@ -120,12 +155,13 @@ export class InternshipsController {
     @Query("offset") offset?: string,
     @Query("subjectType") subjectType?: string,
     @Query("subjectId") subjectId?: string,
+    @Query("programId") programId?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const limite = acotarLimite(limit);
     const desplazamiento = acotarDesplazamiento(offset);
-    const filtro = { subjectType, subjectId };
+    const filtro = { subjectType, subjectId, programId };
     const { filas, total } = await enTransaccion(async (tx) => ({
       filas: await practicas.listarOportunidades(tx, ctx, {
         limite,
@@ -142,6 +178,162 @@ export class InternshipsController {
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoOportunidad);
+  }
+
+  /** B1 · D16: carreras propias o activas del ecosistema. */
+  @Get("programs")
+  @RequirePolicy("internship.view")
+  async listarCarreras(
+    @Req() req: Request,
+    @Query("organizationId") organizationId?: string,
+    @Query("taxonomyId") taxonomyId?: string,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) =>
+      oferta.listarCarreras(tx, ctx, { organizationId, taxonomyId }),
+    );
+    return filas.map(comoCarrera);
+  }
+
+  @Post("programs")
+  @HttpCode(201)
+  @RequirePolicy("internship.supply.manage")
+  async crearCarrera(@Body() body: oferta.CarreraInput, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCarrera(
+      await enTransaccion((tx) => oferta.crearCarrera(tx, ctx, body ?? {})),
+    );
+  }
+
+  @Patch("programs/:id")
+  @HttpCode(200)
+  @RequirePolicy("internship.supply.manage")
+  async editarCarrera(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: oferta.CarreraInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCarrera(
+      await enTransaccion((tx) => oferta.editarCarrera(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Post("programs/:id/actions/archive")
+  @HttpCode(200)
+  @RequirePolicy("internship.supply.manage")
+  async archivarCarrera(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCarrera(
+      await enTransaccion((tx) => oferta.archivarCarrera(tx, ctx, id)),
+    );
+  }
+
+  /** B1 · D17: cupos en rango. */
+  @Get("supply")
+  @RequirePolicy("internship.view")
+  async listarCupos(
+    @Req() req: Request,
+    @Query("period") period?: string,
+    @Query("programId") programId?: string,
+    @Query("kind") kind?: string,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) =>
+      oferta.listarCupos(tx, ctx, { period, programId, kind }),
+    );
+    return filas.map(comoCupo);
+  }
+
+  @Post("supply")
+  @HttpCode(201)
+  @RequirePolicy("internship.supply.manage")
+  async crearCupo(@Body() body: oferta.CupoInput, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCupo(
+      await enTransaccion((tx) => oferta.crearCupo(tx, ctx, body ?? {})),
+    );
+  }
+
+  @Patch("supply/:id")
+  @HttpCode(200)
+  @RequirePolicy("internship.supply.manage")
+  async editarCupo(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: oferta.CupoInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCupo(
+      await enTransaccion((tx) => oferta.editarCupo(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Post("supply/:id/actions/publish")
+  @HttpCode(200)
+  @RequirePolicy("internship.supply.manage")
+  async publicarCupo(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCupo(
+      await enTransaccion((tx) => oferta.publicarCupo(tx, ctx, id)),
+    );
+  }
+
+  @Post("supply/:id/actions/close")
+  @HttpCode(200)
+  @RequirePolicy("internship.supply.manage")
+  async cerrarCupo(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCupo(
+      await enTransaccion((tx) => oferta.cerrarCupo(tx, ctx, id)),
+    );
+  }
+
+  @Put("opportunities/:id/programs")
+  @HttpCode(200)
+  @RequirePolicy("internship.manage")
+  async dirigirCarreras(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: { programIds?: string[] },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) =>
+      oferta.reemplazarCarrerasDeOportunidad(tx, ctx, id, body?.programIds ?? []),
+    );
+    return filas.map((f) => ({
+      opportunityId: f.opportunity_id,
+      programId: f.program_id,
+    }));
+  }
+
+  @Put("opportunities/:id/areas")
+  @HttpCode(200)
+  @RequirePolicy("internship.manage")
+  async dirigirAreas(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: { taxonomyIds?: string[] },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) =>
+      oferta.reemplazarAreasDeOportunidad(tx, ctx, id, body?.taxonomyIds ?? []),
+    );
+    return filas.map((f) => ({
+      opportunityId: f.opportunity_id,
+      taxonomyId: f.taxonomy_id,
+    }));
   }
 
   @Post("opportunities/:id/actions/publish")

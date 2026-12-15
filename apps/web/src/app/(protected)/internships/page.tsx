@@ -67,7 +67,7 @@ export default function InternshipsPage() {
       <PageHeader
         organizacion={org.organizationName}
         titulo="Prácticas y tesis"
-        bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo. La postulación todavía no está disponible en la plataforma: quién postula está por decidir."
+        bajada="Las oportunidades que publica tu organización y las que publicaron las demás, con la oferta universitaria (carreras y cupos) en pestañas. Publicar exige un plazo. La postulación institucional se abre en la fase B2."
       />
       <Suspense fallback={<Cargando>Cargando prácticas…</Cargando>}>
         <InternshipsConAncla organizationId={org.organizationId} />

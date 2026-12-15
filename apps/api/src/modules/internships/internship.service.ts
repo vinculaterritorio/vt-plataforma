@@ -70,6 +70,9 @@ export interface OportunidadInput {
   endsOn?: string;
   subjectType?: string;
   subjectId?: string;
+  /** B1 · D18: área de la empresa donde se hace la práctica. */
+  hostArea?: string;
+  unitId?: string;
 }
 
 const validacion = (mensaje: string): never => {
@@ -188,12 +191,16 @@ export const crearOportunidad = async (
     }
     await exigirAnclaPropia(t, ctx, input.subjectType, input.subjectId);
 
+    const hostArea = input.hostArea?.trim() || null;
+    if (hostArea && (hostArea.length < 2 || hostArea.length > 120)) {
+      validacion("El área de la empresa debe tener entre 2 y 120 caracteres.");
+    }
     const fila = rows(
       await t.query(
         `INSERT INTO internship_opportunity
            (organization_id, created_by, kind, title, description, vacancies,
-            starts_on, ends_on, subject_type, subject_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            starts_on, ends_on, subject_type, subject_id, host_area, unit_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`,
         [
           ctx.organizationId, // de ctx, nunca del input
@@ -206,6 +213,8 @@ export const crearOportunidad = async (
           input.endsOn ?? null,
           input.subjectType ?? null,
           input.subjectId ?? null,
+          hostArea,
+          input.unitId || null,
         ],
       ),
     )[0];
@@ -258,6 +267,8 @@ export type FiltroOportunidades = {
   desplazamiento?: number;
   subjectType?: string;
   subjectId?: string;
+  /** B1: oportunidades dirigidas a una carrera. */
+  programId?: string;
 };
 
 /** Valida y normaliza el filtro de ancla, o undefined si no viene. */
@@ -275,22 +286,49 @@ const filtroAncla = (
   return { subjectType, subjectId };
 };
 
+/** Fragmento WHERE + params compartido por contar y listar. */
+const whereOportunidades = (
+  filtro: Pick<FiltroOportunidades, "subjectType" | "subjectId" | "programId">,
+): { sql: string; params: unknown[] } => {
+  const ancla = filtroAncla(filtro.subjectType, filtro.subjectId);
+  const params: unknown[] = [];
+  const partes: string[] = [];
+  if (ancla) {
+    params.push(ancla.subjectType);
+    const iTipo = params.length;
+    params.push(ancla.subjectId);
+    const iId = params.length;
+    partes.push(`o.subject_type = $${iTipo} AND o.subject_id = $${iId}`);
+  }
+  if (filtro.programId) {
+    if (!ES_UUID.test(filtro.programId)) {
+      validacion("El filtro de carrera no es válido.");
+    }
+    params.push(filtro.programId);
+    partes.push(
+      `EXISTS (SELECT 1 FROM internship_opportunity_program op
+                WHERE op.opportunity_id = o.id AND op.program_id = $${params.length})`,
+    );
+  }
+  return {
+    sql: partes.length ? `WHERE ${partes.join(" AND ")}` : "",
+    params,
+  };
+};
+
 /** Lo que se ve: la propia y las publicadas de las demás (política FOR SELECT). */
 /** Cuantas hay EN TOTAL, que es lo que una pagina llena no dice. */
 export const contarOportunidades = async (
   tx: Tx,
   ctx: RequestContext,
-  filtro: Pick<FiltroOportunidades, "subjectType" | "subjectId"> = {},
+  filtro: Pick<FiltroOportunidades, "subjectType" | "subjectId" | "programId"> = {},
 ): Promise<number> =>
   withTenantContext(tx, ctx, async (t) => {
-    const ancla = filtroAncla(filtro.subjectType, filtro.subjectId);
+    const w = whereOportunidades(filtro);
     const fila = rows(
       await t.query(
-        ancla
-          ? `SELECT count(*)::int AS n FROM internship_opportunity o
-              WHERE o.subject_type = $1 AND o.subject_id = $2`
-          : `SELECT count(*)::int AS n FROM internship_opportunity o`,
-        ancla ? [ancla.subjectType, ancla.subjectId] : [],
+        `SELECT count(*)::int AS n FROM internship_opportunity o ${w.sql}`,
+        w.params,
       ),
     )[0] as { n?: number } | undefined;
     return Number(fila?.n ?? 0);
@@ -309,24 +347,19 @@ export const listarOportunidades = async (
   withTenantContext(tx, ctx, async (t) => {
     const limite = opciones.limite ?? 100;
     const desplazamiento = opciones.desplazamiento ?? 0;
-    const ancla = filtroAncla(opciones.subjectType, opciones.subjectId);
+    const w = whereOportunidades(opciones);
+    const params = [...w.params, limite, desplazamiento];
+    const lim = params.length - 1;
+    const off = params.length;
     return rows(
       await t.query(
-        ancla
-          ? `SELECT o.*, org.legal_name AS organization_name
-               FROM internship_opportunity o
-               JOIN organization org ON org.id = o.organization_id
-              WHERE o.subject_type = $3 AND o.subject_id = $4
-              ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
-              LIMIT $1 OFFSET $2`
-          : `SELECT o.*, org.legal_name AS organization_name
-               FROM internship_opportunity o
-               JOIN organization org ON org.id = o.organization_id
-              ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
-              LIMIT $1 OFFSET $2`,
-        ancla
-          ? [limite, desplazamiento, ancla.subjectType, ancla.subjectId]
-          : [limite, desplazamiento],
+        `SELECT o.*, org.legal_name AS organization_name
+           FROM internship_opportunity o
+           JOIN organization org ON org.id = o.organization_id
+          ${w.sql}
+          ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
+          LIMIT $${lim} OFFSET $${off}`,
+        params,
       ),
     );
   });
