@@ -423,54 +423,9 @@ const MENSAJE_YA_POSTULASTE =
   "cambiar algo, avisa a quien la publicó.";
 
 /**
- * La persona de la SESIÓN, con membresía vigente en la organización del
- * contexto, o nadie. Todo sale de `ctx` —identidad y membresía las fija el
- * servidor desde la cookie (ADR-026)—, nunca de la petición.
- *
- * `vt_identity` y `person` no llevan RLS (medido el 14-10-2026 sobre una base
- * construida desde cero: `relrowsecurity = false` en las dos), así que el
- * filtro por la identidad de la sesión ES la barrera. `membership` sí la lleva
- * (0075): bajo el inquilino sólo se leen las de la organización activa.
- */
-const personaDeLaSesion = async (t: Tx, ctx: RequestContext): Promise<string | null> => {
-  if (!ES_UUID.test(String(ctx.identityId ?? "")) || !ES_UUID.test(String(ctx.membershipId ?? ""))) {
-    return null;
-  }
-  const fila = rows(
-    await t.query(
-      `SELECT p.id
-         FROM vt_identity vi
-         JOIN person p     ON p.id = vi.person_id AND p.deactivated_at IS NULL
-         JOIN membership m ON m.vt_identity_id = vi.id
-        WHERE vi.id = $1
-          AND m.id = $2
-          AND m.organization_id = $3
-          AND m.status = 'active'
-          AND m.valid_from <= now()
-          AND (m.valid_until IS NULL OR m.valid_until > now())`,
-      [ctx.identityId, ctx.membershipId, ctx.organizationId],
-    ),
-  )[0];
-  return fila ? String(fila.id) : null;
-};
-
-/**
- * RF-005 · #364. La postulante es la persona de la SESIÓN, en la organización
- * del contexto.
- *
- * Hasta el 14-10-2026 la persona venía del cuerpo (`applicantPersonId`) y sólo
- * se comprobaba que existiera: cualquiera con una membresía postulaba a nombre
- * de una persona de otra organización, sin su consentimiento, y el 201 le
- * devolvía su nombre completo. Quién postula —la estudiante con cuenta propia o
- * la institución en su nombre— es una decisión del dueño (#314, grupo 2); hasta
- * que la tome, la opción que no expone a nadie es que cada sesión postule sólo
- * a su propia persona: actuar uno mismo es el consentimiento.
- *
- * Un cuerpo que trae `applicantPersonId` se RECHAZA con 400, aunque nombre a la
- * propia persona, y antes de leer nada: ignorarlo en silencio haría creer a un
- * cliente que registró a la persona que nombró, cuando la fila diría otra; y
- * compararlo con la sesión volvería a dar una respuesta distinta según de quién
- * sea el identificador.
+ * B2 · D14 (+ #364): la universidad postula con `enrollmentId`. Un cuerpo con
+ * `applicantPersonId` se RECHAZA con 400. La persona sale de la inscripción
+ * (RLS de la universidad); ya no se toma de la sesión ni del cuerpo.
  */
 export const registrarPostulacion = async (
   tx: Tx,

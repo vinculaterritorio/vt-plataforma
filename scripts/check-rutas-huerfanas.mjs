@@ -152,6 +152,10 @@ export const SIN_PANTALLA = new Map([
     "PUT /internships/opportunities/:id/areas",
     "Oleada B B1 · áreas disciplinares N:M: setOpportunityAreas() existe; la UI dirige por carrera, no por taxonomía",
   ],
+  [
+    "POST /internships/students/:id/actions/record-consent",
+    "Oleada B B2 · consentir después del alta: createStudentEnrollment ya sella al crear; recordStudentConsent() sin llamador en UI",
+  ],
   // M11 conocimiento
   ["GET /knowledge/assets/:id", "#314 · ficha de un activo de conocimiento: el front no la llama"],
   ["PATCH /knowledge/assets/:id", "#314 · editar un activo de conocimiento: el front no la llama"],
