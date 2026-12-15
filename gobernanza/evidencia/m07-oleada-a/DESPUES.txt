@@ -1,5 +1,5 @@
-M07 Oleada A — evidencia DESPUÉS (cierre de verificaciones)
-Fecha: 2026-12-15T20:05Z
+M07 Oleada A — evidencia DESPUÉS (cierre de verificaciones + causa raíz D13)
+Fecha: 2026-12-15T20:12Z
 Rama: cursor/m07-oleada-a-a6f0 · PR #473
 Base: PostgreSQL 18 local :55432 (vt / vt_e2e / vt_ci*), seed-dev, 114 migraciones
 Huella RLS md5: 1eefb969b62db48b6a43a17110d9db58 (= ANTES; cero migraciones / políticas)
@@ -36,15 +36,15 @@ cross-spawn es dependencia de eslint, no del producto; no se tocó en esta olead
 Arnés: Chromium headless + wrapper e2e/arrancar-next-e2e.sh
   (anula CURSOR_AGENT*; CI=1; NEXT_DIST_DIR=.next-e2e)
 
-M07 enfocado (4 casos):
+M07 enfocado (4 casos), re-corrido tras causa raíz D13:
   node scripts/candado-suite.mjs e2e -- node scripts/e2e.mjs e2e/m07-ciclo-dos-partes.spec.ts
-  → 4 passed (16.0s) · DESPUES-e2e-m07-v8.log
+  → 4 passed (16.1s) · DESPUES-e2e-m07-v9.log
   · alta empresa + vacío Asignaciones (D1 copy)
   · ciclo SQL: seleccionar → iniciar → seguimiento → cierre (D7 UI)
   · D13 UI: desafío propio en selector de ancla
   · D11: bandeja sin prácticas
 
-Suite completa:
+Suite completa (corrida previa del cierre, no re-ejecutada en esta pasada):
   → 327 passed · 21 failed (20.1m) · DESPUES-e2e-completo-v2.log
   Los 4 de M07 pasaron dentro de la corrida completa.
   Fallos fuera de Oleada A (timeouts de contexto #321/#337, /red mapa,
@@ -52,24 +52,29 @@ Suite completa:
   por este PR; no se «arreglaron» aquí para no ampliar alcance.
 
 ════════════════════════════════════════════════════════════════
-3. D13 «proyecto donde participa» (sin migración)
+3. D13 «proyecto donde participa» — causa raíz (sin migración)
 ════════════════════════════════════════════════════════════════
+D13 pide: propio→201, participa→201, no-participa→400, desafío ajeno→400.
+Hallazgo: el servicio y la semilla están bien; la RLS vigente bloquea
+participa→201. Evidencia: D13-CAUSA-RAIZ.txt + D13-MEDICION-participante.log
+(A/B/C/D/E = 0 como participante; control dueña predicado = 1).
+
 HTTP + SQL (apps/api):
   pnpm exec vitest run src/practicas-puente-http.test.ts src/practicas-oleada-a-baseline.test.ts
-  → 9/9 passed · DESPUES-http-d13-v3.log
+  → 9/9 passed · DESPUES-http-d13-v4.log (re-corrida tras causa raíz)
 
-ANTES / DESPUÉS (I-9 + I-9b):
+ANTES / DESPUÉS medido (I-9 + I-9b + medición RLS):
 
-  Caso                                      | HTTP | Predicado SQL (dueña)
+  Caso                                      | HTTP | Bajo RLS participante
   ----------------------------------------- | ---- | ---------------------
-  proyecto propio (Agrícola dueña)          | 201  | n/a
-  proyecto ajeno CON participación (fila)   | 400  | count = 1 (EXISTS)
-  mismo proyecto SIN participación          | 400  | count = 0
-  id fantasma                               | 400  | n/a (mismo mensaje)
+  proyecto propio (Agrícola dueña)          | 201  | ve su project
+  proyecto ajeno CON participación (fila)   | 400  | project=0, po=0, pred=0
+  mismo proyecto SIN participación          | 400  | pred=0 (dueña: 1→0)
+  desafío / id fantasma                     | 400  | mismo mensaje
 
-El HTTP del participante no puede ser 201: RLS de `project` (dueña) oculta
-la fila. El predicado D13 del servicio se acredita en I-9b con el proyecto
-visible para la dueña. Sin migración de RLS queda así (mandato intacto).
+Consecuencia honesta: D13 HTTP queda incompleto hasta una migración de RLS
+(o SECURITY DEFINER). No se «arregló» en servicio: no hay forma correcta
+bajo `vt_app_runtime` + políticas actuales. I-9b acredita el predicado.
 
 ════════════════════════════════════════════════════════════════
 4. Revisión senior / correcciones en esta pasada
@@ -94,6 +99,7 @@ visible para la dueña. Sin migración de RLS queda así (mandato intacto).
 - 21 e2e rojos ajenos a M07: ver §2.
 - Merge / despliegue: prohibidos por mandato.
 
-Logs clave: DESPUES-gate-v3.log, DESPUES-e2e-m07-v8.log,
-DESPUES-e2e-completo-v2.log, DESPUES-http-d13-v3.log,
+Logs clave: DESPUES-gate-v3.log, DESPUES-e2e-m07-v9.log,
+DESPUES-e2e-completo-v2.log, DESPUES-http-d13-v4.log,
+D13-CAUSA-RAIZ.txt, D13-MEDICION-participante.log,
 DESPUES-web-unit-v3.log, huella-rls-despues.md5

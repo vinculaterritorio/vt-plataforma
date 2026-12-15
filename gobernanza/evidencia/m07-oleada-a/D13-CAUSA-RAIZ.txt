@@ -1,0 +1,56 @@
+D13 — causa raíz de «participa → 400» (medido 2026-12-15)
+==========================================================
+
+Mandato D13: propio→201, participa→201, no participa→400, desafío ajeno→400.
+Restricción de esta rama: sin migraciones ni cambios de RLS.
+
+Diagnóstico (¿tabla/rol equivocado? ¿semilla? ¿RLS?)
+----------------------------------------------------
+1. El servicio NO consulta mal: `exigirAnclaPropiaOParticipada` pide
+   dueña (`project.organization_id = org`) OR EXISTS en `project_organization`
+   para la misma org. Tabla y predicado correctos (D13).
+2. La semilla NO está mal: UnACh (dueña) inserta el proyecto y la fila
+   `project_organization (project_id, Agrícola, coejecutora)` bajo su GUC;
+   como dueña, `CONTROL_po = 1` y el predicado con org=Agrícola = 1.
+3. La RLS SÍ oculta al participante ambas tablas (causa raíz).
+
+Medición (base `vt`, FORCE RLS, transacción con GUC; log:
+`D13-MEDICION-participante.log`)
+
+  Semilla: proyecto UnACh + fila PO Agrícola/coejecutora.
+
+  Como Agrícola (`vt_app_runtime`, org=Agrícola):
+    A  SELECT count(*) FROM project WHERE id = <proy>                 → 0
+    B  SELECT count(*) FROM project_organization WHERE project_id=…   → 0
+    C  SELECT count(*) FROM project_organization WHERE org=Agrícola   → 0
+    D  predicado del servicio (dueña OR EXISTS po)                    → 0
+    E  SELECT 1 FROM project_organization WHERE project+org           → 0
+    F  vt_coejecuta_con_el_inquilino(Agrícola)                        → false
+       (esa función es del dueño hacia co-ejecutoras; no sirve al participante)
+
+  Como UnACh (`vt_app_runtime`, org=UnACh), mismo predicado org=Agrícola → 1
+  Como `vt_migrator` + GUC=Agrícola (FORCE RLS) → project 0, po 0, predicado 0
+
+Políticas vigentes (sin tocarlas):
+  · project_tenant_isolation: organization_id = vt_current_org()
+  · project_organization_se_lee_con_su_proyecto:
+      EXISTS (SELECT 1 FROM project p WHERE p.id = project_id)
+    → el participante tampoco lee su propia fila en project_organization,
+      porque esa política exige ver el project, y el project está oculto.
+
+Causa raíz (una frase):
+  El predicado D13 del servicio es correcto, pero la RLS vigente oculta al
+  participante el `project` y su fila en `project_organization`, así que en
+  HTTP el EXISTS nunca encuentra fila y participa→400 (igual que fantasma).
+
+Qué haría falta para participa→201 (NO hecho; mandato lo prohíbe):
+  · Ampliar SELECT de `project` (y/o de `project_organization`) para que el
+    colaborador vea el proyecto donde figura en project_organization; o
+  · Una función SECURITY DEFINER / bypass controlado que evalúe la
+    participación saltándose esa RLS.
+  Cualquiera de las dos es migración / cambio de RLS. No hay arreglo sólo
+  en el servicio bajo `withTenantContext` + `vt_app_runtime`.
+
+Matriz bajo el mandato actual (sin migración):
+  propio → 201 · participa → 400 · no participa → 400 · desafío ajeno → 400
+  I-9b acredita el predicado 1→0 con el proyecto visible a la dueña.

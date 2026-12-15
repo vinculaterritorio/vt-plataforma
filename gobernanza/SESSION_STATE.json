@@ -1,6 +1,6 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "2026-12-15 · M07 Oleada A verificaciones cerradas en cursor/m07-oleada-a-a6f0 (d9a32fa2, PR #473): gate (2 rojos preexistentes: autor+audit), e2e M07 4/4, e2e completo 327/348, D13 I-9/I-9b. Sin migraciones/RLS/apply/merge/despliegue. Checklist pendientes_arranque_2026_11_02 del dueño sigue vigente.",
+ "actualizado": "2026-12-15 · M07 Oleada A PR #473: D13 causa raíz (participa→201 bloqueado por RLS; servicio/semilla OK). HTTP 9/9, e2e M07 4/4. Sin migración/RLS/merge/despliegue. Checklist pendientes_arranque_2026_11_02 del dueño sigue vigente.",
  "pendientes_arranque_2026_11_02": {
   "instruccion": "PRÓXIMA APERTURA (lunes 2026-11-02): lo PRIMERO es presentar al dueño este checklist completo y pedirle que decida por dónde empezar. Nada de esto se trabaja sin su luz verde; WIP=1. Todo está medido: cierres en gobernanza/LEDGER.md (L-249 a L-255) y actas del concilio del 15-10.",
   "cierres_rapidos": [
@@ -32,7 +32,7 @@
  "sha": "d9a32fa2",
  "pr": "https://github.com/vinculaterritorio/vt-plataforma/pull/473",
  "modulo_en_curso": "M07 Oleada A (Prácticas y tesis). Rama cursor/m07-oleada-a-a6f0. D7 UI-only, D13 ancla, D11 sin bandeja, D1 apply 403. Sin migraciones. WIP=1 esta pieza. NO mergear a main sin orden (despliegue Vercel).",
- "fase_actual": "Oleada A verificada: gate casi verde (autor cursoragent en 4 commits previos + critical cross-spawn preexistente); e2e M07 4/4; suite e2e 327 passed / 21 failed ajenos; D13 HTTP+SQL. Siguiente: revisión humana del PR #473; NO mergear.",
+ "fase_actual": "Oleada A: D13 participa→201 requiere migración RLS (documentado L-257 / D13-CAUSA-RAIZ). HTTP 9/9, e2e M07 4/4. Gate con 2 rojos preexistentes (autor+audit). Siguiente: revisión humana del PR #473; NO mergear.",
  "wip": 1,
  "bounded_loop_max": 3,
  "estado_fase": "Producción ACTUALIZADA el 30-10 noche (L-252, orden expresa del dueño): migraciones 0099–0127 aplicadas como vt_migrator con ensayo previo en copia fiel (contenedor desechable con el grafo de roles de producción), corrección de una deriva de roles (REVOKE vt_app_runtime FROM vt_migrator, exigido por el chequeo de la 0113), API desplegada con commit horneado (c7381213, deployment 41e28ad7) y vigía verde en api=main y 57/57 rutas. Respaldo pre-migración conservado (~/.vinculaterritorio/respaldos/, sha256 25bad83d, 243 tablas). #467 medida con proveedor real y abierta (L-251); #469 espera verificación del dueño; #358 cerrada. Abiertas: #469, #467, #466, #464.",

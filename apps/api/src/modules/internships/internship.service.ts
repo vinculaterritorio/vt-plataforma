@@ -139,10 +139,14 @@ const conOrganizacion = async (t: Tx, fila: Row): Promise<Row> => {
  *  - proyecto: de la organización activa o con fila en `project_organization`
  *    visible bajo la RLS de quien pide.
  *
- * Nota (sin cambiar RLS): hoy `project` sólo lo ve la dueña
- * (`project_tenant_isolation`) y `project_organization` se lee vía el proyecto,
- * así que la rama «participa» sólo aplica si alguna política futura hace
- * visible el proyecto a la colaboradora. ADR-001: lectura SQL directa.
+ * Bloqueo medido (2026-12-15, sin migración): `project_tenant_isolation` deja
+ * ver `project` sólo a la dueña; `project_organization_se_lee_con_su_proyecto`
+ * exige ver ese `project`. El participante no lee ni el proyecto ni su fila
+ * en `project_organization`, así que el EXISTS de abajo nunca encuentra fila
+ * en la sesión HTTP (participa → 400, mismo mensaje que fantasma). El predicado
+ * D13 queda escrito; I-9b lo acredita con el proyecto visible a la dueña.
+ * Abrir participa→201 exige cambiar RLS o una función SECURITY DEFINER.
+ * ADR-001: lectura SQL directa.
  */
 const MENSAJE_ANCLA_NO_DISPONIBLE =
   "Ese desafío o proyecto no existe o no está disponible para anclar. " +
@@ -177,10 +181,8 @@ const exigirAnclaPropiaOParticipada = async (
     );
     if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
   } else {
-    // Una sola query: dueña O participa. Bajo la RLS actual de `project`
-    // (sólo dueña), la rama EXISTS no es alcanzable por HTTP: el participante
-    // no ve la fila. El predicado queda escrito (D13) y se acredita en SQL
-    // con superusuario / row_security off; sin migración de RLS no hay 201.
+    // Dueña O participa (D13). Con RLS vigente el EXISTS no ayuda al
+    // colaborador: no ve `project` ni `project_organization` (ver bloqueo arriba).
     const fila = rows(
       await t.query(
         `SELECT 1 FROM project p

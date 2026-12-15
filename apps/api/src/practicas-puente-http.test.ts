@@ -195,7 +195,10 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
     expect(await contar()).toBe(antes);
   });
 
-  it("I-9: proyecto propio → 201; ajeno con y sin participación → 400 idéntico (RLS)", async () => {
+  it("I-9: propio → 201; participa y no-participa → 400 idéntico (RLS bloquea D13 HTTP)", async () => {
+    // D13 pide participa→201. Hoy RLS lo impide (ver D13-CAUSA-RAIZ.txt).
+    // Este caso pone rojo si el servicio deja de exigir ancla (vuelve 201 en
+    // fantasma) o si una migración de RLS abre participa sin actualizar I-9b.
     const ok = await pedir("/internships/opportunities", SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({
@@ -207,8 +210,7 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
     });
     expect(ok.status).toBe(201);
 
-    // Agrícola PARTICIPA en proyectoAjeno (fixture), pero la RLS de project
-    // no se lo muestra → mismo 400 que un id inexistente.
+    // Agrícola tiene fila en project_organization; aun así 400: no ve project.
     const participaHttp = await pedir("/internships/opportunities", SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({
