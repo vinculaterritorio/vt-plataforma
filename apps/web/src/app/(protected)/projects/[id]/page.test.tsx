@@ -82,6 +82,13 @@ vi.mock('@/services/challenges', () => ({ getChallenge: vi.fn() }));
 // estorbarían con sus propias llamadas al API.
 vi.mock('@/components/ProjectFunding', () => ({ ProjectFunding: () => null }));
 
+// M07 (Oleada A): prácticas asociadas. Sin doblar la lectura, su FalloDeCarga
+// con role=alert ensucia comprobarMinimo de la nota de cierre (#280).
+vi.mock('@/services/internships', async (o) => ({
+  ...((await o()) as object),
+  listOpportunities: vi.fn(async () => ({ oportunidades: [], total: 0 })),
+}));
+
 /*
  * La ficha lee la sesión desde el 09-09-2026, para volver a pedir los datos
  * cuando se cambia de contexto: sin eso enseñaba lo del contexto anterior con

@@ -76,6 +76,13 @@ vi.mock('@/contexts/SessionContext', () => ({
 // propias llamadas al API.
 vi.mock('@/components/ChallengeMatching', () => ({ ChallengeMatching: () => <div data-testid="matching">Proponer como candidata</div> }));
 
+// M07 (Oleada A) monta prácticas asociadas; sin doblar la lectura, su
+// FalloDeCarga con role=alert ensuciaba findByRole('alert') de #316.
+vi.mock('@/services/internships', async (o) => ({
+  ...((await o()) as object),
+  listOpportunities: vi.fn(async () => ({ oportunidades: [], total: 0 })),
+}));
+
 // M03 vive en su propio componente y tiene su propia prueba
 // (ChallengeLifecycle.test.tsx). Aquí sólo estorbaría con sus llamadas al API.
 // Deja un testigo con las props que deciden qué puede hacer quien mira: lo que
