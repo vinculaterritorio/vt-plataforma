@@ -19,7 +19,7 @@ async function abrirPracticas(page: Page) {
 async function pestana(page: Page, nombre: RegExp | string) {
   await page
     .getByRole("tablist", { name: /secciones de pr[áa]cticas/i })
-    .getByRole("button", { name: nombre })
+    .getByRole("tab", { name: nombre })
     .click();
 }
 
