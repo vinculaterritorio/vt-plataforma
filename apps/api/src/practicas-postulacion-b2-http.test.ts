@@ -89,31 +89,43 @@ describe("M07 B2: postulación institucional por HTTP", () => {
   });
 
   afterAll(async () => {
+    // Limpieza bajo el inquilino de la universidad (FORCE RLS).
+    const comoUni = (sql: string, params: unknown[] = []) =>
+      migrador.comoOrg(ORG_UNACH, sql, params);
+    const comoAgri = (sql: string, params: unknown[] = []) =>
+      migrador.comoOrg(ORG_AGRICOLA_LAS_VEGAS, sql, params);
+    await comoUni(
+      `DELETE FROM internship_application WHERE applicant_person_id IN (
+         SELECT id FROM person WHERE full_name LIKE $1
+            OR full_name LIKE 'Estudiante B2 %'
+            OR full_name LIKE 'Sin consentimiento %')`,
+      [`${MARCA}%`],
+    );
     if (opportunityId) {
-      await migrador.query(`DELETE FROM internship_application WHERE opportunity_id = $1`, [
+      await comoAgri(`DELETE FROM internship_application WHERE opportunity_id = $1`, [
         opportunityId,
       ]);
-      await migrador.query(`DELETE FROM internship_opportunity WHERE id = $1`, [opportunityId]);
+      await comoAgri(`DELETE FROM internship_opportunity_program WHERE opportunity_id = $1`, [
+        opportunityId,
+      ]);
+      await comoAgri(`DELETE FROM internship_opportunity WHERE id = $1`, [opportunityId]);
     }
-    for (const id of enrollmentIds) {
-      await migrador.query(`DELETE FROM student_enrollment WHERE id = $1`, [id]);
-    }
-    if (enrollmentId && !enrollmentIds.includes(enrollmentId)) {
-      await migrador.query(`DELETE FROM student_enrollment WHERE id = $1`, [enrollmentId]);
-    }
-    if (programId) {
-      await migrador.query(`DELETE FROM academic_program WHERE id = $1`, [programId]);
-    }
-    await migrador.query(`DELETE FROM person WHERE full_name LIKE $1`, [`${MARCA}%`]);
-    // Residuos de corridas anteriores con nombres sin marca de arnés.
-    await migrador.query(
+    await comoUni(
       `DELETE FROM student_enrollment WHERE person_id IN (
-         SELECT id FROM person WHERE full_name LIKE 'Estudiante B2 %'
+         SELECT id FROM person WHERE full_name LIKE $1
+            OR full_name LIKE 'Estudiante B2 %'
             OR full_name LIKE 'Sin consentimiento %')`,
+      [`${MARCA}%`],
     );
-    await migrador.query(
-      `DELETE FROM person WHERE full_name LIKE 'Estudiante B2 %'
+    if (programId) {
+      await comoUni(`DELETE FROM academic_program WHERE id = $1`, [programId]);
+    }
+    // person no tiene RLS.
+    await migrador.sinTenant(
+      `DELETE FROM person WHERE full_name LIKE $1
+          OR full_name LIKE 'Estudiante B2 %'
           OR full_name LIKE 'Sin consentimiento %'`,
+      [`${MARCA}%`],
     );
     await app?.close();
     await closePool();

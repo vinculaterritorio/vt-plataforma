@@ -170,7 +170,7 @@ export const registrarConsentimiento = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
-    const fila = rows(
+    const actualizado = rows(
       await t.query(
         `UPDATE student_enrollment
             SET status = 'disponible',
@@ -179,8 +179,18 @@ export const registrarConsentimiento = async (
                 withdrawn_at = NULL,
                 updated_at = now()
           WHERE id = $1 AND organization_id = $3
-          RETURNING *`,
+          RETURNING id`,
         [id, ctx.identityId, ctx.organizationId],
+      ),
+    )[0];
+    if (!actualizado) return noEncontrado("Esa inscripción");
+    const fila = rows(
+      await t.query(
+        `SELECT e.*, p.full_name
+           FROM student_enrollment e
+           JOIN person p ON p.id = e.person_id
+          WHERE e.id = $1`,
+        [id],
       ),
     )[0];
     if (!fila) return noEncontrado("Esa inscripción");

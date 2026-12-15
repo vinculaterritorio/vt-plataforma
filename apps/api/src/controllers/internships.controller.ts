@@ -438,6 +438,10 @@ export class InternshipsController {
     const f = await enTransaccion((tx) => estudiantes.registrarConsentimiento(tx, ctx, id));
     return {
       id: f.id,
+      personId: f.person_id,
+      fullName: f.full_name ?? null,
+      programId: f.program_id,
+      period: f.period,
       status: f.status,
       consentRecordedAt: f.consent_recorded_at ?? null,
     };

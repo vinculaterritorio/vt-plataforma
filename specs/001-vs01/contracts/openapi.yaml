@@ -6213,6 +6213,8 @@ paths:
                   - capacidades
                   - formacion
                   - practicas
+                  - inscripcionesPractica
+                  - consentimientosRegistrados
                   - sesiones
                   - eventosDeAcceso
                   - solicitudesDeVinculacion
@@ -6231,6 +6233,8 @@ paths:
                   capacidades: {type: array, items: {type: object, additionalProperties: true}}
                   formacion: {type: array, items: {type: object, additionalProperties: true}}
                   practicas: {type: array, items: {type: object, additionalProperties: true}}
+                  inscripcionesPractica: {type: array, items: {type: object, additionalProperties: true}, description: "B2 · D19: student_enrollment de la persona"}
+                  consentimientosRegistrados: {type: array, items: {type: object, additionalProperties: true}, description: "B2: consentimientos que selló esta identidad"}
                   sesiones: {type: array, items: {type: object, additionalProperties: true}}
                   eventosDeAcceso: {type: array, items: {type: object, additionalProperties: true}}
                   solicitudesDeVinculacion: {type: array, items: {type: object, additionalProperties: true}}
