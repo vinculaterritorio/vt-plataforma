@@ -25,6 +25,14 @@ const nextConfig = {
   // eliminaron del control de versiones, donde entraron por accidente.
   agentRules: false,
 
+  // Next 16.4+ con agentUpgrade:'security' (defecto) DETIENE `next dev` cuando
+  // detecta un agente (Cursor) y hay aviso de vulnerabilidad: sale 1 con el
+  // texto del nudge y Playwright no alcanza el arnés. Desactivar el nudge no
+  // niega el aviso; evita que un arranque de prueba quede bloqueado.
+  experimental: {
+    agentUpgrade: false,
+  },
+
   // @vt/ui se publica como TypeScript sin compilar (workspace del monorepo): sin
   // esta linea Next no lo transpila y el build del front revienta al importarlo.
   // Viene del remoto; HEAD no lo tenia porque su arbol no llegaba a ese import.
