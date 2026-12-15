@@ -26,6 +26,7 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
@@ -45,6 +46,7 @@ import {
   MEMBERSHIP_MARIA_ST_NUBLE,
   ORG_UNACH,
   ORG_ST_NUBLE,
+  ORG_UBB,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import { plantarAnteriorALaRegla } from "./pruebas/anterior-a-la-regla";
@@ -393,17 +395,14 @@ describe("Portabilidad de la organización por HTTP", () => {
 
   it("#314 g2 (I-30): la postulación de OTRA organización a una práctica propia sale sin sus datos personales", async () => {
     /*
-     * UnACh publica una práctica. La Secretaría Técnica registra una
-     * postulación a ella (la persona es Carla, de la UBB: alguien de otra
-     * organización para UnACh) y UnACh registra otra suya (María). El archivo
-     * de UnACh trae las dos filas —la decisión es suya—, pero de la ajena no
-     * trae ni la persona, ni quién la registró, ni la motivación. De la propia,
-     * todo.
+     * UnACh publica una práctica. La UBB registra una postulación (Carla) y
+     * UnACh otra suya (María). B2 · D14: ambas con inscripción. El archivo de
+     * UnACh trae las dos filas, pero de la ajena no trae persona ni motivación.
      */
     const OPORTUNIDAD = "5e000000-0000-4000-8000-00000000f501";
     const AJENA = "5e000000-0000-4000-8000-00000000f502";
     const PROPIA = "5e000000-0000-4000-8000-00000000f503";
-    const MOTIVO_AJENO = "Motivación ZQ-314 escrita por la Secretaría Técnica";
+    const MOTIVO_AJENO = "Motivación ZQ-314 escrita por la UBB";
     const MOTIVO_PROPIO = "Motivación ZQ-314 escrita por la UnACh";
     const personas = await migrador.query<{ identidad: string; persona: string }>(
       `SELECT vi.id AS identidad, vi.person_id AS persona FROM vt_identity vi WHERE vi.id = ANY($1::uuid[])`,
@@ -414,17 +413,44 @@ describe("Portabilidad de la organización por HTTP", () => {
       conTenant(ORG_UNACH, async (c) => {
         await c.query(`DELETE FROM internship_opportunity WHERE id = $1`, [OPORTUNIDAD]);
       });
+    const asegurarInscripcion = async (org: string, persona: string, identidad: string) => {
+      await conTenant(org, async (c) => {
+        await c.query(`SELECT set_config('vt.identity_id', $1, false)`, [identidad]);
+        const prog = await c.query<{ id: string }>(
+          `SELECT id FROM academic_program WHERE organization_id = $1 AND status = 'activa' LIMIT 1`,
+          [org],
+        );
+        let programId = prog.rows[0]?.id;
+        if (!programId) {
+          programId = randomUUID();
+          await c.query(
+            `INSERT INTO academic_program (id, organization_id, name, level, status, created_by)
+             VALUES ($1, $2, $3, 'profesional', 'activa', $4)`,
+            [programId, org, `Carrera portabilidad ${org.slice(0, 8)}`, identidad],
+          );
+        }
+        await c.query(
+          `INSERT INTO student_enrollment
+             (organization_id, person_id, program_id, period, status,
+              consent_recorded_by, consent_recorded_at, created_by)
+           VALUES ($1, $2, $3, '2027-1', 'disponible', $4, now(), $4)
+           ON CONFLICT (organization_id, person_id, program_id, period) DO UPDATE
+             SET status = 'disponible', consent_recorded_at = now(), withdrawn_at = NULL`,
+          [org, persona, programId, identidad],
+        );
+        await c.query(`SELECT set_config('vt.identity_id', '', false)`);
+      });
+    };
     await borrar();
     try {
+      await asegurarInscripcion(ORG_UNACH, personaDe(MARIA_VT_IDENTITY), MARIA_VT_IDENTITY);
+      await asegurarInscripcion(ORG_UBB, personaDe(CARLA_VT_IDENTITY), CARLA_VT_IDENTITY);
       await conTenant(ORG_UNACH, async (c) => {
         await c.query(
           `INSERT INTO internship_opportunity (id, organization_id, kind, title, status, applications_close_on, created_by)
            VALUES ($1, $2, 'practica', 'ZQ-314 práctica de la UnACh', 'publicada', CURRENT_DATE + 30, $3)`,
           [OPORTUNIDAD, ORG_UNACH, MARIA_VT_IDENTITY],
         );
-        // Desde la 0111 el alta la firma la identidad de la sesión. Se fija y
-        // se quita en la misma conexión (`conTenant` fija por sesión, no por
-        // transacción).
         await c.query(`SELECT set_config('vt.identity_id', $1, false)`, [MARIA_VT_IDENTITY]);
         await c.query(
           `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
@@ -433,14 +459,12 @@ describe("Portabilidad de la organización por HTTP", () => {
         );
         await c.query(`SELECT set_config('vt.identity_id', '', false)`);
       });
-      // La da de alta la organización postulante, con su inquilino y la
-      // identidad de quien la registra (0111).
-      await conTenant(ORG_ST_NUBLE, async (c) => {
-        await c.query(`SELECT set_config('vt.identity_id', $1, false)`, [MARIA_VT_IDENTITY]);
+      await conTenant(ORG_UBB, async (c) => {
+        await c.query(`SELECT set_config('vt.identity_id', $1, false)`, [CARLA_VT_IDENTITY]);
         await c.query(
           `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
            VALUES ($1, $2, $3, $4, $5, $6)`,
-          [AJENA, OPORTUNIDAD, personaDe(CARLA_VT_IDENTITY), ORG_ST_NUBLE, MARIA_VT_IDENTITY, MOTIVO_AJENO],
+          [AJENA, OPORTUNIDAD, personaDe(CARLA_VT_IDENTITY), ORG_UBB, CARLA_VT_IDENTITY, MOTIVO_AJENO],
         );
         await c.query(`SELECT set_config('vt.identity_id', '', false)`);
       });
@@ -458,12 +482,10 @@ describe("Portabilidad de la organización por HTTP", () => {
         { persona: ajena!.applicant_person_id, registro: ajena!.registered_by, motivo: ajena!.motivation },
         "la postulación de otra organización trae datos de su persona",
       ).toEqual({ persona: null, registro: null, motivo: null });
-      // Lo que es de quien publica, sí: la decisión y de quién es la fila.
       expect(ajena!.status).toBe("postulada");
-      expect(ajena!.applicant_organization_id).toBe(ORG_ST_NUBLE);
+      expect(ajena!.applicant_organization_id).toBe(ORG_UBB);
       expect(texto, "la motivación ajena viaja en otra parte del archivo").not.toContain(MOTIVO_AJENO);
       expect(texto, "la persona ajena viaja en otra parte del archivo").not.toContain(personaDe(CARLA_VT_IDENTITY));
-      // La propia, entera: excluir de más también es incumplir el derecho.
       expect({ persona: propia!.applicant_person_id, motivo: propia!.motivation }).toEqual({
         persona: personaDe(MARIA_VT_IDENTITY),
         motivo: MOTIVO_PROPIO,

@@ -370,14 +370,22 @@ export const listarOportunidades = async (
  */
 export interface PostulacionInput {
   motivation?: string;
+  /** B2 · D14: inscripción de la estudiante (nunca applicantPersonId). */
+  enrollmentId?: string;
   applicantPersonId?: unknown;
 }
 
 /** #364. Qué pasó y qué hacer, sin nombrar el campo ni el identificador. */
 export const MENSAJE_POSTULANTE_EN_EL_CUERPO =
-  "La postulación se registra a nombre de quien tiene la sesión: no se puede indicar " +
-  "a otra persona. Envíala sin elegir a la persona postulante.";
+  "La postulación se registra a partir de una inscripción de tu universidad: " +
+  "no indiques a la persona en el cuerpo. Usa el identificador de la inscripción.";
 
+export const MENSAJE_INSCRIPCION_REQUERIDA =
+  "Indica la inscripción de la estudiante (enrollmentId) por la que postula tu universidad.";
+
+export const MENSAJE_INSCRIPCION_NO_DISPONIBLE =
+  "Esa inscripción no está disponible para postular: comprueba que exista, sea de tu " +
+  "universidad y tenga el consentimiento registrado.";
 /**
  * #364. El MISMO texto para las tres causas —la identidad no tiene persona, la
  * persona está deshabilitada o la membresía del contexto no está vigente en
@@ -393,9 +401,8 @@ export const MENSAJE_POSTULANTE_EN_EL_CUERPO =
  * internos. La reversa es quitar la guarda.
  */
 export const MENSAJE_POSTULACION_CERRADA =
-  "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
-  "práctica, contacta directamente a la organización que la publica.";
-
+  "La postulación institucional la hace una universidad a nombre de su estudiante. " +
+  "Si te interesa esta práctica y no eres una universidad, contacta a la organización que la publica.";
 /** Descartar una postulación que ya tiene práctica asignada (CONTRA de la 0111, H2). */
 export const MENSAJE_POSTULACION_ASIGNADA =
   "Esa postulación ya tiene una práctica asignada: ciérrala primero desde Asignaciones.";
@@ -469,7 +476,9 @@ export const registrarPostulacion = async (
   // ejemplo `[{"applicantPersonId":…}]`) no cumple el contrato y se rechaza,
   // en vez de ignorarse en silencio.
   if (input != null && (typeof input !== "object" || Array.isArray(input))) {
-    validacion("El cuerpo de la postulación tiene que ser un objeto con, como mucho, la motivación.");
+    validacion(
+      "El cuerpo de la postulación tiene que ser un objeto con la inscripción y, si quieres, la motivación.",
+    );
   }
   if (input && Object.prototype.hasOwnProperty.call(input, "applicantPersonId")) {
     throw new DomainError(ErrorCodes.VALIDATION_FAILED, MENSAJE_POSTULANTE_EN_EL_CUERPO, [
@@ -477,10 +486,31 @@ export const registrarPostulacion = async (
     ]);
   }
   return withTenantContext(tx, ctx, async (t) => {
-    // Primero quién pregunta, y después por qué: la respuesta a una sesión sin
-    // postulante no depende de la oportunidad que nombre.
-    const postulante = await personaDeLaSesion(t, ctx);
-    if (!postulante) throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_SESION_SIN_POSTULANTE);
+    // B2 · D14: la universidad postula por una inscripción que sólo ella ve.
+    if (ctx.organizationKind !== "universidad") {
+      throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_POSTULACION_CERRADA);
+    }
+    const enrollmentId = String(input?.enrollmentId ?? "").trim();
+    if (!enrollmentId || !ES_UUID.test(enrollmentId)) {
+      validacion(MENSAJE_INSCRIPCION_REQUERIDA);
+    }
+    const inscrita = rows(
+      await t.query(
+        `SELECT person_id, organization_id, status, consent_recorded_at
+           FROM student_enrollment WHERE id = $1`,
+        [enrollmentId],
+      ),
+    )[0];
+    // 404 indistinguible si es ajena (RLS) o no existe.
+    if (!inscrita) noEncontrado("Esa inscripción");
+    if (
+      String(inscrita.organization_id) !== ctx.organizationId ||
+      String(inscrita.status) !== "disponible" ||
+      !inscrita.consent_recorded_at
+    ) {
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_INSCRIPCION_NO_DISPONIBLE);
+    }
+    const postulante = String(inscrita.person_id);
 
     const oportunidad = rows(
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),

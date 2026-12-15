@@ -220,20 +220,60 @@ export function listApplications(opportunityId: string): Promise<Application[]> 
   );
 }
 
-/**
- * Postula la persona de la SESIÓN, en la organización activa (#364): el API ya
- * no acepta que el cliente diga quién postula, y responde 400 si lo intenta.
- * Quién postula —la estudiante o su institución en su nombre— lo decide el
- * dueño (#314, grupo 2). Hoy ninguna pantalla llama a esto.
- */
+/** B2 · D14: la universidad postula con la inscripción (nunca applicantPersonId). */
 export function apply(
   opportunityId: string,
-  input: { motivation?: string } = {},
+  input: { enrollmentId: string; motivation?: string },
 ): Promise<Application[]> {
   return apiClient.post<Application[]>(
     `/internships/opportunities/${opportunityId}/applications`,
     input,
   );
+}
+
+/** B2 · estudiante inscrita en una carrera de la universidad. */
+export interface StudentEnrollment {
+  id: string;
+  personId: string;
+  fullName: string | null;
+  programId: string;
+  programName: string | null;
+  period: string;
+  status: string;
+  consentRecordedAt: string | null;
+}
+
+export function listStudents(filtro?: {
+  programId?: string;
+  period?: string;
+  status?: string;
+}): Promise<StudentEnrollment[]> {
+  const qs = new URLSearchParams();
+  if (filtro?.programId) qs.set("programId", filtro.programId);
+  if (filtro?.period) qs.set("period", filtro.period);
+  if (filtro?.status) qs.set("status", filtro.status);
+  const q = qs.toString();
+  return apiClient.get<StudentEnrollment[]>(`/internships/students${q ? `?${q}` : ""}`);
+}
+
+export function createStudent(input: {
+  fullName: string;
+  programId: string;
+  period: string;
+  consentConfirmed: boolean;
+}): Promise<StudentEnrollment> {
+  return apiClient.post<StudentEnrollment>("/internships/students", input);
+}
+
+export function recordStudentConsent(id: string): Promise<StudentEnrollment> {
+  return apiClient.post<StudentEnrollment>(
+    `/internships/students/${id}/actions/record-consent`,
+    {},
+  );
+}
+
+export function withdrawStudent(id: string): Promise<{ id: string; status: string }> {
+  return apiClient.post(`/internships/students/${id}/actions/withdraw`, {});
 }
 
 export function selectApplication(id: string): Promise<Application> {

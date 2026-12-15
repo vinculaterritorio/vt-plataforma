@@ -36,12 +36,17 @@ import {
   createSupply,
   publishSupply,
   setOpportunityPrograms,
+  listStudents,
+  createStudent,
+  withdrawStudent,
+  apply,
   type Opportunity,
   type Application,
   type Assignment,
   type Checkpoint,
   type AcademicProgram,
   type InternshipSupply,
+  type StudentEnrollment,
 } from '@/services/internships';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
@@ -72,7 +77,7 @@ const plazoCerrado = (o: Opportunity): boolean =>
   o.applicationsCloseOn !== null &&
   o.applicationsCloseOn.slice(0, 10) < new Date().toISOString().slice(0, 10);
 
-type Pestana = 'oportunidades' | 'asignaciones' | 'oferta';
+type Pestana = 'oportunidades' | 'asignaciones' | 'oferta' | 'estudiantes';
 
 export function InternshipsList({
   organizationId,
@@ -99,6 +104,13 @@ export function InternshipsList({
   const [areaEmpresa, setAreaEmpresa] = useState('');
   const [carrerasDirigidas, setCarrerasDirigidas] = useState<string[]>([]);
   const [filtroCarrera, setFiltroCarrera] = useState('');
+  const [estudiantes, setEstudiantes] = useState<StudentEnrollment[]>([]);
+  const [nombreEstudiante, setNombreEstudiante] = useState('');
+  const [carreraEstudiante, setCarreraEstudiante] = useState('');
+  const [periodoEstudiante, setPeriodoEstudiante] = useState('2027-1');
+  const [postulando, setPostulando] = useState<string | null>(null);
+  const [inscripcionPostula, setInscripcionPostula] = useState('');
+  const [motivacionPostula, setMotivacionPostula] = useState('');
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
   const [totalOportunidades, setTotalOportunidades] = useState<number | null>(null);
   const [postulaciones, setPostulaciones] = useState<Record<string, Application[] | null>>({});
@@ -258,6 +270,27 @@ export function InternshipsList({
         >
           Oferta universitaria
         </Button>
+        {esUniversidad && (
+          <Button
+            variant={pestana === 'estudiantes' ? 'secondary' : 'tertiary'}
+            aria-selected={pestana === 'estudiantes'}
+            onClick={() => {
+              setPestana('estudiantes');
+              void Promise.all([listStudents(), listPrograms()])
+                .then(([e, p]) => {
+                  setEstudiantes(e);
+                  setCarreras(p);
+                })
+                .catch((err) => {
+                  setError(
+                    err instanceof Error ? err.message : 'No se pudieron cargar las estudiantes.',
+                  );
+                });
+            }}
+          >
+            Estudiantes
+          </Button>
+        )}
         <Button
           variant={pestana === 'asignaciones' ? 'secondary' : 'tertiary'}
           aria-selected={pestana === 'asignaciones'}
@@ -266,6 +299,98 @@ export function InternshipsList({
           Prácticas en curso
         </Button>
       </div>
+
+      {pestana === 'estudiantes' && esUniversidad && (
+        <div>
+          <BloqueAlta
+            titulo="Inscribir estudiante con consentimiento"
+            descripcion="La universidad registra el nombre, la carrera y el período, y declara el consentimiento de la estudiante. Sin menores en esta oleada."
+            acciones={
+              <Button
+                type="button"
+                disabled={
+                  nombreEstudiante.trim().length < 2 ||
+                  !carreraEstudiante ||
+                  !periodoEstudiante
+                }
+                onClick={() =>
+                  void accion(async () => {
+                    await createStudent({
+                      fullName: nombreEstudiante.trim(),
+                      programId: carreraEstudiante,
+                      period: periodoEstudiante,
+                      consentConfirmed: true,
+                    });
+                    setNombreEstudiante('');
+                    setEstudiantes(await listStudents());
+                  })
+                }
+              >
+                Inscribir con consentimiento
+              </Button>
+            }
+          >
+            <Input
+              id="est-nombre"
+              label="Nombre de la estudiante"
+              value={nombreEstudiante}
+              onChange={(e) => setNombreEstudiante(e.target.value)}
+              required
+            />
+            <Select
+              id="est-carrera"
+              label="Carrera"
+              value={carreraEstudiante}
+              onChange={(e) => setCarreraEstudiante(e.target.value)}
+              options={[
+                { value: '', label: 'Elige una carrera' },
+                ...carreras
+                  .filter((c) => c.organizationId === organizationId && c.status === 'activa')
+                  .map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+            <Input
+              id="est-periodo"
+              label="Período"
+              value={periodoEstudiante}
+              onChange={(e) => setPeriodoEstudiante(e.target.value)}
+            />
+          </BloqueAlta>
+          <ul className={propio.lista} aria-label="Estudiantes inscritas">
+            {estudiantes.map((e) => (
+              <li key={e.id} className={propio.fila}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>{e.fullName ?? 'Sin nombre'}</span>
+                  <span className={propio.meta}>
+                    {e.programName ?? 'Carrera'} · {e.period} · {e.status}
+                  </span>
+                </span>
+                {e.status !== 'retirada' && (
+                  <Button
+                    variant="tertiary"
+                    type="button"
+                    onClick={() =>
+                      void accion(async () => {
+                        await withdrawStudent(e.id);
+                        setEstudiantes(await listStudents());
+                      })
+                    }
+                  >
+                    Retirar
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {estudiantes.length === 0 && (
+            <EmptyState
+              icon={Briefcase}
+              title="Aún no hay estudiantes inscritas"
+              description="Inscribe a quien tendrá práctica, con su consentimiento registrado."
+            />
+          )}
+        </div>
+      )}
 
       {pestana === 'oferta' && (
         <div>
@@ -447,7 +572,7 @@ export function InternshipsList({
         </div>
       )}
 
-      {pestana === 'oferta' ? null : pestana === 'asignaciones' ? (
+      {pestana === 'oferta' || pestana === 'estudiantes' ? null : pestana === 'asignaciones' ? (
         asignaciones.length === 0 ? (
           <EmptyState
             headingLevel={2}
@@ -706,6 +831,75 @@ export function InternshipsList({
                     <Button variant="tertiary" onClick={() => void expandir(o.id)}>
                       {abierta ? 'Ocultar postulaciones' : 'Ver postulaciones'}
                     </Button>
+
+                    {esUniversidad &&
+                      o.status === 'publicada' &&
+                      !cerrada &&
+                      !esMia && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setPostulando(o.id);
+                            setInscripcionPostula('');
+                            setMotivacionPostula('');
+                            void listStudents({ status: 'disponible' })
+                              .then(setEstudiantes)
+                              .catch(() => undefined);
+                          }}
+                        >
+                          Postular estudiante
+                        </Button>
+                      )}
+
+                    {postulando === o.id && esUniversidad && (
+                      <form
+                        className={propio.formulario}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!inscripcionPostula) return;
+                          void accion(async () => {
+                            await apply(o.id, {
+                              enrollmentId: inscripcionPostula,
+                              motivation: motivacionPostula.trim() || undefined,
+                            });
+                            setPostulando(null);
+                            setInscripcionPostula('');
+                            setMotivacionPostula('');
+                            const lista = await listApplications(o.id);
+                            setPostulaciones((prev) => ({ ...prev, [o.id]: lista }));
+                            setExpandidas((prev) => ({ ...prev, [o.id]: true }));
+                          });
+                        }}
+                      >
+                        <Select
+                          id={`postula-est-${o.id}`}
+                          label="Estudiante inscrita (con consentimiento)"
+                          value={inscripcionPostula}
+                          onChange={(e) => setInscripcionPostula(e.target.value)}
+                          options={[
+                            { value: '', label: 'Elige una inscripción' },
+                            ...estudiantes
+                              .filter((s) => s.status === 'disponible')
+                              .map((s) => ({
+                                value: s.id,
+                                label: `${s.fullName ?? 'Estudiante'} · ${s.programName ?? ''} · ${s.period}`,
+                              })),
+                          ]}
+                        />
+                        <Textarea
+                          id={`postula-mot-${o.id}`}
+                          label="Motivación (opcional)"
+                          value={motivacionPostula}
+                          onChange={(e) => setMotivacionPostula(e.target.value)}
+                        />
+                        <Button type="submit" variant="secondary" disabled={!inscripcionPostula}>
+                          Enviar postulación
+                        </Button>
+                        <Button variant="tertiary" type="button" onClick={() => setPostulando(null)}>
+                          Cancelar
+                        </Button>
+                      </form>
+                    )}
 
                     {abierta && noSePudieron && (
                       <span className={propio.fundamento} role="status" data-testid={`post-fallo-${o.id}`}>

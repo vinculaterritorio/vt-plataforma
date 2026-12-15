@@ -25,6 +25,7 @@ import { Request, Response } from "express";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as practicas from "../modules/internships/internship.service";
 import * as oferta from "../modules/internships/oferta.service";
+import * as estudiantes from "../modules/internships/estudiantes.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
@@ -106,20 +107,15 @@ const comoAsignacion = (f: Row) => ({
 });
 
 /**
- * #314 grupo 2 · interina I-30. Postular queda CERRADO hasta que el dueño
- * decida quién postula: 403 con un mensaje que dice qué pasó y qué hacer.
- *
- * Es una guarda, y no la primera línea del handler, para que corra antes que
- * todo lo demás salvo la sesión: los guardias globales (sesión y política,
- * `PolicyGuard`) van primero, y después ésta, ANTES del interceptor de
- * idempotencia (que guardaría la clave) y de los pipes (el id de ruta, el
- * cuerpo). Así la respuesta no depende de la oportunidad que se nombre ni del
- * cuerpo —tampoco del `applicantPersonId` de #364, cuyo 400 sigue en el
- * servicio para el día que se abra— y nada se escribe.
+ * B2 · D14: postular queda abierto SÓLO para universidades. Cualquier otro
+ * tipo de organización recibe el mismo 403 de I-30. La universidad pasa y el
+ * servicio exige enrollmentId (nunca applicantPersonId, #364).
  */
 @Injectable()
 export class PostulacionCerrada implements CanActivate {
-  canActivate(): boolean {
+  canActivate(context: import("@nestjs/common").ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<{ context?: { organizationKind?: string } }>();
+    if (req.context?.organizationKind === "universidad") return true;
     throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, practicas.MENSAJE_POSTULACION_CERRADA);
   }
 }
@@ -352,12 +348,8 @@ export class InternshipsController {
   }
 
   /**
-   * RF-005 · #364. Postula la persona de la SESIÓN, en la organización del
-   * contexto: el cuerpo no dice quién (ADR-026). Un `applicantPersonId` en el
-   * cuerpo es 400; el servicio explica por qué.
-   *
-   * CERRADA desde #314 g2 (I-30): `PostulacionCerrada` responde 403 antes de
-   * llegar aquí. El cuerpo de abajo se conserva para el día que se abra.
+   * RF-005 · B2 · D14. La universidad postula con `{ enrollmentId, motivation }`.
+   * `applicantPersonId` sigue siendo 400 (#364). Empresas y demás: 403 (guarda).
    */
   @Post("opportunities/:id/applications")
   @HttpCode(201)
@@ -373,6 +365,77 @@ export class InternshipsController {
     await enTransaccion((tx) => practicas.registrarPostulacion(tx, ctx, id, body ?? {}));
     const filas = await enTransaccion((tx) => practicas.listarPostulaciones(tx, ctx, id));
     return filas.map(comoPostulacion);
+  }
+
+  /** B2 · D19: estudiantes de la universidad. */
+  @Get("students")
+  @RequirePolicy("internship.students.manage")
+  async listarEstudiantes(
+    @Req() req: Request,
+    @Query("programId") programId?: string,
+    @Query("period") period?: string,
+    @Query("status") status?: string,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) =>
+      estudiantes.listarEstudiantes(tx, ctx, { programId, period, status }),
+    );
+    return filas.map((f) => ({
+      id: f.id,
+      personId: f.person_id,
+      fullName: f.full_name ?? null,
+      programId: f.program_id,
+      programName: f.program_name ?? null,
+      period: f.period,
+      status: f.status,
+      consentRecordedAt: f.consent_recorded_at ?? null,
+    }));
+  }
+
+  @Post("students")
+  @HttpCode(201)
+  @RequirePolicy("internship.students.manage")
+  async altaEstudiante(
+    @Body() body: estudiantes.AltaEstudianteInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const f = await enTransaccion((tx) => estudiantes.altaEstudiante(tx, ctx, body ?? {}));
+    return {
+      id: f.id,
+      personId: f.person_id,
+      fullName: f.full_name ?? null,
+      programId: f.program_id,
+      period: f.period,
+      status: f.status,
+      consentRecordedAt: f.consent_recorded_at ?? null,
+    };
+  }
+
+  @Post("students/:id/actions/record-consent")
+  @HttpCode(200)
+  @RequirePolicy("internship.students.manage")
+  async consentimientoEstudiante(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const f = await enTransaccion((tx) => estudiantes.registrarConsentimiento(tx, ctx, id));
+    return {
+      id: f.id,
+      status: f.status,
+      consentRecordedAt: f.consent_recorded_at ?? null,
+    };
+  }
+
+  @Post("students/:id/actions/withdraw")
+  @HttpCode(200)
+  @RequirePolicy("internship.students.manage")
+  async retirarEstudiante(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const f = await enTransaccion((tx) => estudiantes.retirarEstudiante(tx, ctx, id));
+    return { id: f.id, status: f.status, withdrawnAt: f.withdrawn_at ?? null };
   }
 
   /** RF-009: RLS ya decidió quién ve esto. */
