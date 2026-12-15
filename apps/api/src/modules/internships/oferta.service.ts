@@ -4,7 +4,7 @@
  * DDL: 0128, 0129. D16, D17, D25.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import { DomainError, ErrorCodes, MIN_NOMBRE_CARRERA } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { ES_UUID } from "../../common/uuid";
@@ -84,7 +84,11 @@ export const crearCarrera = async (
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
     const name = String(input.name ?? "").trim();
-    if (name.length < 3) validacion("El nombre de la carrera necesita al menos 3 caracteres.");
+    if (name.length < MIN_NOMBRE_CARRERA) {
+      validacion(
+        `El nombre de la carrera necesita al menos ${MIN_NOMBRE_CARRERA} caracteres.`,
+      );
+    }
     if (!(NIVELES as readonly string[]).includes(String(input.level))) {
       validacion(`Nivel inválido. Válidos: ${NIVELES.join(", ")}.`);
     }
@@ -136,10 +140,14 @@ export const editarCarrera = async (
       await t.query(`SELECT * FROM academic_program WHERE id = $1`, [id]),
     )[0];
     if (!actual || String(actual.organization_id) !== ctx.organizationId) {
-      noEncontrado("Esa carrera");
+      return noEncontrado("Esa carrera");
     }
     const name = input.name !== undefined ? String(input.name).trim() : String(actual.name);
-    if (name.length < 3) validacion("El nombre de la carrera necesita al menos 3 caracteres.");
+    if (name.length < MIN_NOMBRE_CARRERA) {
+      validacion(
+        `El nombre de la carrera necesita al menos ${MIN_NOMBRE_CARRERA} caracteres.`,
+      );
+    }
     const level = input.level ?? String(actual.level);
     if (!(NIVELES as readonly string[]).includes(level)) {
       validacion(`Nivel inválido. Válidos: ${NIVELES.join(", ")}.`);
@@ -178,7 +186,7 @@ export const archivarCarrera = async (
         [id, ctx.organizationId],
       ),
     )[0];
-    if (!fila) noEncontrado("Esa carrera");
+    if (!fila) return noEncontrado("Esa carrera");
     return fila;
   });
 
@@ -245,7 +253,7 @@ export const crearCupo = async (
     }
     const kinds = input.kinds ?? [];
     if (
-      kinds.length < 1 ||
+      kinds.length === 0 ||
       kinds.some((k) => !(TIPOS_CUPO as readonly string[]).includes(k))
     ) {
       validacion(`Indica al menos un tipo válido: ${TIPOS_CUPO.join(", ")}.`);
@@ -314,7 +322,7 @@ export const editarCupo = async (
       await t.query(`SELECT * FROM internship_supply WHERE id = $1`, [id]),
     )[0];
     if (!actual || String(actual.organization_id) !== ctx.organizationId) {
-      noEncontrado("Ese cupo");
+      return noEncontrado("Ese cupo");
     }
     if (String(actual.status) !== "borrador") {
       throw new DomainError(
@@ -359,6 +367,19 @@ export const publicarCupo = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
+    const actual = rows(
+      await t.query(
+        `SELECT * FROM internship_supply WHERE id = $1 AND organization_id = $2`,
+        [id, ctx.organizationId],
+      ),
+    )[0];
+    if (!actual) return noEncontrado("Ese cupo");
+    if (String(actual.status) !== "borrador") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Ese cupo no está en borrador.",
+      );
+    }
     const fila = rows(
       await t.query(
         `UPDATE internship_supply
@@ -371,7 +392,7 @@ export const publicarCupo = async (
     if (!fila) {
       throw new DomainError(
         ErrorCodes.CONFLICT,
-        "Ese cupo no está en borrador o no es de tu universidad.",
+        "Ese cupo no está en borrador.",
       );
     }
     return fila;
@@ -384,6 +405,19 @@ export const cerrarCupo = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
+    const actual = rows(
+      await t.query(
+        `SELECT * FROM internship_supply WHERE id = $1 AND organization_id = $2`,
+        [id, ctx.organizationId],
+      ),
+    )[0];
+    if (!actual) return noEncontrado("Ese cupo");
+    if (String(actual.status) !== "publicada") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Sólo se cierra un cupo publicado de tu universidad.",
+      );
+    }
     const fila = rows(
       await t.query(
         `UPDATE internship_supply
@@ -414,7 +448,7 @@ export const reemplazarCarrerasDeOportunidad = async (
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
     if (!opp || String(opp.organization_id) !== ctx.organizationId) {
-      noEncontrado("Esa oportunidad");
+      return noEncontrado("Esa oportunidad");
     }
     if (String(opp.status) === "publicada") {
       throw new DomainError(
@@ -455,7 +489,7 @@ export const reemplazarAreasDeOportunidad = async (
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
     if (!opp || String(opp.organization_id) !== ctx.organizationId) {
-      noEncontrado("Esa oportunidad");
+      return noEncontrado("Esa oportunidad");
     }
     if (String(opp.status) === "publicada") {
       throw new DomainError(

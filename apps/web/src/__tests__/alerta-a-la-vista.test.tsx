@@ -35,8 +35,36 @@ const internships = vi.hoisted(() => ({
   listOpportunities: vi.fn(),
   listApplications: vi.fn(),
   discardApplication: vi.fn(),
+  listAssignments: vi.fn(async () => []),
+  listPrograms: vi.fn(async () => []),
+  listSupply: vi.fn(async () => []),
+  listCheckpoints: vi.fn(async () => []),
 }));
 vi.mock('@/services/internships', async (o) => ({ ...((await o()) as object), ...internships }));
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => ({
+    session: {
+      identityId: 'id-1',
+      displayName: 'Prueba',
+      activeContext: {
+        membershipId: 'm-1',
+        organizationId: 'org-A',
+        organizationName: 'Empresa de prueba',
+        organizationKind: 'empresa',
+        role: 'representante_empresarial',
+      },
+    },
+    loading: false,
+  }),
+}));
+vi.mock('@/services/challenges', async (o) => ({
+  ...((await o()) as object),
+  listChallenges: vi.fn(async () => []),
+}));
+vi.mock('@/services/memberships', async (o) => ({
+  ...((await o()) as object),
+  listMemberships: vi.fn(async () => []),
+}));
 
 const matching = vi.hoisted(() => ({
   listCandidates: vi.fn(),
@@ -145,6 +173,7 @@ describe('#289 · la alerta del envío forzado se trae a la vista y recibe el fo
       },
     ]);
     render(<InternshipsList organizationId={ORG} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ver postulaciones/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
     const campo = screen.getByLabelText(/Por qué se descarta/);
     fireEvent.change(campo, { target: { value: 'corto' } });

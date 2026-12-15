@@ -992,7 +992,7 @@ export default function ChallengeDetailPage() {
         </div>
       </section>
 
-      <section className={ficha.section} aria-labelledby="practicas-asociadas-titulo">
+      <section className={ficha.section}>
         <InternshipsAsociadas subjectType="challenge" subjectId={params.id} />
       </section>
       </>

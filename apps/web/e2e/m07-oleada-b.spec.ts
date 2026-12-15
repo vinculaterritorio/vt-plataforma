@@ -20,7 +20,23 @@ async function abrirPracticas(page: Page) {
 }
 
 async function pestana(page: Page, nombre: RegExp | string) {
-  await page.getByRole("tablist", { name: /secciones de pr[áa]cticas/i }).getByRole("button", { name: nombre }).click();
+  await page
+    .getByRole("tablist", { name: /secciones de pr[áa]cticas/i })
+    .getByRole("tab", { name: nombre })
+    .click();
+}
+
+/** El Select de @vt/ui no siempre acepta label: RegExp; se resuelve el value. */
+async function elegirCarrera(page: Page, selector: string, nombreCarrera: string) {
+  const valor = await page.locator(`${selector} option`).evaluateAll(
+    (opts, nombre) => {
+      const hit = opts.find((o) => (o.textContent ?? "").includes(nombre));
+      return hit ? (hit as HTMLOptionElement).value : "";
+    },
+    nombreCarrera,
+  );
+  expect(valor, `la carrera no apareció en ${selector}`).toBeTruthy();
+  await page.locator(selector).selectOption(valor);
 }
 
 test.describe("M07 Oleada B · B1 oferta universitaria", () => {
@@ -55,7 +71,7 @@ test.describe("M07 Oleada B · B1 oferta universitaria", () => {
 
     await page.getByLabel(/nombre de la oportunidad/i).fill(tituloOpp);
     await page.getByLabel(/área de la empresa/i).fill("Packing frío");
-    await page.locator("#op-carrera-dirigida").selectOption({ label: new RegExp(nombreCarrera) });
+    await elegirCarrera(page, "#op-carrera-dirigida", nombreCarrera);
     await page.getByRole("button", { name: /guardar oportunidad/i }).click();
     const fila = page.getByRole("listitem").filter({ hasText: tituloOpp });
     await expect(fila).toBeVisible({ timeout: 15_000 });
@@ -107,7 +123,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await abrirPracticas(page);
     await page.getByLabel(/nombre de la oportunidad/i).fill(tituloOpp);
     await page.getByLabel(/área de la empresa/i).fill("Laboratorio");
-    await page.locator("#op-carrera-dirigida").selectOption({ label: new RegExp(nombreCarrera) });
+    await elegirCarrera(page, "#op-carrera-dirigida", nombreCarrera);
     await page.getByRole("button", { name: /guardar oportunidad/i }).click();
     const filaEmp = page.getByRole("listitem").filter({ hasText: tituloOpp });
     await expect(filaEmp).toBeVisible({ timeout: 15_000 });

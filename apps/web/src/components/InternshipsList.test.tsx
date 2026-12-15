@@ -4,10 +4,40 @@
  * aprenderla, y en M07 las reglas son sobre quién decide sobre quién.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { InternshipsList } from "./InternshipsList";
 import { esperaObligatorio, leyendaEn } from "@/__tests__/obligatorio";
 import { listOpportunities, listApplications } from "@/services/internships";
+
+vi.mock("@/contexts/SessionContext", () => ({
+  useSession: () => ({
+    session: {
+      identityId: "id-1",
+      displayName: "Prueba",
+      activeContext: {
+        membershipId: "m-1",
+        organizationId: "org-A",
+        organizationName: "Empresa de prueba",
+        organizationKind: "empresa",
+        role: "representante_empresarial",
+      },
+    },
+    loading: false,
+  }),
+}));
+
+vi.mock("@/services/challenges", async (o) => ({
+  ...((await o()) as object),
+  listChallenges: vi.fn(async () => []),
+}));
+vi.mock("@/services/projects", async (o) => ({
+  ...((await o()) as object),
+  listProjects: vi.fn(async () => ({ proyectos: [], total: 0 })),
+}));
+vi.mock("@/services/memberships", async (o) => ({
+  ...((await o()) as object),
+  listMemberships: vi.fn(async () => []),
+}));
 
 vi.mock("@/services/internships", () => ({
   listOpportunities: vi.fn(),
@@ -18,7 +48,17 @@ vi.mock("@/services/internships", () => ({
   selectApplication: vi.fn(),
   discardApplication: vi.fn(),
   createAssignment: vi.fn(),
-  listAssignments: vi.fn(),
+  listAssignments: vi.fn(async () => []),
+  listCheckpoints: vi.fn(async () => []),
+  createCheckpoint: vi.fn(),
+  closeAssignment: vi.fn(),
+  listPrograms: vi.fn(async () => []),
+  createProgram: vi.fn(),
+  archiveProgram: vi.fn(),
+  listSupply: vi.fn(async () => []),
+  createSupply: vi.fn(),
+  publishSupply: vi.fn(),
+  setOpportunityPrograms: vi.fn(),
 }));
 
 const oportunidades = vi.mocked(listOpportunities);
@@ -55,6 +95,11 @@ const post = (over: Record<string, unknown> = {}) => ({
   createdAt: "2026-09-01T00:00:00.000Z",
   ...over,
 });
+
+/** Oleada A: las postulaciones se cargan al expandir, no al montar. */
+async function verPostulaciones(fila: HTMLElement) {
+  fireEvent.click(within(fila).getByRole("button", { name: /Ver postulaciones/i }));
+}
 
 beforeEach(() => {
   oportunidades.mockReset();
@@ -140,6 +185,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-ajena");
+    await verPostulaciones(fila);
     await waitFor(() => expect(within(fila).getByText(/Ana Soto/)).toBeDefined());
     expect(within(fila).queryByRole("button", { name: /seleccionar/i })).toBeNull();
   });
@@ -150,6 +196,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await waitFor(() =>
       expect(within(fila).getByRole("button", { name: /seleccionar/i })).toBeDefined(),
     );
@@ -164,6 +211,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await waitFor(() =>
       expect(within(fila).getByText(/Sin cursos de refrigeración/)).toBeDefined(),
     );
@@ -176,6 +224,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await waitFor(() => expect(within(fila).getByText(/Universidad del Biobío/)).toBeDefined());
   });
 
@@ -185,6 +234,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     const linea = await within(fila).findByText(/El nombre se muestra al seleccionar/);
     expect(linea.textContent).toMatch(/^El nombre se muestra al seleccionar · Universidad del Biobío/);
     expect(within(fila).queryByText(/^\s*·/)).toBeNull();
@@ -196,6 +246,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await waitFor(() => expect(within(fila).getByText(/Ana Soto · Universidad del Biobío/)).toBeDefined());
     expect(within(fila).queryByText(/El nombre se muestra al seleccionar/)).toBeNull();
   });
@@ -228,6 +279,8 @@ describe("InternshipsList — las postulaciones no se callan al fallar", () => {
     postulaciones.mockRejectedValue(new Error("se cayó la red"));
     render(<InternshipsList organizationId={MI_ORG} />);
 
+    const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     expect(
       await screen.findByTestId("post-fallo-op-1"),
       "un fallo al leer postulaciones se veía como «no postuló nadie»",
@@ -239,6 +292,8 @@ describe("InternshipsList — las postulaciones no se callan al fallar", () => {
     postulaciones.mockResolvedValue([]);
     render(<InternshipsList organizationId={MI_ORG} />);
 
+    const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await screen.findByText(/Práctica en packing/i);
     expect(
       screen.queryByTestId("post-fallo-op-1"),

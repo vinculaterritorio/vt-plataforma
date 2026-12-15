@@ -58,6 +58,7 @@ const FUENTE = {
   matching: API('matching/match.service.ts'),
   agreements: API('agreements/agreement.service.ts'),
   internships: API('internships/internship.service.ts'),
+  oferta: API('internships/oferta.service.ts'),
   meetings: API('meetings/meeting.service.ts'),
   projects: API('projects/project.service.ts'),
   indicators: API('indicators/indicator.service.ts'),
@@ -84,7 +85,10 @@ const PANTALLAS: Array<{ ruta: string; constantes: string[] }> = [
   },
   { ruta: 'components/KnowledgeRepository.tsx', constantes: ['MIN_TITULO_ACTIVO', 'MIN_RAZON_ACTIVO'] },
   { ruta: 'components/AgreementsList.tsx', constantes: ['MIN_MOTIVO_TERMINO_CONVENIO'] },
-  { ruta: 'components/InternshipsList.tsx', constantes: ['MIN_MOTIVO_DESCARTE_POSTULACION'] },
+  {
+    ruta: 'components/InternshipsList.tsx',
+    constantes: ['MIN_MOTIVO_DESCARTE_POSTULACION', 'MIN_NOMBRE_CARRERA'],
+  },
   { ruta: 'components/ProjectMeetings.tsx', constantes: ['MIN_ACUERDO', 'MIN_ACTA'] },
   { ruta: 'components/IndicatorCatalog.tsx', constantes: ['MIN_FUENTE_MEDICION'] },
   { ruta: 'app/(protected)/projects/[id]/page.tsx', constantes: ['MIN_NOTA_CIERRE_PROYECTO'] },
@@ -175,6 +179,17 @@ const CASOS: Array<{ servicio: keyof typeof FUENTE; constante: string; mensaje: 
     servicio: 'agreements',
     constante: 'MIN_MOTIVO_TERMINO_CONVENIO',
     mensaje: 'Terminar un convenio necesita un motivo de al menos ${MIN_MOTIVO_TERMINO_CONVENIO} ',
+  },
+  {
+    servicio: 'oferta',
+    constante: 'MIN_NOMBRE_CARRERA',
+    mensaje: 'El nombre de la carrera necesita al menos ${MIN_NOMBRE_CARRERA} caracteres',
+  },
+  {
+    servicio: 'internships',
+    constante: 'MIN_AREA_EMPRESA_PRACTICA',
+    mensaje:
+      'El área de la empresa debe tener entre ${MIN_AREA_EMPRESA_PRACTICA} y 120 caracteres',
   },
   {
     servicio: 'internships',

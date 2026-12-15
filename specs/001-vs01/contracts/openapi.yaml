@@ -3067,6 +3067,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
         "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Cupo visible pero no en borrador — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /internships/supply/{id}/actions/close:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -3082,6 +3083,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.supply.manage"}
         "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Cupo visible pero no publicado — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /internships/opportunities/{id}/programs:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -3273,7 +3275,7 @@ paths:
           in: query
           required: false
           schema: {type: string, format: uuid}
-          description: "B1: oportunidades dirigidas a esta carrera"
+          description: "B1 · D16: oportunidades dirigidas a esta carrera"
       responses:
         "200":
           description: Página de oportunidades
@@ -7986,6 +7988,7 @@ components:
         id: {type: string, format: uuid}
         organizationId: {type: string, format: uuid}
         organizationName: {type: string, nullable: true}
+        unitId: {type: string, format: uuid, nullable: true, description: "Unidad académica (B1)"}
         name: {type: string}
         level: {type: string, enum: [tecnico, profesional, postgrado]}
         campus: {type: string, nullable: true}
@@ -8003,8 +8006,13 @@ components:
         kinds: {type: array, items: {type: string}}
         studentsMin: {type: integer}
         studentsMax: {type: integer}
+        durationWeeks: {type: integer, nullable: true}
+        hoursRequired: {type: integer, nullable: true}
+        startsFrom: {type: string, format: date, nullable: true}
+        conditions: {type: string, nullable: true}
         visibility: {type: string, enum: [ecosistema, privada]}
         status: {type: string, enum: [borrador, publicada, cerrada]}
+        publishedAt: {type: string, format: date-time, nullable: true, description: "Cuándo se publicó el cupo (B1)"}
     StudentEnrollment:
       type: object
       required: [id, personId, programId, period, status]

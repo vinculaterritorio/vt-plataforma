@@ -29,6 +29,7 @@ import type { RequestContext } from "@vt/contracts";
 import {
   DomainError,
   ErrorCodes,
+  MIN_AREA_EMPRESA_PRACTICA,
   MIN_MOTIVO_DESCARTE_POSTULACION,
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
@@ -144,13 +145,13 @@ const exigirAnclaPropia = async (
 ): Promise<void> => {
   if (!subjectType && !subjectId) return;
   if (!subjectType || !subjectId) {
-    validacion("Para anclar hace falta el tipo y el identificador del desafío o proyecto.");
+    return validacion("Para anclar hace falta el tipo y el identificador del desafío o proyecto.");
   }
   if (!["challenge", "project"].includes(subjectType)) {
-    validacion("Sólo se puede colgar de un desafío o de un proyecto.");
+    return validacion("Sólo se puede colgar de un desafío o de un proyecto.");
   }
   if (!ES_UUID.test(subjectId)) {
-    validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+    return validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
   }
 
   const sql =
@@ -192,8 +193,13 @@ export const crearOportunidad = async (
     await exigirAnclaPropia(t, ctx, input.subjectType, input.subjectId);
 
     const hostArea = input.hostArea?.trim() || null;
-    if (hostArea && (hostArea.length < 2 || hostArea.length > 120)) {
-      validacion("El área de la empresa debe tener entre 2 y 120 caracteres.");
+    if (
+      hostArea &&
+      (hostArea.length < MIN_AREA_EMPRESA_PRACTICA || hostArea.length > 120)
+    ) {
+      validacion(
+        `El área de la empresa debe tener entre ${MIN_AREA_EMPRESA_PRACTICA} y 120 caracteres.`,
+      );
     }
     const fila = rows(
       await t.query(
@@ -278,10 +284,10 @@ const filtroAncla = (
 ): { subjectType: string; subjectId: string } | undefined => {
   if (!subjectType && !subjectId) return undefined;
   if (!subjectType || !subjectId || !["challenge", "project"].includes(subjectType)) {
-    validacion("El filtro de ancla pide tipo (challenge|project) e identificador.");
+    return validacion("El filtro de ancla pide tipo (challenge|project) e identificador.");
   }
   if (!ES_UUID.test(subjectId)) {
-    validacion("El filtro de ancla no es válido.");
+    return validacion("El filtro de ancla no es válido.");
   }
   return { subjectType, subjectId };
 };
