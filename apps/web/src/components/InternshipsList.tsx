@@ -1188,6 +1188,24 @@ export function InternshipsList({
             value={areaEmpresa}
             onChange={(e) => setAreaEmpresa(e.target.value)}
           />
+          <Select
+            id="op-carrera-dirigida"
+            label="Dirigir a una carrera (opcional)"
+            value={carrerasDirigidas[0] ?? ''}
+            onChange={(e) => {
+              const v = e.target.value;
+              setCarrerasDirigidas(v ? [v] : []);
+            }}
+            options={[
+              { value: '', label: 'Sin carrera dirigida' },
+              ...carreras
+                .filter((c) => c.status === 'activa')
+                .map((c) => ({
+                  value: c.id,
+                  label: c.organizationName ? `${c.name} · ${c.organizationName}` : c.name,
+                })),
+            ]}
+          />
           <Input
             id="op-vacantes"
             label="Vacantes"

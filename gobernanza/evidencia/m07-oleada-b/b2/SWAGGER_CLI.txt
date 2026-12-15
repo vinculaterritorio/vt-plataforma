@@ -1,0 +1,6 @@
+.../1a27b79c503-3cc3                     |  WARN  deprecated @apidevtools/swagger-cli@4.0.4
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +50
+++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 50, reused 20, downloaded 30, added 50, done
+specs/001-vs01/contracts/openapi.yaml is valid
