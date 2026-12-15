@@ -114,6 +114,51 @@ const exigirOportunidadPropia = async (
 };
 
 /**
+ * Ancla a desafío/proyecto (RF-003). Mismo texto si el id no existe, es ajeno
+ * o no es visible bajo la RLS de quien pide (#323): no se distingue.
+ */
+export const MENSAJE_ANCLA_NO_DISPONIBLE =
+  "Ese desafío o proyecto no existe o no está disponible para anclar esta oportunidad.";
+
+/** Seguimiento sólo sobre una práctica en curso (Oleada A). */
+export const MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO =
+  "Esa práctica ya no está en curso: el seguimiento se registra antes de cerrarla.";
+
+/** Tutor: membresía vigente de quien publica, no de otra organización. */
+export const MENSAJE_TUTOR_AJENO =
+  "La persona tutora no es válida: elígela de la lista de tu organización.";
+
+/**
+ * RF-003 · Oleada A. El ancla tiene que existir Y ser de la organización
+ * activa (desafío propio o proyecto propio). Mismo 400 si es ajeno o
+ * inexistente; sin distinguir (#323).
+ */
+const exigirAnclaPropia = async (
+  t: Tx,
+  ctx: RequestContext,
+  subjectType: string | undefined,
+  subjectId: string | undefined,
+): Promise<void> => {
+  if (!subjectType && !subjectId) return;
+  if (!subjectType || !subjectId) {
+    validacion("Para anclar hace falta el tipo y el identificador del desafío o proyecto.");
+  }
+  if (!["challenge", "project"].includes(subjectType)) {
+    validacion("Sólo se puede colgar de un desafío o de un proyecto.");
+  }
+  if (!ES_UUID.test(subjectId)) {
+    validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+  }
+
+  const sql =
+    subjectType === "challenge"
+      ? `SELECT 1 FROM challenge WHERE id = $1 AND organization_id = $2`
+      : `SELECT 1 FROM project WHERE id = $1 AND organization_id = $2`;
+  const fila = rows(await t.query(sql, [subjectId, ctx.organizationId]));
+  if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+};
+
+/**
  * #400 — el nombre de la organización acompaña a la oportunidad, como en
  * desafíos, capacidades, matching y convenios. Los `INSERT/UPDATE … RETURNING *`
  * no lo traen, y la respuesta tiene que tener la misma forma venga de una
@@ -141,9 +186,7 @@ export const crearOportunidad = async (
     if (!(TIPOS_DE_OPORTUNIDAD as readonly string[]).includes(String(input.kind))) {
       validacion(`Tipo inválido. Válidos: ${TIPOS_DE_OPORTUNIDAD.join(", ")}.`);
     }
-    if (input.subjectType && !["challenge", "project"].includes(input.subjectType)) {
-      validacion("Sólo se puede colgar de un desafío o de un proyecto.");
-    }
+    await exigirAnclaPropia(t, ctx, input.subjectType, input.subjectId);
 
     const fila = rows(
       await t.query(
@@ -209,12 +252,46 @@ export const publicarOportunidad = async (
     return conOrganizacion(t, fila!);
   });
 
+/** Filtro opcional del listado: mismo WHERE en contar y en listar. */
+export type FiltroOportunidades = {
+  limite?: number;
+  desplazamiento?: number;
+  subjectType?: string;
+  subjectId?: string;
+};
+
+/** Valida y normaliza el filtro de ancla, o undefined si no viene. */
+const filtroAncla = (
+  subjectType?: string,
+  subjectId?: string,
+): { subjectType: string; subjectId: string } | undefined => {
+  if (!subjectType && !subjectId) return undefined;
+  if (!subjectType || !subjectId || !["challenge", "project"].includes(subjectType)) {
+    validacion("El filtro de ancla pide tipo (challenge|project) e identificador.");
+  }
+  if (!ES_UUID.test(subjectId)) {
+    validacion("El filtro de ancla no es válido.");
+  }
+  return { subjectType, subjectId };
+};
+
 /** Lo que se ve: la propia y las publicadas de las demás (política FOR SELECT). */
 /** Cuantas hay EN TOTAL, que es lo que una pagina llena no dice. */
-export const contarOportunidades = async (tx: Tx, ctx: RequestContext): Promise<number> =>
+export const contarOportunidades = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtro: Pick<FiltroOportunidades, "subjectType" | "subjectId"> = {},
+): Promise<number> =>
   withTenantContext(tx, ctx, async (t) => {
+    const ancla = filtroAncla(filtro.subjectType, filtro.subjectId);
     const fila = rows(
-      await t.query(`SELECT count(*)::int AS n FROM internship_opportunity`, []),
+      await t.query(
+        ancla
+          ? `SELECT count(*)::int AS n FROM internship_opportunity o
+              WHERE o.subject_type = $1 AND o.subject_id = $2`
+          : `SELECT count(*)::int AS n FROM internship_opportunity o`,
+        ancla ? [ancla.subjectType, ancla.subjectId] : [],
+      ),
     )[0] as { n?: number } | undefined;
     return Number(fila?.n ?? 0);
   });
@@ -227,21 +304,32 @@ export const contarOportunidades = async (tx: Tx, ctx: RequestContext): Promise<
 export const listarOportunidades = async (
   tx: Tx,
   ctx: RequestContext,
-  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
+  opciones: FiltroOportunidades = { limite: 100, desplazamiento: 0 },
 ): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) =>
-    rows(
+  withTenantContext(tx, ctx, async (t) => {
+    const limite = opciones.limite ?? 100;
+    const desplazamiento = opciones.desplazamiento ?? 0;
+    const ancla = filtroAncla(opciones.subjectType, opciones.subjectId);
+    return rows(
       await t.query(
-        `SELECT o.*, org.legal_name AS organization_name
-           FROM internship_opportunity o
-           JOIN organization org ON org.id = o.organization_id
-          -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
-          ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
-          LIMIT $1 OFFSET $2`,
-        [opciones.limite, opciones.desplazamiento],
+        ancla
+          ? `SELECT o.*, org.legal_name AS organization_name
+               FROM internship_opportunity o
+               JOIN organization org ON org.id = o.organization_id
+              WHERE o.subject_type = $3 AND o.subject_id = $4
+              ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
+              LIMIT $1 OFFSET $2`
+          : `SELECT o.*, org.legal_name AS organization_name
+               FROM internship_opportunity o
+               JOIN organization org ON org.id = o.organization_id
+              ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
+              LIMIT $1 OFFSET $2`,
+        ancla
+          ? [limite, desplazamiento, ancla.subjectType, ancla.subjectId]
+          : [limite, desplazamiento],
       ),
-    ),
-  );
+    );
+  });
 
 /**
  * Lo que admite el alta de una postulación. `applicantPersonId` figura SÓLO
@@ -599,7 +687,7 @@ export const crearAsignacion = async (
       validacion("Las fechas de la asignación se escriben como aaaa-mm-dd.");
     }
     if (input.tutorMembershipId != null && !ES_UUID.test(String(input.tutorMembershipId))) {
-      validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+      validacion(MENSAJE_TUTOR_AJENO);
     }
     const actual = await exigirPostulacionDeMiOportunidad(t, ctx, applicationId);
     if (actual.status !== "seleccionada") {
@@ -610,6 +698,22 @@ export const crearAsignacion = async (
         "Sólo se asigna a quien fue seleccionado. Selecciónalo primero: así queda " +
           "registrado quién lo decidió y cuándo.",
       );
+    }
+
+    // Tutor: membresía vigente de la organización que publica (Oleada A).
+    if (input.tutorMembershipId) {
+      const tutor = rows(
+        await t.query(
+          `SELECT 1 FROM membership
+            WHERE id = $1
+              AND organization_id = $2
+              AND status = 'active'
+              AND valid_from <= now()
+              AND (valid_until IS NULL OR valid_until > now())`,
+          [input.tutorMembershipId, ctx.organizationId],
+        ),
+      );
+      if (tutor.length === 0) validacion(MENSAJE_TUTOR_AJENO);
     }
 
     // Una postulación, una asignación: lo impone la UNIQUE de 0019. Sin traducir,
@@ -681,7 +785,10 @@ export const registrarSeguimiento = async (
       }
     }
 
-    await leerAsignacion(t, assignmentId);
+    const asignacion = await leerAsignacion(t, assignmentId);
+    if (String(asignacion.status) !== "en_curso") {
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO);
+    }
 
     return rows(
       await t.query(
@@ -754,7 +861,8 @@ export const listarAsignaciones = async (
   withTenantContext(tx, ctx, async (t) =>
     rows(
       await t.query(
-        `SELECT s.*, a.applicant_person_id, p.full_name, o.title AS opportunity_title
+        `SELECT s.*, a.applicant_person_id, p.full_name, o.title AS opportunity_title,
+                o.organization_id AS publisher_organization_id
            FROM internship_assignment s
            JOIN internship_application a  ON a.id = s.application_id
            JOIN internship_opportunity o  ON o.id = a.opportunity_id

@@ -9,6 +9,8 @@
 
 'use client';
 
+import { useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import { InternshipsList } from '@/components/InternshipsList';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
@@ -16,6 +18,21 @@ import { PageHeader } from '@/components/PageHeader';
 import styles from '../capabilities/page.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
+
+function InternshipsConAncla({ organizationId }: { organizationId: string }) {
+  const search = useSearchParams();
+  const subjectTypeRaw = search.get('subjectType');
+  const subjectId = search.get('subjectId');
+  let anclaInicial: { subjectType: 'challenge' | 'project'; subjectId: string } | undefined;
+  if (
+    (subjectTypeRaw === 'challenge' || subjectTypeRaw === 'project') &&
+    subjectId
+  ) {
+    anclaInicial = { subjectType: subjectTypeRaw, subjectId };
+  }
+
+  return <InternshipsList organizationId={organizationId} anclaInicial={anclaInicial} />;
+}
 
 export default function InternshipsPage() {
   const { session, loading } = useSession();
@@ -52,7 +69,9 @@ export default function InternshipsPage() {
         titulo="Prácticas y tesis"
         bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo. La postulación todavía no está disponible en la plataforma: quién postula está por decidir."
       />
-      <InternshipsList organizationId={org.organizationId} />
+      <Suspense fallback={<Cargando>Cargando prácticas…</Cargando>}>
+        <InternshipsConAncla organizationId={org.organizationId} />
+      </Suspense>
     </div>
   );
 }

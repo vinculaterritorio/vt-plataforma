@@ -1,0 +1,31 @@
+# Oleada A M07 — evidencia DESPUÉS (15-12-2026)
+
+## Entorno
+- Repo: VinculaTerritorio/plataforma (copia OneDrive)
+- Postgres: vt_postgres en 127.0.0.1:55432 (recreado con compose -p vt)
+- pnpm: 9.12.0 vía %APPDATA%\npm\pnpm.cmd (corepack de Node roto)
+- .env: se añadieron DATABASE_URL y DATABASE_MIGRATION_URL locales (vt_app / vt_migrator)
+
+## Prueba
+Comando:
+  pnpm --dir apps/api exec vitest run src/practicas-http.test.ts
+
+Resultado:
+  Test Files  1 passed (1)
+  Tests       13 passed (13)
+
+Incluye casos Oleada A:
+- seguimiento tras cierre → 409 (MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO)
+- ancla inexistente/ajena → mismo 400 (MENSAJE_ANCLA_NO_DISPONIBLE)
+- tutor de otra org → 400 (MENSAJE_TUTOR_AJENO)
+
+Nota: las postulaciones de ciclo siguen sembradas por SQL.
+Frase obligatoria: ciclo no alcanzable en producción hasta la decisión D1 / I-30.
+
+## Typecheck web
+  pnpm --dir apps/web exec tsc --noEmit -p tsconfig.json → exit 0
+
+## No corrido en esta pasada
+- puerta autoritativa completa
+- e2e Playwright
+- suite API completa (solo practicas-http)

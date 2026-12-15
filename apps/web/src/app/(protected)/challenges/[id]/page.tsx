@@ -66,6 +66,7 @@ import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
+import { InternshipsAsociadas } from '@/components/InternshipsAsociadas';
 import { challengeStatusLabel, quienVeElDesafio, visibilityLabel, conPunto } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
@@ -989,6 +990,10 @@ export default function ChallengeDetailPage() {
             Formular proyecto desde este desafío
           </Button>
         </div>
+      </section>
+
+      <section className={ficha.section} aria-labelledby="practicas-asociadas-titulo">
+        <InternshipsAsociadas subjectType="challenge" subjectId={params.id} />
       </section>
       </>
       )}

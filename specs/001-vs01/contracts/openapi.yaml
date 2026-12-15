@@ -2909,13 +2909,13 @@ paths:
                 startsOn: {type: string, format: date}
                 endsOn: {type: string, format: date}
                 subjectType: {type: string, enum: [challenge, project]}
-                subjectId: {type: string, format: uuid, description: "Se guarda tal cual: el servicio no comprueba que exista"}
+                subjectId: {type: string, format: uuid, description: "Debe existir y ser de la organización activa (desafío o proyecto propio). Mismo 400 si es ajeno o inexistente"}
       responses:
         "201":
           description: Oportunidad en 'borrador'; audita InternshipOpportunityCreated
           content: {application/json: {schema: {$ref: "#/components/schemas/InternshipOpportunity"}}}
         "400":
-          description: "Sin título, tipo fuera del catálogo o subjectType distinto de challenge/project — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Sin título, tipo fuera del catálogo, subjectType inválido, o ancla ajena/inexistente — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
@@ -2930,7 +2930,19 @@ paths:
       operationId: listInternshipOpportunities
       summary: "Oportunidades visibles (orden: plazo más próximo primero)"
       x-vt-policy: internship.view
-      parameters: [{$ref: "#/components/parameters/Limit"}, {$ref: "#/components/parameters/Offset"}]
+      parameters:
+        - {$ref: "#/components/parameters/Limit"}
+        - {$ref: "#/components/parameters/Offset"}
+        - name: subjectType
+          in: query
+          required: false
+          schema: {type: string, enum: [challenge, project]}
+          description: Filtrar por tipo de ancla (junto con subjectId)
+        - name: subjectId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+          description: Filtrar por ancla (junto con subjectType)
       responses:
         "200":
           description: Página de oportunidades
@@ -2939,6 +2951,9 @@ paths:
             X-Limit: {$ref: "#/components/headers/XLimit"}
             X-Offset: {$ref: "#/components/headers/XOffset"}
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipOpportunity"}}}}
+        "400":
+          description: Filtro de ancla incompleto o inválido — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -3176,7 +3191,7 @@ paths:
           description: Asignación inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
+          description: "Asignación que ya no está en_curso, o Idempotency-Key en curso/reutilizada — VT_CONFLICT"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -7650,6 +7665,7 @@ components:
         applicationId: {type: string, format: uuid}
         applicantName: {type: string, description: PII. Sólo en el listado, nullable: true}
         opportunityTitle: {type: string, description: Sólo en el listado, nullable: true}
+        publisherOrganizationId: {type: string, format: uuid, description: Organización que publicó la oportunidad; la UI usa esto para ofrecer el cierre (D7), nullable: true}
         startsOn:
           type: string
           format: date

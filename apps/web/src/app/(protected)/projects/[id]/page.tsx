@@ -57,6 +57,7 @@ import { getChallenge, type Challenge } from '@/services/challenges';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { ProjectMeetings } from '@/components/ProjectMeetings';
 import { ProjectFunding } from '@/components/ProjectFunding';
+import { InternshipsAsociadas } from '@/components/InternshipsAsociadas';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
 import { avisoDelMinimo, esCorto } from '@/components/NotaDelMinimo';
@@ -890,6 +891,10 @@ export default function ProjectDetailPage() {
               </span>
             </AltaDesplegable>
           )}
+        </section>
+
+        <section className={styles.section}>
+          <InternshipsAsociadas subjectType="project" subjectId={id} />
         </section>
 
         {/* M13 dentro de M05 (RF-011). */}

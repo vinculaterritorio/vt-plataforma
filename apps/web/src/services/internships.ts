@@ -47,10 +47,20 @@ export interface Assignment {
   applicationId: string;
   applicantName: string | null;
   opportunityTitle: string | null;
+  /** Organización que publicó la oportunidad: quien puede cerrar en la UI (D7). */
+  publisherOrganizationId: string | null;
   startsOn: string;
   endsOn: string | null;
   status: string;
   closingNote: string | null;
+}
+
+export interface Checkpoint {
+  id: string;
+  occurredOn: string;
+  kind: string;
+  summary: string;
+  score: number | null;
 }
 
 /**
@@ -60,12 +70,19 @@ export interface Assignment {
  *
  * `total` es `null` cuando la cabecera no llega: es «no lo se», y no es cero.
  */
-export async function listOpportunities(): Promise<{
+export async function listOpportunities(filtro?: {
+  subjectType?: string;
+  subjectId?: string;
+}): Promise<{
   oportunidades: Opportunity[];
   total: number | null;
 }> {
+  const qs = new URLSearchParams();
+  if (filtro?.subjectType) qs.set("subjectType", filtro.subjectType);
+  if (filtro?.subjectId) qs.set("subjectId", filtro.subjectId);
+  const base = qs.toString();
   const { datos, total } = await apiClient.getConTotal<Opportunity[]>(
-    `/internships/opportunities?${conTope("")}`,
+    `/internships/opportunities?${conTope(base)}`,
   );
   return { oportunidades: datos, total };
 }
@@ -75,6 +92,10 @@ export function createOpportunity(input: {
   title: string;
   description?: string;
   vacancies?: number;
+  startsOn?: string;
+  endsOn?: string;
+  subjectType?: string;
+  subjectId?: string;
 }): Promise<Opportunity> {
   return apiClient.post<Opportunity>("/internships/opportunities", input);
 }
@@ -124,13 +145,35 @@ export function discardApplication(id: string, reason: string): Promise<Applicat
 
 export function createAssignment(
   applicationId: string,
-  startsOn: string,
+  input: { startsOn: string; endsOn?: string; tutorMembershipId?: string },
 ): Promise<Assignment> {
-  return apiClient.post<Assignment>(`/internships/applications/${applicationId}/assignment`, {
-    startsOn,
-  });
+  return apiClient.post<Assignment>(`/internships/applications/${applicationId}/assignment`, input);
 }
 
 export function listAssignments(): Promise<Assignment[]> {
   return apiClient.get<Assignment[]>("/internships/assignments");
+}
+
+export function listCheckpoints(assignmentId: string): Promise<Checkpoint[]> {
+  return apiClient.get<Checkpoint[]>(`/internships/assignments/${assignmentId}/checkpoints`);
+}
+
+export function createCheckpoint(
+  assignmentId: string,
+  input: { occurredOn: string; kind: string; summary: string; score?: number },
+): Promise<Checkpoint> {
+  return apiClient.post<Checkpoint>(
+    `/internships/assignments/${assignmentId}/checkpoints`,
+    input,
+  );
+}
+
+export function closeAssignment(
+  assignmentId: string,
+  input: { status: string; note: string },
+): Promise<Assignment> {
+  return apiClient.post<Assignment>(
+    `/internships/assignments/${assignmentId}/actions/close`,
+    input,
+  );
 }
