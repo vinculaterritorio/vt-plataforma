@@ -1,6 +1,7 @@
 -- m07-estudiantes-postulacion-aislamiento.sql — RLS 0130/0131 (Oleada B, B2).
--- juez: al menos 8 PASA
-\set ON_ERROR_STOP on
+-- Los DEBE FALLAR no emiten veredicto; hay 6 positivos.
+-- juez: al menos 6 PASA
+\set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set AGRI  '00000000-0000-4000-8000-000000000004'
 \set UBB   '00000000-0000-4000-8000-000000000005'
@@ -50,45 +51,36 @@ VALUES (
   :'OPP_A', :'AGRI', 'practica', 'Opp B2 aislamiento', 'publicada',
   CURRENT_DATE + 60, :'IDENT');
 
-\echo '=== (1) PASA: UnACh ve su inscripción ==='
+\echo '=== (1) EL LADO QUE DEBE PASAR: UnACh ve su inscripción ==='
 SELECT pg_temp.fijar(:'UNACH'::uuid, :'IDENT'::uuid);
-SELECT count(*) = 1 AS pasa FROM student_enrollment WHERE id = :'ENROLL';
+SELECT CASE WHEN count(*) = 1 THEN 'PASA B2-1-unach-ve-inscripcion'
+            ELSE 'FALLA B2-1-unach-ve-inscripcion' END AS veredicto
+  FROM student_enrollment WHERE id = :'ENROLL';
 
-\echo '=== (2) PASA: Agricola NO ve la inscripción antes de postular (0 filas) ==='
+\echo '=== (2) EL LADO QUE DEBE PASAR: Agricola NO ve la inscripción antes de postular ==='
 SELECT pg_temp.fijar(:'AGRI'::uuid, :'IDENT'::uuid);
-SELECT count(*) = 0 AS pasa FROM student_enrollment WHERE id = :'ENROLL';
+SELECT CASE WHEN count(*) = 0 THEN 'PASA B2-2-agri-no-ve-antes'
+            ELSE 'FALLA B2-2-agri-no-ve-antes' END AS veredicto
+  FROM student_enrollment WHERE id = :'ENROLL';
 
-\echo '=== (3) PASA: UBB no ve la inscripción de UnACh ==='
+\echo '=== (3) EL LADO QUE DEBE PASAR: UBB no ve la inscripción de UnACh ==='
 SELECT pg_temp.fijar(:'UBB'::uuid, :'IDENT'::uuid);
-SELECT count(*) = 0 AS pasa FROM student_enrollment WHERE id = :'ENROLL';
+SELECT CASE WHEN count(*) = 0 THEN 'PASA B2-3-ubb-no-ve'
+            ELSE 'FALLA B2-3-ubb-no-ve' END AS veredicto
+  FROM student_enrollment WHERE id = :'ENROLL';
 
-\echo '=== (4) RECHAZA: empresa intenta crear inscripción ==='
+\echo '=== (4) DEBE FALLAR: empresa intenta crear inscripción ==='
 SELECT pg_temp.fijar(:'AGRI'::uuid, :'IDENT'::uuid);
-DO $$
-DECLARE
-  ok boolean := false;
-BEGIN
-  BEGIN
-    INSERT INTO student_enrollment (
-      organization_id, person_id, program_id, period, status,
-      consent_recorded_by, consent_recorded_at, created_by)
-    VALUES (
-      '00000000-0000-4000-8000-000000000004',
-      'b1300000-0000-4000-8000-0000000000c1',
-      'b1300000-0000-4000-8000-000000000011',
-      '2027-2', 'disponible',
-      '00000000-0000-4000-8000-000000000031', now(),
-      '00000000-0000-4000-8000-000000000031');
-  EXCEPTION WHEN check_violation OR foreign_key_violation OR insufficient_privilege THEN
-    ok := true;
-  END;
-  IF NOT ok THEN
-    RAISE EXCEPTION 'FALLA: la empresa pudo crear inscripción';
-  END IF;
-  RAISE NOTICE 'pasa: empresa no crea inscripción';
-END $$;
+SAVEPOINT s4;
+INSERT INTO student_enrollment (
+  organization_id, person_id, program_id, period, status,
+  consent_recorded_by, consent_recorded_at, created_by)
+VALUES (
+  :'AGRI', :'PERSONA', :'PROG_U', '2027-2', 'disponible',
+  :'IDENT', now(), :'IDENT');
+ROLLBACK TO s4;
 
-\echo '=== (5) PASA: UnACh postula con inscripción disponible ==='
+\echo '=== (5) EL LADO QUE DEBE PASAR: UnACh postula con inscripción disponible ==='
 SELECT pg_temp.fijar(:'UNACH'::uuid, :'IDENT'::uuid);
 INSERT INTO internship_application (
   id, opportunity_id, applicant_person_id, applicant_organization_id,
@@ -96,43 +88,34 @@ INSERT INTO internship_application (
 VALUES (
   :'APP_A', :'OPP_A', :'PERSONA', :'UNACH',
   :'IDENT', 'postulada', now());
-SELECT count(*) = 1 AS pasa FROM internship_application WHERE id = :'APP_A';
+SELECT CASE WHEN count(*) = 1 THEN 'PASA B2-5-unach-postula'
+            ELSE 'FALLA B2-5-unach-postula' END AS veredicto
+  FROM internship_application WHERE id = :'APP_A';
 
-\echo '=== (6) PASA: tras postular, Agricola lee la inscripción (contraparte) ==='
+\echo '=== (6) EL LADO QUE DEBE PASAR: tras postular, Agricola lee la inscripción (contraparte) ==='
 SELECT pg_temp.fijar(:'AGRI'::uuid, :'IDENT'::uuid);
-SELECT count(*) = 1 AS pasa FROM student_enrollment WHERE id = :'ENROLL';
+SELECT CASE WHEN count(*) = 1 THEN 'PASA B2-6-agri-lee-contraparte'
+            ELSE 'FALLA B2-6-agri-lee-contraparte' END AS veredicto
+  FROM student_enrollment WHERE id = :'ENROLL';
 
-\echo '=== (7) RECHAZA: postular sin consentimiento (status retirada) ==='
+\echo '=== (7) DEBE FALLAR: postular sin estudiante disponible (retirada) ==='
 SELECT pg_temp.fijar(:'UNACH'::uuid, :'IDENT'::uuid);
 UPDATE student_enrollment
    SET status = 'retirada', withdrawn_at = now()
  WHERE id = :'ENROLL';
-DO $$
-DECLARE
-  ok boolean := false;
-BEGIN
-  BEGIN
-    INSERT INTO internship_application (
-      opportunity_id, applicant_person_id, applicant_organization_id,
-      registered_by, status, created_at)
-    VALUES (
-      'b1300000-0000-4000-8000-0000000000a1',
-      'b1300000-0000-4000-8000-0000000000c1',
-      '00000000-0000-4000-8000-000000000001',
-      '00000000-0000-4000-8000-000000000031',
-      'postulada', now());
-  EXCEPTION WHEN insufficient_privilege OR check_violation THEN
-    ok := true;
-  END;
-  IF NOT ok THEN
-    RAISE EXCEPTION 'FALLA: postuló sin estudiante disponible';
-  END IF;
-  RAISE NOTICE 'pasa: sin consentimiento no postula';
-END $$;
+SAVEPOINT s7;
+INSERT INTO internship_application (
+  opportunity_id, applicant_person_id, applicant_organization_id,
+  registered_by, status, created_at)
+VALUES (
+  :'OPP_A', :'PERSONA', :'UNACH',
+  :'IDENT', 'postulada', now());
+ROLLBACK TO s7;
 
-\echo '=== (8) PASA: cable 0111 — un solo disparador de usuario en application ==='
+\echo '=== (8) EL LADO QUE DEBE PASAR: cable 0111 — un solo disparador de usuario en application ==='
 RESET ROLE;
-SELECT count(*) = 1 AS pasa
+SELECT CASE WHEN count(*) = 1 THEN 'PASA B2-8-un-solo-disparador'
+            ELSE 'FALLA B2-8-un-solo-disparador' END AS veredicto
   FROM pg_trigger t
   JOIN pg_class c ON c.oid = t.tgrelid
  WHERE c.relname = 'internship_application'

@@ -159,7 +159,15 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     const filaUni = page.getByRole("listitem").filter({ hasText: tituloOpp });
     await expect(filaUni).toBeVisible({ timeout: 15_000 });
     await filaUni.getByRole("button", { name: /postular estudiante/i }).click();
-    await filaUni.locator(`select[id^="postula-est-"]`).selectOption({ label: new RegExp(nombreEst) });
+    {
+      const sel = filaUni.locator(`select[id^="postula-est-"]`);
+      const valor = await sel.locator("option").evaluateAll((opts, nombre) => {
+        const hit = opts.find((o) => (o.textContent ?? "").includes(nombre));
+        return hit ? (hit as HTMLOptionElement).value : "";
+      }, nombreEst);
+      expect(valor, "la estudiante no apareció en el select de postulación").toBeTruthy();
+      await sel.selectOption(valor);
+    }
     await filaUni.getByLabel(/motivaci[oó]n/i).fill("Quiere practicar en packing frío de Ñuble.");
     await filaUni.getByRole("button", { name: /enviar postulación/i }).click();
     await expect(filaUni.getByText(/postulada|el nombre se muestra/i).first()).toBeVisible({
@@ -191,7 +199,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await asig.getByRole("button", { name: /^cerrar$/i }).click();
     const nota = "y".repeat(Math.max(MIN_NOTA_CIERRE_PRACTICA, 12));
     await asig.getByLabel(/nota de cierre/i).fill(nota);
-    await asig.getByLabel(/c[oó]mo termin[oó]/i).selectOption({ label: /completada/i });
+    await asig.getByLabel(/c[oó]mo termin[oó]/i).selectOption("completada");
     await asig.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();
     await expect(asig).toContainText(/completada/i);
   });

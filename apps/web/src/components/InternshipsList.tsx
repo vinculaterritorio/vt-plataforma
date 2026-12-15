@@ -388,7 +388,7 @@ export function InternshipsList({
           </ul>
           {estudiantes.length === 0 && (
             <EmptyState
-              icon={Briefcase}
+              icon={<Briefcase aria-hidden="true" focusable="false" />}
               title="Aún no hay estudiantes inscritas"
               description="Inscribe a quien tendrá práctica, con su consentimiento registrado."
             />
