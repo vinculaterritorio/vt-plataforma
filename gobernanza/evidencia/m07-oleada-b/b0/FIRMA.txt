@@ -1,0 +1,16 @@
+Firma del dueño — M07 Oleada B (D14–D26)
+========================================
+Fecha: 2026-12-15 (America/Santiago)
+Quién: Cristóbal Herrera (dueño)
+Qué: firmó D14 a D26 tal como recomienda el diseño de la Oleada B.
+D14 = opción A (la universidad postula a nombre de su estudiante inscrita
+     con consentimiento).
+
+Registro en el árbol:
+- gobernanza/propuestas/PROPUESTA_M07_OLEADA_B_2026-12-15.md
+- gobernanza/DECISIONES_DUENO_2026-12-15.md (D-14 … D-26)
+- gobernanza/gates/CONCILIO_2026-12-15_ACTA_M07_OLEADA_B.md
+- gobernanza/LEDGER.md L-257
+- gobernanza/evidencia/m07-oleada-b/b0/SUPUESTOS_MEDIDOS.md
+
+No se construyó producto en B0. No se tocó producción ni definicion/.
