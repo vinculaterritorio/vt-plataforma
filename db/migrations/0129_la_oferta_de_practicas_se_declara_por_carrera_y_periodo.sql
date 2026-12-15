@@ -9,6 +9,9 @@
 -- =============================================================================
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+-- Las FK a academic_program / unit / internship_opportunity van bajo FORCE RLS:
+-- sin apagar row_security el migrador ve 0 filas y convalidaría a ciegas (#339).
+SET LOCAL row_security = off;
 
 CREATE TABLE IF NOT EXISTS internship_supply (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -55,7 +55,17 @@ test.describe("M07 Oleada B · B1 oferta universitaria", () => {
 
     await page.getByLabel(/nombre de la oportunidad/i).fill(tituloOpp);
     await page.getByLabel(/área de la empresa/i).fill("Packing frío");
-    await page.locator("#op-carrera-dirigida").selectOption({ label: new RegExp(nombreCarrera) });
+    {
+      const valor = await page.locator("#op-carrera-dirigida option").evaluateAll(
+        (opts, nombre) => {
+          const hit = opts.find((o) => (o.textContent ?? "").includes(nombre));
+          return hit ? (hit as HTMLOptionElement).value : "";
+        },
+        nombreCarrera,
+      );
+      expect(valor, "la carrera no apareció en Dirigir a una carrera").toBeTruthy();
+      await page.locator("#op-carrera-dirigida").selectOption(valor);
+    }
     await page.getByRole("button", { name: /guardar oportunidad/i }).click();
     const fila = page.getByRole("listitem").filter({ hasText: tituloOpp });
     await expect(fila).toBeVisible({ timeout: 15_000 });
