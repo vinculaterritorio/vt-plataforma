@@ -2,7 +2,7 @@
  * Inscripción de estudiantes — M07 Oleada B, fase B2 (D14 A, D19).
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import { DomainError, ErrorCodes, MIN_NOMBRE_ESTUDIANTE } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { ES_UUID } from "../../common/uuid";
@@ -92,7 +92,11 @@ export const altaEstudiante = async (
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
     const fullName = String(input.fullName ?? "").trim();
-    if (fullName.length < 2) validacion("Indica el nombre de la estudiante (al menos 2 caracteres).");
+    if (fullName.length < MIN_NOMBRE_ESTUDIANTE) {
+      validacion(
+        `Indica el nombre de la estudiante (al menos ${MIN_NOMBRE_ESTUDIANTE} caracteres).`,
+      );
+    }
     if (!input.programId || !ES_UUID.test(input.programId)) {
       validacion("Hace falta una carrera de tu universidad.");
     }

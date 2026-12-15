@@ -63,6 +63,7 @@ import { BloqueAlta } from './BloqueAlta';
 import {
   MIN_MOTIVO_DESCARTE_POSTULACION,
   MIN_NOMBRE_CARRERA,
+  MIN_NOMBRE_ESTUDIANTE,
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
 } from '@vt/contracts';
@@ -313,7 +314,7 @@ export function InternshipsList({
               <Button
                 type="button"
                 disabled={
-                  nombreEstudiante.trim().length < 2 ||
+                  nombreEstudiante.trim().length < MIN_NOMBRE_ESTUDIANTE ||
                   !carreraEstudiante ||
                   !periodoEstudiante
                 }

@@ -59,6 +59,7 @@ const FUENTE = {
   agreements: API('agreements/agreement.service.ts'),
   internships: API('internships/internship.service.ts'),
   oferta: API('internships/oferta.service.ts'),
+  estudiantes: API('internships/estudiantes.service.ts'),
   meetings: API('meetings/meeting.service.ts'),
   projects: API('projects/project.service.ts'),
   indicators: API('indicators/indicator.service.ts'),
@@ -87,7 +88,7 @@ const PANTALLAS: Array<{ ruta: string; constantes: string[] }> = [
   { ruta: 'components/AgreementsList.tsx', constantes: ['MIN_MOTIVO_TERMINO_CONVENIO'] },
   {
     ruta: 'components/InternshipsList.tsx',
-    constantes: ['MIN_MOTIVO_DESCARTE_POSTULACION', 'MIN_NOMBRE_CARRERA'],
+    constantes: ['MIN_MOTIVO_DESCARTE_POSTULACION', 'MIN_NOMBRE_CARRERA', 'MIN_NOMBRE_ESTUDIANTE'],
   },
   { ruta: 'components/ProjectMeetings.tsx', constantes: ['MIN_ACUERDO', 'MIN_ACTA'] },
   { ruta: 'components/IndicatorCatalog.tsx', constantes: ['MIN_FUENTE_MEDICION'] },
@@ -184,6 +185,11 @@ const CASOS: Array<{ servicio: keyof typeof FUENTE; constante: string; mensaje: 
     servicio: 'oferta',
     constante: 'MIN_NOMBRE_CARRERA',
     mensaje: 'El nombre de la carrera necesita al menos ${MIN_NOMBRE_CARRERA} caracteres',
+  },
+  {
+    servicio: 'estudiantes',
+    constante: 'MIN_NOMBRE_ESTUDIANTE',
+    mensaje: 'Indica el nombre de la estudiante (al menos ${MIN_NOMBRE_ESTUDIANTE} caracteres).',
   },
   {
     servicio: 'internships',
