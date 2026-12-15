@@ -389,8 +389,12 @@ export class InternshipsController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
+    const filtro: { programId?: string; period?: string; status?: string } = {};
+    if (programId !== undefined) filtro.programId = programId;
+    if (period !== undefined) filtro.period = period;
+    if (status !== undefined) filtro.status = status;
     const filas = await enTransaccion((tx) =>
-      estudiantes.listarEstudiantes(tx, ctx, { programId, period, status }),
+      estudiantes.listarEstudiantes(tx, ctx, filtro),
     );
     return filas.map((f) => ({
       id: f.id,

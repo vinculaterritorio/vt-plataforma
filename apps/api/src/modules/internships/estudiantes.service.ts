@@ -179,7 +179,7 @@ export const registrarConsentimiento = async (
         [id, ctx.identityId, ctx.organizationId],
       ),
     )[0];
-    if (!fila) noEncontrado("Esa inscripción");
+    if (!fila) return noEncontrado("Esa inscripción");
     return fila;
   });
 
@@ -199,7 +199,7 @@ export const retirarEstudiante = async (
         [id, ctx.organizationId],
       ),
     )[0];
-    if (!fila) noEncontrado("Esa inscripción");
+    if (!fila) return noEncontrado("Esa inscripción");
     return fila;
   });
 

@@ -463,7 +463,7 @@ export const registrarPostulacion = async (
       ),
     )[0];
     // 404 indistinguible si es ajena (RLS) o no existe.
-    if (!inscrita) noEncontrado("Esa inscripción");
+    if (!inscrita) return noEncontrado("Esa inscripción");
     if (
       String(inscrita.organization_id) !== ctx.organizationId ||
       String(inscrita.status) !== "disponible" ||
@@ -476,7 +476,7 @@ export const registrarPostulacion = async (
     const oportunidad = rows(
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
-    if (!oportunidad) noEncontrado("Esa oportunidad");
+    if (!oportunidad) return noEncontrado("Esa oportunidad");
 
     if (oportunidad!.status !== "publicada") {
       throw new DomainError(
