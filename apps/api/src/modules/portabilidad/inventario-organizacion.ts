@@ -206,6 +206,7 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
   { tabla: "internship_opportunity_area", sirve: true, orden: "opportunity_id, taxonomy_id" },
   { tabla: "internship_opportunity_program", sirve: true, orden: "opportunity_id, program_id" },
   { tabla: "internship_supply", sirve: true, orden: "created_at, id" },
+  { tabla: "student_enrollment", sirve: true, orden: "created_at, id" },
   { tabla: "knowledge_asset", sirve: true, orden: "created_at, id" },
   { tabla: "match_candidate", sirve: true, orden: "created_at, id" },
   { tabla: "meeting", sirve: true, orden: "created_at, id" },

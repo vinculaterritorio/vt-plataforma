@@ -221,6 +221,20 @@ export const INVENTARIO: readonly EntradaInventario[] = [
     porque: "Su postulación a una práctica.",
   },
   {
+    tabla: "student_enrollment",
+    columna: "person_id",
+    clase: "titular",
+    alcance: "por-identidad",
+    porque: "Su inscripción universitaria para prácticas (B2 · D19).",
+  },
+  {
+    tabla: "student_enrollment",
+    columna: "consent_recorded_by",
+    clase: "actuacion",
+    alcance: "por-identidad",
+    porque: "Quién selló el consentimiento de la inscripción (gestor institucional).",
+  },
+  {
     tabla: "identity_link_request",
     columna: "candidate_vt_identity_id",
     clase: "titular",

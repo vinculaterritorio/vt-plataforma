@@ -53,6 +53,7 @@
 # 15-12-2026 · 79 -> 83 (Oleada B B1, 0128/0129): academic_program,
 # internship_supply, internship_opportunity_program e
 # internship_opportunity_area, todas 1|1 (FORCE RLS).
+# 15-12-2026 · 83 -> 84 (Oleada B B2, 0130): student_enrollment 1|1.
 academic_program|1|1
 agreement|1|1
 agreement_organization|1|1
@@ -127,6 +128,7 @@ role_grant|0|0
 schema_migration|0|0
 security_incident|1|1
 session|0|0
+student_enrollment|1|1
 training_enrollment|1|1
 training_gap|1|1
 training_gap_cluster|1|1
