@@ -119,6 +119,10 @@ export interface DatosPersonales {
   capacidades: Record<string, unknown>[];
   formacion: Record<string, unknown>[];
   practicas: Record<string, unknown>[];
+  /** B2 · D19: inscripciones universitarias de la persona. */
+  inscripcionesPractica: Record<string, unknown>[];
+  /** Consentimientos que esta identidad selló como gestora. */
+  consentimientosRegistrados: Record<string, unknown>[];
   sesiones: Record<string, unknown>[];
   eventosDeAcceso: Record<string, unknown>[];
   solicitudesDeVinculacion: Record<string, unknown>[];
