@@ -29,6 +29,7 @@ import type { RequestContext } from "@vt/contracts";
 import {
   DomainError,
   ErrorCodes,
+  MIN_AREA_EMPRESA_PRACTICA,
   MIN_MOTIVO_DESCARTE_POSTULACION,
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
@@ -192,8 +193,13 @@ export const crearOportunidad = async (
     await exigirAnclaPropia(t, ctx, input.subjectType, input.subjectId);
 
     const hostArea = input.hostArea?.trim() || null;
-    if (hostArea && (hostArea.length < 2 || hostArea.length > 120)) {
-      validacion("El área de la empresa debe tener entre 2 y 120 caracteres.");
+    if (
+      hostArea &&
+      (hostArea.length < MIN_AREA_EMPRESA_PRACTICA || hostArea.length > 120)
+    ) {
+      validacion(
+        `El área de la empresa debe tener entre ${MIN_AREA_EMPRESA_PRACTICA} y 120 caracteres.`,
+      );
     }
     const fila = rows(
       await t.query(

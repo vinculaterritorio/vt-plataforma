@@ -57,6 +57,7 @@ import { Badge } from './Badge';
 import { BloqueAlta } from './BloqueAlta';
 import {
   MIN_MOTIVO_DESCARTE_POSTULACION,
+  MIN_NOMBRE_CARRERA,
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
 } from '@vt/contracts';
@@ -235,6 +236,7 @@ export function InternshipsList({
 
       <div role="tablist" aria-label="Secciones de prácticas" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
         <Button
+          role="tab"
           variant={pestana === 'oportunidades' ? 'secondary' : 'tertiary'}
           aria-selected={pestana === 'oportunidades'}
           onClick={() => setPestana('oportunidades')}
@@ -242,6 +244,7 @@ export function InternshipsList({
           Oportunidades
         </Button>
         <Button
+          role="tab"
           variant={pestana === 'oferta' ? 'secondary' : 'tertiary'}
           aria-selected={pestana === 'oferta'}
           onClick={() => {
@@ -259,6 +262,7 @@ export function InternshipsList({
           Oferta universitaria
         </Button>
         <Button
+          role="tab"
           variant={pestana === 'asignaciones' ? 'secondary' : 'tertiary'}
           aria-selected={pestana === 'asignaciones'}
           onClick={() => setPestana('asignaciones')}
@@ -285,7 +289,7 @@ export function InternshipsList({
                       setCarreras(await listPrograms());
                     })
                   }
-                  disabled={nombreCarrera.trim().length < 3}
+                  disabled={nombreCarrera.trim().length < MIN_NOMBRE_CARRERA}
                 >
                   Guardar carrera
                 </Button>
@@ -784,6 +788,11 @@ export function InternshipsList({
                                 size="compact"
                                 value={motivo}
                                 onChange={(e) => setMotivo(e.target.value)}
+                                aria-describedby={
+                                  esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)
+                                    ? `descarte-${p.id}-motivo`
+                                    : undefined
+                                }
                               />
                               {esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION) && (
                                 <NotaDelMinimo
@@ -796,6 +805,11 @@ export function InternshipsList({
                                 type="submit"
                                 variant="secondary"
                                 disabled={esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)}
+                                aria-describedby={
+                                  esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)
+                                    ? `descarte-${p.id}-motivo`
+                                    : undefined
+                                }
                               >
                                 Descartar esta postulación
                               </Button>

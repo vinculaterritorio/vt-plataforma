@@ -4,7 +4,7 @@
  * DDL: 0128, 0129. D16, D17, D25.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import { DomainError, ErrorCodes, MIN_NOMBRE_CARRERA } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { ES_UUID } from "../../common/uuid";
@@ -84,7 +84,11 @@ export const crearCarrera = async (
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
     const name = String(input.name ?? "").trim();
-    if (name.length < 3) validacion("El nombre de la carrera necesita al menos 3 caracteres.");
+    if (name.length < MIN_NOMBRE_CARRERA) {
+      validacion(
+        `El nombre de la carrera necesita al menos ${MIN_NOMBRE_CARRERA} caracteres.`,
+      );
+    }
     if (!(NIVELES as readonly string[]).includes(String(input.level))) {
       validacion(`Nivel inválido. Válidos: ${NIVELES.join(", ")}.`);
     }
@@ -139,7 +143,11 @@ export const editarCarrera = async (
       return noEncontrado("Esa carrera");
     }
     const name = input.name !== undefined ? String(input.name).trim() : String(actual.name);
-    if (name.length < 3) validacion("El nombre de la carrera necesita al menos 3 caracteres.");
+    if (name.length < MIN_NOMBRE_CARRERA) {
+      validacion(
+        `El nombre de la carrera necesita al menos ${MIN_NOMBRE_CARRERA} caracteres.`,
+      );
+    }
     const level = input.level ?? String(actual.level);
     if (!(NIVELES as readonly string[]).includes(level)) {
       validacion(`Nivel inválido. Válidos: ${NIVELES.join(", ")}.`);
@@ -245,7 +253,7 @@ export const crearCupo = async (
     }
     const kinds = input.kinds ?? [];
     if (
-      kinds.length < 1 ||
+      kinds.length === 0 ||
       kinds.some((k) => !(TIPOS_CUPO as readonly string[]).includes(k))
     ) {
       validacion(`Indica al menos un tipo válido: ${TIPOS_CUPO.join(", ")}.`);
