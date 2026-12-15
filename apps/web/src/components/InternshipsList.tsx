@@ -158,14 +158,17 @@ export function InternshipsList({
     void cargar();
   }, [cargar]);
 
-  // Anclas elegibles (D13) y tutores de la org activa.
+  // Anclas elegibles (D13). Van aparte de los tutores: `listMemberships` es
+  // `membership.view` y el representante empresarial recibe 403 (#342). Si
+  // iban en el mismo Promise.all, un 403 de tutores dejaba el selector de
+  // ancla vacío aunque desafíos y proyectos sí respondieran (medido e2e
+  // 2026-12-15).
   useEffect(() => {
     void (async () => {
       try {
-        const [desafios, { proyectos }, membresias] = await Promise.all([
+        const [desafios, { proyectos }] = await Promise.all([
           listChallenges(),
           listProjects(),
-          listMemberships(),
         ]);
         const opciones: AnclaOpcion[] = [];
         for (const d of desafios) {
@@ -186,10 +189,21 @@ export function InternshipsList({
           });
         }
         setAnclas(opciones);
+      } catch {
+        setAnclas([]);
+      }
+    })();
+  }, [organizationId]);
+
+  // Tutores opcionales al registrar inicio. Quién publica (empresa) no lee
+  // `/admin/memberships`; sin lista el campo queda en «Sin tutor» y el API
+  // valida si alguien manda un id a mano.
+  useEffect(() => {
+    void (async () => {
+      try {
+        const membresias = await listMemberships();
         setTutores(membresias.filter((m) => m.status === 'active'));
       } catch {
-        // Sin anclas/tutores la alta sigue; el API valida.
-        setAnclas([]);
         setTutores([]);
       }
     })();
@@ -201,11 +215,16 @@ export function InternshipsList({
     }
   }, [anclaInicial]);
 
-  const accion = async (fn: () => Promise<unknown>) => {
+  const accion = async (fn: () => Promise<unknown>, oportunidadARefrescar?: string) => {
     setError(null);
     try {
       await fn();
       await Promise.all([recargarOportunidades(), recargarAsignaciones()]);
+      // Tras seleccionar/descartar, la lista expandida tiene que releerse: si
+      // no, el botón «Registrar inicio» no aparece hasta colapsar y volver.
+      if (oportunidadARefrescar) {
+        await cargarPostulaciones(oportunidadARefrescar, true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
     }
@@ -239,7 +258,29 @@ export function InternshipsList({
 
   if (loading) return <Cargando>Cargando oportunidades…</Cargando>;
 
-  const anclaElegida = anclas.find((a) => a.value === ancla);
+  // Prefill desde ficha: aunque el select aún no cargó, no se pierde el ancla.
+  const anclaElegida =
+    anclas.find((a) => a.value === ancla) ??
+    (anclaInicial && ancla === `${anclaInicial.subjectType}:${anclaInicial.subjectId}`
+      ? {
+          value: ancla,
+          label: '',
+          subjectType: anclaInicial.subjectType,
+          subjectId: anclaInicial.subjectId,
+        }
+      : undefined);
+
+  const etiquetaAncla = (tipo: string | null | undefined) =>
+    tipo === 'challenge' ? 'desafío' : tipo === 'project' ? 'proyecto' : tipo ?? '';
+
+  const etiquetaSeguimiento = (kind: string) =>
+    kind === 'seguimiento'
+      ? 'Seguimiento'
+      : kind === 'evaluacion_intermedia'
+        ? 'Evaluación intermedia'
+        : kind === 'evaluacion_final'
+          ? 'Evaluación final'
+          : kind;
 
   return (
     <div>
@@ -273,7 +314,7 @@ export function InternshipsList({
           <h2 id="asignaciones-titulo">Asignaciones</h2>
           {asignaciones.length === 0 ? (
             <EmptyState
-              headingLevel={3}
+              headingLevel={2}
               icon={<Briefcase aria-hidden="true" focusable="false" />}
               title="Todavía no hay prácticas en curso"
               description={MENSAJE_POSTULACION_CERRADA}
@@ -303,7 +344,7 @@ export function InternshipsList({
                       {Array.isArray(segs) &&
                         segs.map((c) => (
                           <span key={c.id} className={propio.fundamento}>
-                            {fechaDeCalendario(c.occurredOn)} · {c.kind}
+                            {fechaDeCalendario(c.occurredOn)} · {etiquetaSeguimiento(c.kind)}
                             {c.score != null ? ` · nota ${c.score}` : ''}: {c.summary}
                           </span>
                         ))}
@@ -361,6 +402,11 @@ export function InternshipsList({
                             size="compact"
                             value={segResumen}
                             onChange={(e) => setSegResumen(e.target.value)}
+                            aria-describedby={
+                              esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO)
+                                ? `seg-resumen-${a.id}-min`
+                                : undefined
+                            }
                           />
                           {esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO) && (
                             <NotaDelMinimo
@@ -381,6 +427,11 @@ export function InternshipsList({
                             type="submit"
                             variant="secondary"
                             disabled={!segFecha || esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO)}
+                            aria-describedby={
+                              esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO)
+                                ? `seg-resumen-${a.id}-min`
+                                : undefined
+                            }
                           >
                             Guardar seguimiento
                           </Button>
@@ -429,6 +480,11 @@ export function InternshipsList({
                             size="compact"
                             value={cierreNota}
                             onChange={(e) => setCierreNota(e.target.value)}
+                            aria-describedby={
+                              esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA)
+                                ? `cierre-nota-${a.id}-min`
+                                : undefined
+                            }
                           />
                           {esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA) && (
                             <NotaDelMinimo
@@ -441,6 +497,11 @@ export function InternshipsList({
                             type="submit"
                             variant="secondary"
                             disabled={esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA)}
+                            aria-describedby={
+                              esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA)
+                                ? `cierre-nota-${a.id}-min`
+                                : undefined
+                            }
                           >
                             Cerrar práctica
                           </Button>
@@ -520,8 +581,9 @@ export function InternshipsList({
               const leidas = Array.isArray(suyas) ? suyas : [];
               const anclaTexto =
                 o.subjectType && o.subjectId
-                  ? anclas.find((a) => a.subjectId === o.subjectId)?.label ??
-                    `Anclada a ${o.subjectType}`
+                  ? anclas.find(
+                      (a) => a.subjectType === o.subjectType && a.subjectId === o.subjectId,
+                    )?.label ?? `Anclada a ${etiquetaAncla(o.subjectType)}`
                   : null;
 
               return (
@@ -571,7 +633,9 @@ export function InternshipsList({
                             <>
                               <Button
                                 variant="tertiary"
-                                onClick={() => accion(() => selectApplication(p.id))}
+                                onClick={() =>
+                                  void accion(() => selectApplication(p.id), o.id)
+                                }
                               >
                                 Seleccionar
                               </Button>
@@ -628,6 +692,11 @@ export function InternshipsList({
                                 size="compact"
                                 value={motivo}
                                 onChange={(e) => setMotivo(e.target.value)}
+                                aria-describedby={
+                                  esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)
+                                    ? `descarte-${p.id}-motivo`
+                                    : undefined
+                                }
                               />
                               {esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION) && (
                                 <NotaDelMinimo
@@ -640,6 +709,11 @@ export function InternshipsList({
                                 type="submit"
                                 variant="secondary"
                                 disabled={esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)}
+                                aria-describedby={
+                                  esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)
+                                    ? `descarte-${p.id}-motivo`
+                                    : undefined
+                                }
                               >
                                 Descartar esta postulación
                               </Button>
@@ -761,10 +835,15 @@ export function InternshipsList({
         <BloqueAlta
           obligatorios
           titulo="Nueva oportunidad de práctica o tesis"
-          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío propio o a un proyecto en el que participas."
+          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío o proyecto de tu organización. El ancla a un proyecto donde sólo participas queda en el servicio (D13); hoy la RLS de proyecto no lo deja ver al colaborador."
           onSubmit={(e) => {
             e.preventDefault();
             void accion(async () => {
+              if (ancla && !anclaElegida) {
+                throw new Error(
+                  'El ancla aún no está lista. Espera a que cargue la lista o elige otra opción.',
+                );
+              }
               const vac = Number(vacantes);
               await createOpportunity({
                 kind: tipo,

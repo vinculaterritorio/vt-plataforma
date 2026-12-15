@@ -95,9 +95,7 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
       )
     ).rows[0]!.id;
 
-    // Proyecto PROPIO de Agrícola (visible bajo RLS). La rama «participa» del
-    // servicio queda escrita, pero con la RLS actual de `project` (sólo dueña)
-    // un colaborador no ve el proyecto ajeno: sin migración no se mide aquí.
+    // Proyecto PROPIO de Agrícola (camino dueña → 201 bajo RLS).
     proyectoParticipado = (
       await migrador.comoOrgEIdentidad<{ id: string }>(
         ORG_AGRICOLA_LAS_VEGAS,
@@ -108,6 +106,9 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
       )
     ).rows[0]!.id;
 
+    // Proyecto de UnACh donde Agrícola PARTICIPA (fila en project_organization).
+    // Fixture SQL local. Bajo RLS de `project` (sólo dueña) el HTTP del
+    // participante da 400; el predicado D13 se acredita aparte (I-9b).
     proyectoAjeno = (
       await migrador.comoOrgEIdentidad<{ id: string }>(
         ORG_UNACH,
@@ -117,6 +118,14 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
         [ORG_UNACH, MARIA_VT_IDENTITY, `VT-M07-PUENTE-proy-ajeno-${Date.now()}`],
       )
     ).rows[0]!.id;
+    await migrador.comoOrgEIdentidad(
+      ORG_UNACH,
+      MARIA_VT_IDENTITY,
+      `INSERT INTO project_organization (project_id, organization_id, role)
+       VALUES ($1, $2, 'coejecutora')
+       ON CONFLICT (project_id, organization_id) DO NOTHING`,
+      [proyectoAjeno, ORG_AGRICOLA_LAS_VEGAS],
+    );
   });
 
   afterAll(async () => {
@@ -186,10 +195,7 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
     expect(await contar()).toBe(antes);
   });
 
-  it("I-9: proyecto propio → 201; proyecto ajeno → 400 (mismo mensaje)", async () => {
-    // Bajo RLS actual, «participa» no es visible al colaborador sin migración.
-    // Se mide propio vs ajeno; la rama EXISTS de project_organization queda
-    // lista para cuando el proyecto sea visible a la colaboradora.
+  it("I-9: proyecto propio → 201; ajeno con y sin participación → 400 idéntico (RLS)", async () => {
     const ok = await pedir("/internships/opportunities", SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({
@@ -201,16 +207,78 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
     });
     expect(ok.status).toBe(201);
 
-    const malo = await pedir("/internships/opportunities", SID_AGRICOLA, {
+    // Agrícola PARTICIPA en proyectoAjeno (fixture), pero la RLS de project
+    // no se lo muestra → mismo 400 que un id inexistente.
+    const participaHttp = await pedir("/internships/opportunities", SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({
         kind: "tesis",
-        title: `VT-M07-PUENTE-proy-malo-${Date.now()}`,
+        title: `VT-M07-PUENTE-proy-participa-${Date.now()}`,
         subjectType: "project",
         subjectId: proyectoAjeno,
       }),
     });
-    expect(malo.status).toBe(400);
+    const fantasma = await pedir("/internships/opportunities", SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        kind: "tesis",
+        title: `VT-M07-PUENTE-proy-fantasma-${Date.now()}`,
+        subjectType: "project",
+        subjectId: "00000000-0000-4000-8000-00000000dead",
+      }),
+    });
+    expect(participaHttp.status).toBe(400);
+    expect(fantasma.status).toBe(400);
+    const msgP = ((await participaHttp.json()) as { error: { message: string } }).error.message;
+    const msgF = ((await fantasma.json()) as { error: { message: string } }).error.message;
+    expect(msgP).toBe(msgF);
+  });
+
+  it("I-9b D13: predicado SQL participa → 1; sin participación → 0 (fila visible)", async () => {
+    // El predicado del servicio, con el proyecto VISIBLE (dueña UnACh).
+    // Mutación que pone rojo: quitar el EXISTS → ambos counts serían 0.
+    // HTTP del participante sigue en 400 (I-9): la RLS no le muestra el proyecto.
+    const predicado = `
+      SELECT count(*)::text AS n FROM project p
+       WHERE p.id = $1
+         AND (
+           p.organization_id = $2
+           OR EXISTS (
+             SELECT 1 FROM project_organization po
+              WHERE po.project_id = p.id AND po.organization_id = $2
+           )
+         )`;
+
+    const conParticipacion = await migrador.comoOrgEIdentidad<{ n: string }>(
+      ORG_UNACH,
+      MARIA_VT_IDENTITY,
+      predicado,
+      [proyectoAjeno, ORG_AGRICOLA_LAS_VEGAS],
+    );
+    expect(Number(conParticipacion.rows[0]!.n)).toBe(1);
+
+    await migrador.comoOrgEIdentidad(
+      ORG_UNACH,
+      MARIA_VT_IDENTITY,
+      `DELETE FROM project_organization WHERE project_id = $1 AND organization_id = $2`,
+      [proyectoAjeno, ORG_AGRICOLA_LAS_VEGAS],
+    );
+    const sinParticipacion = await migrador.comoOrgEIdentidad<{ n: string }>(
+      ORG_UNACH,
+      MARIA_VT_IDENTITY,
+      predicado,
+      [proyectoAjeno, ORG_AGRICOLA_LAS_VEGAS],
+    );
+    expect(Number(sinParticipacion.rows[0]!.n)).toBe(0);
+
+    await migrador.comoOrgEIdentidad(
+      ORG_UNACH,
+      MARIA_VT_IDENTITY,
+      `INSERT INTO project_organization (project_id, organization_id, role)
+       VALUES ($1, $2, 'coejecutora')
+       ON CONFLICT (project_id, organization_id) DO NOTHING`,
+      [proyectoAjeno, ORG_AGRICOLA_LAS_VEGAS],
+    );
   });
 
   it("I-3: GET ?subjectType=&subjectId= filtra y el conteo coincide", async () => {

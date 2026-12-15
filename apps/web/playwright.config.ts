@@ -62,6 +62,7 @@ export default defineConfig({
     "**/m03-necesidades.spec.ts",
     "**/m06-convenios.spec.ts",
     "**/m07-practicas.spec.ts",
+    "**/m07-ciclo-dos-partes.spec.ts",
     "**/m08-formacion.spec.ts",
     "**/m10-indicadores.spec.ts",
     "**/m11-conocimiento.spec.ts",
@@ -190,7 +191,11 @@ export default defineConfig({
       },
     },
     {
-      command: `npx next dev -p ${PUERTO_WEB}`,
+      // Next 16 + detect-agent: bajo Cursor el `next dev` aborta con el aviso
+      // de «security upgrade» la primera vez. El wrapper anula CURSOR_AGENT*
+      // en el hijo (borrarlas sólo en `env` de Playwright no bastó: el
+      // proceso hijo seguía viéndolas). Medido 2026-12-15.
+      command: `bash e2e/arrancar-next-e2e.sh ${PUERTO_WEB}`,
       cwd: __dirname,
       port: PUERTO_WEB,
       reuseExistingServer: REUTILIZAR,
@@ -201,7 +206,7 @@ export default defineConfig({
        * problema de datos. La cookie es `SameSite=Lax`, así que llamar al API
        * desde el origen de la web tampoco vale —no viajaría—.
        */
-      env: { ...process.env, API_ORIGIN: URL_API },
+      env: { ...process.env, API_ORIGIN: URL_API, CI: "1" },
     },
   ],
 });

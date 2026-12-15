@@ -141,9 +141,9 @@ describe("M07 Oleada A · medición B-1..B-4 (baseline)", () => {
         subjectId: desafioAjeno,
       }),
     });
-    // ANTES: 201. DESPUÉS (D13): 400.
+    // ANTES era 201. Tras Oleada A / D13 debe ser 400 (trinquete duro).
     console.log(`B-1 status=${res.status}`);
-    expect([201, 400]).toContain(res.status);
+    expect(res.status).toBe(400);
   });
 
   it("B-4: assignment con tutor de otra organización", async () => {
@@ -170,8 +170,9 @@ describe("M07 Oleada A · medición B-1..B-4 (baseline)", () => {
         tutorMembershipId: MEMBERSHIP_MARIA_UNACH,
       }),
     });
+    // ANTES era 201. Tras Oleada A el tutor ajeno debe ser 400.
     console.log(`B-4 status=${res.status}`);
-    expect([201, 400]).toContain(res.status);
+    expect(res.status).toBe(400);
   });
 
   it("B-2: checkpoint sobre asignación completada", async () => {
@@ -212,8 +213,9 @@ describe("M07 Oleada A · medición B-1..B-4 (baseline)", () => {
         summary: "Intentar seguimiento después del cierre de la práctica.",
       }),
     });
+    // ANTES era 201. Tras Oleada A el checkpoint post-cierre debe ser 409.
     console.log(`B-2 status=${res.status}`);
-    expect([201, 409]).toContain(res.status);
+    expect(res.status).toBe(409);
   });
 
   it("B-3: cierre desde la universidad (API sin cambio por D7)", async () => {

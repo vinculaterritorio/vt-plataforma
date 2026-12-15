@@ -1,6 +1,6 @@
 # Acta — Concilio M07 Oleada A (Prácticas y tesis)
 
-Fecha: 2026-12-15  
+Fecha: 2026-12-15 (actualizada tras cierre de verificaciones)  
 Presidencia: agente constructor (sin opinar sobre decisiones ya firmadas)  
 Núcleo: SPEC · CODE · REVIEW · CONTRA  
 Especialistas: backend · frontend · bi · ui-ux · qa (CONTRA)
@@ -10,6 +10,7 @@ Especialistas: backend · frontend · bi · ui-ux · qa (CONTRA)
 Implementar Oleada A: UI de asignación / seguimiento / cierre, puente
 desafío-proyecto, endurecimientos de servicio. Decisiones del dueño ya firmadas:
 D7, D13, D11, D1/I-30. Sin migraciones, sin RLS, sin abrir apply, sin producción.
+Cierre de verificaciones en la misma rama del PR #473 (sin force-push, sin merge).
 
 ## Veredicto
 
@@ -28,37 +29,55 @@ D7, D13, D11, D1/I-30. Sin migraciones, sin RLS, sin abrir apply, sin producció
 ## Objeciones del CONTRA (obligatorias)
 
 1. **O1 — Verde falso del ciclo:** con `apply` en 403, un e2e que «postula» por API miente.  
-   **Adopción:** el e2e y las pruebas HTTP siembran postulaciones por SQL y lo dicen en el propio spec / DESPUES.txt.
+   **Adopción:** el e2e y las pruebas HTTP siembran postulaciones por SQL y lo dicen en el propio spec / DESPUES.txt. **Medido:** e2e M07 4/4 con fixture SQL.
 
 2. **O2 — D7 en API:** si la universidad puede cerrar por API, la UI sola no basta.  
-   **Respuesta (dueño D7):** restringir sólo UI; no cambiar API. Queda medido B-3 = 200. Documentado.
+   **Respuesta (dueño D7):** restringir sólo UI; no cambiar API. Queda medido B-3 = 200. Documentado. **Medido en UI:** e2e ciclo D7 (universidad sin Cerrar; empresa cierra).
 
-3. **O3 — D13 «proyecto donde participa»:** bajo RLS de `project` (dueña), la org participante no ve el proyecto ajeno; el EXISTS del servicio no se ejercita.  
-   **Adopción:** prueba I-9 mide propio vs ajeno; se declara NO MEDIDO el branch de participación hasta una migración (fuera de alcance).
+3. **O3 — D13 «proyecto donde participa»:** bajo RLS de `project` (dueña), la org participante no ve el proyecto ajeno; el EXISTS del servicio no se ejercita por HTTP.  
+   **Adopción:** I-9 mide propio=201 / participa=400 / fantasma=400 (mismo mensaje); I-9b acredita el predicado SQL 1→0 con fila visible a la dueña. Sin migración.
 
 4. **O4 — Bandeja:** no meter prácticas «por completar».  
-   **Adopción:** comentario D11 en `bandeja.controller.ts`; cero queries nuevas a prácticas.
+   **Adopción:** comentario D11; e2e D11 verde.
 
 5. **O5 — Trinquete:** un test debe ponerse rojo si se rompe la regla.  
-   **Adopción:** baseline B-1/B-2/B-4 + puente I-2/I-9 afirman 400/409; si el servicio vuelve a aceptar, fallan.
+   **Adopción:** baseline B-1/B-2/B-4 + puente I-2/I-9 afirman 400/409.
 
 ## Decisiones aplicadas (no se reabren)
 
 | Id | Aplicación |
 |---|---|
-| D7 | UI: botón cerrar sólo si `organizationId` de la oportunidad = org activa. API sin cambio (B-3=200). |
-| D13 | Servicio valida desafío propio o proyecto visible (propio bajo RLS); UI lista anclas elegibles. |
+| D7 | UI: botón cerrar sólo si org publicadora = org activa. API sin cambio (B-3=200). |
+| D13 | Servicio valida desafío propio o proyecto visible; UI lista anclas; participa vía I-9b SQL. |
 | D11 | Bandeja sin prácticas. |
 | D1/I-30 | `apply` sigue 403; sin rol estudiante. |
 
-## Evidencia
+## Evidencia medida (2026-12-15 tarde)
 
-`gobernanza/evidencia/m07-oleada-a/` (ANTES.txt, DESPUES.txt, logs, huella RLS).  
-Conciliación C-22 en `gobernanza/CONCILIACIONES.md`.
+| Comando | Resultado | Evidencia |
+|---|---|---|
+| `PSQL_BIN=… pnpm gate` | exit 2 · 2 rojos (autor + audit critical); SQL 57/57; api 3263; web 2602 | `gobernanza/evidencia/m07-oleada-a/DESPUES-gate-v3.log` |
+| e2e M07 (`m07-ciclo-dos-partes`) | **4/4 passed** | `DESPUES-e2e-m07-v8.log` |
+| e2e suite completa | **327 passed · 21 failed** (fallos ajenos a M07) | `DESPUES-e2e-completo-v2.log` |
+| vitest puente+baseline | **9/9 passed** (I-9 / I-9b D13) | `DESPUES-http-d13-v3.log` |
+| InternshipsList unit | **17/17** | `DESPUES-web-unit-v3.log` |
+| Huella RLS | idéntica a ANTES | `huella-rls-*.md5` |
 
-## Qué queda fuera
+Detalle: `gobernanza/evidencia/m07-oleada-a/DESPUES.txt`. Conciliación C-22.
+
+## Correcciones del cierre de verificaciones
+
+- Anclas independientes de `listMemberships` (403 del representante).  
+- Refresh de postulaciones tras Seleccionar.  
+- Semilla e2e robusta (UUID vs etiqueta `INSERT 0 1`; set_config 0111).  
+- Wrapper Next e2e (sin nudge Cursor; `.next-e2e`).  
+- Rutas M07 fuera de `SIN_PANTALLA`.
+
+## Qué queda fuera / NO MEDIDO o bloqueado
 
 - Abrir postulación (D1).  
-- Rama RLS de participación en proyecto (migración).  
-- `pnpm gate` / e2e completo en este entorno (NO MEDIDO; ver DESPUES.txt).  
-- Despliegue / producción (prohibidos).
+- HTTP participa→201 (requiere migración RLS).  
+- Reescribir autor `cursoragent` (exige force-push; prohibido).  
+- Audit critical `cross-spawn` (preexistente vía eslint).  
+- 21 e2e rojos ajenos a Oleada A.  
+- Merge / despliegue / producción (prohibidos).

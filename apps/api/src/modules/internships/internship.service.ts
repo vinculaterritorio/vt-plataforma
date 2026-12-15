@@ -177,7 +177,10 @@ const exigirAnclaPropiaOParticipada = async (
     );
     if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
   } else {
-    // Primero lo visible bajo RLS; luego pertenencia o participación.
+    // Una sola query: dueña O participa. Bajo la RLS actual de `project`
+    // (sólo dueña), la rama EXISTS no es alcanzable por HTTP: el participante
+    // no ve la fila. El predicado queda escrito (D13) y se acredita en SQL
+    // con superusuario / row_security off; sin migración de RLS no hay 201.
     const fila = rows(
       await t.query(
         `SELECT 1 FROM project p
@@ -728,6 +731,9 @@ export const crearAsignacion = async (
     if (!esFecha(String(input.startsOn)) || !esFechaOVacia(input.endsOn)) {
       validacion("Las fechas de la asignación se escriben como aaaa-mm-dd.");
     }
+    // Primero la postulación (404/409); después el tutor (400). Si se valida el
+    // tutor antes, un id de postulación ajeno puede salir como 400 de tutor.
+    const actual = await exigirPostulacionDeMiOportunidad(t, ctx, applicationId);
     let tutorId: string | null = null;
     if (input.tutorMembershipId != null && String(input.tutorMembershipId).trim() !== "") {
       if (!ES_UUID.test(String(input.tutorMembershipId))) {
@@ -753,7 +759,6 @@ export const crearAsignacion = async (
       }
       tutorId = String(input.tutorMembershipId);
     }
-    const actual = await exigirPostulacionDeMiOportunidad(t, ctx, applicationId);
     if (actual.status !== "seleccionada") {
       // La clave foránea compuesta ya lo impide, pero reventaría con un 500 y el
       // nombre de la restricción dentro (B3 §32).

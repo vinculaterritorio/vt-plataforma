@@ -1,58 +1,99 @@
-M07 Oleada A — evidencia DESPUÉS
-Fecha: 2026-12-15T18:31Z
-Rama: cursor/m07-oleada-a-a6f0
-Base: PostgreSQL 18 local :55432, seed-dev.sql, 114 migraciones
-Huella RLS md5: 1eefb969b62db48b6a43a17110d9db58 (= ANTES; sin migraciones ni políticas)
+M07 Oleada A — evidencia DESPUÉS (cierre de verificaciones)
+Fecha: 2026-12-15T20:05Z
+Rama: cursor/m07-oleada-a-a6f0 · PR #473
+Base: PostgreSQL 18 local :55432 (vt / vt_e2e / vt_ci*), seed-dev, 114 migraciones
+Huella RLS md5: 1eefb969b62db48b6a43a17110d9db58 (= ANTES; cero migraciones / políticas)
 
-Comandos (mismos que ANTES + nuevos):
-  pnpm --dir apps/api exec vitest run \
-    src/practicas-oleada-a-baseline.test.ts \
-    src/practicas-puente-http.test.ts \
-    src/practicas-http.test.ts
-  pnpm --dir apps/web exec vitest run src/components/InternshipsList.test.tsx
-  pnpm --dir apps/api exec tsc --noEmit -p tsconfig.json
-  pnpm --dir apps/web exec tsc --noEmit -p tsconfig.json
-  pnpm run boundaries
-  npx @apidevtools/swagger-cli validate specs/001-vs01/contracts/openapi.yaml
-  eslint (ficheros tocados API + web) --max-warnings 0
+════════════════════════════════════════════════════════════════
+1. pnpm gate (completo)
+════════════════════════════════════════════════════════════════
+Comando:
+  PSQL_BIN="docker exec -i vt_postgres psql" pnpm gate
+Log: DESPUES-gate-v3.log
 
-Tabla ANTES vs DESPUÉS (baseline B-1..B-4):
+Resultado: exit 2 · 2 comprobaciones en rojo (resto verde)
 
-  Caso                         | ANTES | DESPUÉS
-  ---------------------------- | ----- | -------
-  B-1 ancla desafío ajeno      | 201   | 400
-  B-2 checkpoint tras cierre   | 201   | 409
-  B-3 close desde universidad  | 200   | 200 (D7 = sólo UI; API sin cambio)
-  B-4 tutor de otra org        | 201   | 400
-  Huella RLS md5               | 1eef… | 1eef… (idéntica)
+  Paso                              | Resultado
+  --------------------------------- | ---------
+  migraciones base vacía            | ok · 114
+  esquema / huella RLS              | ok · 79 tablas, md5 sin cambio
+  suites SQL de ataque              | ok · 57/57 verdes
+  fronteras ADR-001                 | ok
+  rutas sin pantalla                | ok (Oleada A cableó 5 rutas M07)
+  contrato OpenAPI                  | ok
+  contraste AA / tokens             | ok
+  tests+tipos+lint                  | ok · api 3263 pass|11 skip · web 2602 · ui 524 · landing 14
+  build front                       | ok
+  autor que despliega               | FALLÓ · 4 commits con cursoragent@cursor.com
+  vulnerabilidades críticas         | FALLÓ · 1 critical (cross-spawn via eslint; preexistente)
 
-Pruebas nuevas / ampliadas (todas verdes):
-  practicas-puente-http: I-1, I-2, I-3, I-9 (4)
-  practicas-http: B-2 409 + B-4 400 + ciclo previo (16 en el fichero; 20 total con baseline+puente)
-  InternshipsList: 17/17 (B-8: sin N fetches al montar; pestaña Asignaciones; D7)
+Sin force-push no se puede reescribir el autor de los 4 commits ya empujados.
+cross-spawn es dependencia de eslint, no del producto; no se tocó en esta oleada.
 
-Puerta parcial medida:
-  tsc api: exit 0
-  tsc web: exit 0
-  eslint ficheros tocados: exit 0
-  boundaries: OK (27 módulos, tope 12)
-  swagger-cli validate: OK
-  migraciones selladas: 114, sin cambios
-  check:contrast: OK
+════════════════════════════════════════════════════════════════
+2. Suite e2e Playwright
+════════════════════════════════════════════════════════════════
+Arnés: Chromium headless + wrapper e2e/arrancar-next-e2e.sh
+  (anula CURSOR_AGENT*; CI=1; NEXT_DIST_DIR=.next-e2e)
 
-NO MEDIDO en esta corrida:
-  pnpm gate / verificacion-autoritativa.sh completa (suite SQL + e2e + builds
-  de producción: el stack api/web de Docker no está levantado aquí; sólo
-  postgres). e2e m07-ciclo-dos-partes.spec.ts escrito; requiere apply cerrado
-  → siembra SQL de postulaciones (declarado en el spec).
+M07 enfocado (4 casos):
+  node scripts/candado-suite.mjs e2e -- node scripts/e2e.mjs e2e/m07-ciclo-dos-partes.spec.ts
+  → 4 passed (16.0s) · DESPUES-e2e-m07-v8.log
+  · alta empresa + vacío Asignaciones (D1 copy)
+  · ciclo SQL: seleccionar → iniciar → seguimiento → cierre (D7 UI)
+  · D13 UI: desafío propio en selector de ancla
+  · D11: bandeja sin prácticas
 
-Nota fixture: ciclo no alcanzable vía apply hasta D1/I-30 (sigue 403).
-Las postulaciones de las pruebas HTTP/E2E se siembran por SQL.
+Suite completa:
+  → 327 passed · 21 failed (20.1m) · DESPUES-e2e-completo-v2.log
+  Los 4 de M07 pasaron dentro de la corrida completa.
+  Fallos fuera de Oleada A (timeouts de contexto #321/#337, /red mapa,
+  alerta-a-la-vista #289, pantallas una-membresía, roles gestor): no tocados
+  por este PR; no se «arreglaron» aquí para no ampliar alcance.
 
-Discrepancia D13 / RLS: `project` sólo lo ve la dueña bajo RLS actual; la rama
-SQL «proyecto donde participa» queda en el servicio pero no es ejercible sin
-migración (prohibida). Se mide propio vs ajeno (I-9).
+════════════════════════════════════════════════════════════════
+3. D13 «proyecto donde participa» (sin migración)
+════════════════════════════════════════════════════════════════
+HTTP + SQL (apps/api):
+  pnpm exec vitest run src/practicas-puente-http.test.ts src/practicas-oleada-a-baseline.test.ts
+  → 9/9 passed · DESPUES-http-d13-v3.log
 
-Logs: DESPUES-http.log, DESPUES-web-unit.log, DESPUES-boundaries.log,
-DESPUES-swagger.log, DESPUES-tsc-*.log, DESPUES-lint-*.log,
-huella-rls-despues.md5
+ANTES / DESPUÉS (I-9 + I-9b):
+
+  Caso                                      | HTTP | Predicado SQL (dueña)
+  ----------------------------------------- | ---- | ---------------------
+  proyecto propio (Agrícola dueña)          | 201  | n/a
+  proyecto ajeno CON participación (fila)   | 400  | count = 1 (EXISTS)
+  mismo proyecto SIN participación          | 400  | count = 0
+  id fantasma                               | 400  | n/a (mismo mensaje)
+
+El HTTP del participante no puede ser 201: RLS de `project` (dueña) oculta
+la fila. El predicado D13 del servicio se acredita en I-9b con el proyecto
+visible para la dueña. Sin migración de RLS queda así (mandato intacto).
+
+════════════════════════════════════════════════════════════════
+4. Revisión senior / correcciones en esta pasada
+════════════════════════════════════════════════════════════════
+- InternshipsList: anclas y tutores en efectos separados (403 de
+  membership.view al representante vaciaba el selector de ancla).
+- Tras «Seleccionar», se releen postulaciones (si no, no aparece
+  «Registrar inicio»).
+- e2e: semilla SQL con UUID real (psql -tAc imprime también «INSERT 0 1»);
+  set_config de org para disparador 0111; wrapper Next sin nudge Cursor.
+- check-rutas-huerfanas: 5 rutas M07 fuera de SIN_PANTALLA.
+- playwright.config: m07-ciclo-dos-partes en testMatch; CI/wrapper Next.
+
+════════════════════════════════════════════════════════════════
+5. Qué sigue sin poderse / por qué
+════════════════════════════════════════════════════════════════
+- Autor de commits: sin force-push no se reescribe cursoragent → Vercel
+  bloqueará el front si se empuja a main con esos SHA.
+- Audit critical cross-spawn: preexistente; no es de esta oleada.
+- HTTP «participa → 201»: requiere cambio de RLS (prohibido).
+- Apply / postulación real: D1/I-30 cerrado (403).
+- 21 e2e rojos ajenos a M07: ver §2.
+- Merge / despliegue: prohibidos por mandato.
+
+Logs clave: DESPUES-gate-v3.log, DESPUES-e2e-m07-v8.log,
+DESPUES-e2e-completo-v2.log, DESPUES-http-d13-v3.log,
+DESPUES-web-unit-v3.log, huella-rls-despues.md5

@@ -24,7 +24,11 @@ export function SubjectInternships({
 }: {
   subjectType: 'challenge' | 'project';
   subjectId: string;
-  /** Sólo quien puede anclar (org dueña o participante del proyecto). */
+  /**
+   * Quién puede anclar desde esta ficha. Hoy: dueña del desafío/proyecto
+   * (la RLS de `project` no deja ver al colaborador; D13 «participa» queda
+   * en el servicio hasta una migración).
+   */
   puedeCrear?: boolean;
 }) {
   const [filas, setFilas] = useState<Opportunity[] | null>(null);
@@ -73,7 +77,7 @@ export function SubjectInternships({
           headingLevel={3}
           icon={<Briefcase aria-hidden="true" focusable="false" />}
           title="Todavía no hay prácticas ni tesis ancladas"
-          description="Una oportunidad anclada aquí aparece para quien colabora en este desafío o proyecto."
+          description="Cuando alguien de tu organización ancle una oportunidad a este desafío o proyecto, aparece aquí."
         />
         {puedeCrear && (
           <p className={propio.fundamento}>
