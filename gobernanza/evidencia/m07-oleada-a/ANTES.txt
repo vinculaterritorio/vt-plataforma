@@ -1,0 +1,28 @@
+M07 Oleada A — evidencia ANTES
+Fecha: 2026-12-15T18:22Z
+HEAD: d1219a4c (origin/main, sin cambios de producto)
+Base: PostgreSQL 18 local :55432, seed-dev.sql, 114 migraciones
+Huella RLS md5: 1eefb969b62db48b6a43a17110d9db58 (db/huella-rls.txt)
+
+Comando:
+  pnpm --dir apps/api exec vitest run src/practicas-oleada-a-baseline.test.ts
+  pnpm --dir apps/api exec vitest run src/practicas-http.test.ts src/practicas-postulante-http.test.ts
+
+Resultados medidos (HTTP):
+  B-1 POST /opportunities con subjectId de desafío ajeno → 201 (hueco: no valida ancla)
+  B-2 POST /assignments/:id/checkpoints sobre asignación completada → 201 (hueco: no exige en_curso)
+  B-3 POST /assignments/:id/actions/close desde la universidad → 200 (API sin cambio; D7 = UI)
+  B-4 POST /applications/:id/assignment con tutorMembershipId de otra org → 201 (hueco)
+
+Inspección de código (sin corrida de red):
+  B-5 Pestaña Asignaciones: ausente (InternshipsList sin tabs)
+  B-6 apply → 403 (PostulacionCerrada / I-30) — se mantiene
+  B-7 Suites SQL m07-quien-ve-una-postulacion.sql y m07-cada-parte-su-transicion.sql presentes
+  B-8 InternshipsList.tsx:84-94 — Promise.all(lista.map(listApplications)) = N peticiones al montar
+
+Suite existente M07 HTTP: 17/17 verdes
+  (practicas-http + practicas-postulante-http)
+  Nota: el ciclo usa postulaciones sembradas por SQL porque apply está cerrado.
+  Frase literal: ciclo no alcanzable en producción hasta la decisión D1 / I-30.
+
+Log completo: ANTES-vitest.log, ANTES-practicas-http.log

@@ -1,0 +1,58 @@
+M07 Oleada A — evidencia DESPUÉS
+Fecha: 2026-12-15T18:31Z
+Rama: cursor/m07-oleada-a-a6f0
+Base: PostgreSQL 18 local :55432, seed-dev.sql, 114 migraciones
+Huella RLS md5: 1eefb969b62db48b6a43a17110d9db58 (= ANTES; sin migraciones ni políticas)
+
+Comandos (mismos que ANTES + nuevos):
+  pnpm --dir apps/api exec vitest run \
+    src/practicas-oleada-a-baseline.test.ts \
+    src/practicas-puente-http.test.ts \
+    src/practicas-http.test.ts
+  pnpm --dir apps/web exec vitest run src/components/InternshipsList.test.tsx
+  pnpm --dir apps/api exec tsc --noEmit -p tsconfig.json
+  pnpm --dir apps/web exec tsc --noEmit -p tsconfig.json
+  pnpm run boundaries
+  npx @apidevtools/swagger-cli validate specs/001-vs01/contracts/openapi.yaml
+  eslint (ficheros tocados API + web) --max-warnings 0
+
+Tabla ANTES vs DESPUÉS (baseline B-1..B-4):
+
+  Caso                         | ANTES | DESPUÉS
+  ---------------------------- | ----- | -------
+  B-1 ancla desafío ajeno      | 201   | 400
+  B-2 checkpoint tras cierre   | 201   | 409
+  B-3 close desde universidad  | 200   | 200 (D7 = sólo UI; API sin cambio)
+  B-4 tutor de otra org        | 201   | 400
+  Huella RLS md5               | 1eef… | 1eef… (idéntica)
+
+Pruebas nuevas / ampliadas (todas verdes):
+  practicas-puente-http: I-1, I-2, I-3, I-9 (4)
+  practicas-http: B-2 409 + B-4 400 + ciclo previo (16 en el fichero; 20 total con baseline+puente)
+  InternshipsList: 17/17 (B-8: sin N fetches al montar; pestaña Asignaciones; D7)
+
+Puerta parcial medida:
+  tsc api: exit 0
+  tsc web: exit 0
+  eslint ficheros tocados: exit 0
+  boundaries: OK (27 módulos, tope 12)
+  swagger-cli validate: OK
+  migraciones selladas: 114, sin cambios
+  check:contrast: OK
+
+NO MEDIDO en esta corrida:
+  pnpm gate / verificacion-autoritativa.sh completa (suite SQL + e2e + builds
+  de producción: el stack api/web de Docker no está levantado aquí; sólo
+  postgres). e2e m07-ciclo-dos-partes.spec.ts escrito; requiere apply cerrado
+  → siembra SQL de postulaciones (declarado en el spec).
+
+Nota fixture: ciclo no alcanzable vía apply hasta D1/I-30 (sigue 403).
+Las postulaciones de las pruebas HTTP/E2E se siembran por SQL.
+
+Discrepancia D13 / RLS: `project` sólo lo ve la dueña bajo RLS actual; la rama
+SQL «proyecto donde participa» queda en el servicio pero no es ejercible sin
+migración (prohibida). Se mide propio vs ajeno (I-9).
+
+Logs: DESPUES-http.log, DESPUES-web-unit.log, DESPUES-boundaries.log,
+DESPUES-swagger.log, DESPUES-tsc-*.log, DESPUES-lint-*.log,
+huella-rls-despues.md5

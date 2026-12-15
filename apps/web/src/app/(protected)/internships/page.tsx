@@ -5,10 +5,15 @@
  * que ofrece o deja de ofrecer depende de si la oportunidad es propia. Sin
  * contexto elegido no hay nada que mostrar, y decirlo es mejor que una lista
  * vacía que parece un error.
+ *
+ * Oleada A: `?subjectType=&subjectId=` prellena el ancla al venir desde la
+ * ficha de un desafío o proyecto.
  */
 
 'use client';
 
+import { Suspense, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { InternshipsList } from '@/components/InternshipsList';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
@@ -17,8 +22,24 @@ import styles from '../capabilities/page.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
 
-export default function InternshipsPage() {
+function InternshipsPageInner() {
   const { session, loading } = useSession();
+  const search = useSearchParams();
+
+  const anclaInicial = useMemo(():
+    | { subjectType: 'challenge' | 'project'; subjectId: string }
+    | null => {
+    const subjectType = search.get('subjectType');
+    const subjectId = search.get('subjectId');
+    if (
+      (subjectType === 'challenge' || subjectType === 'project') &&
+      subjectId &&
+      /^[0-9a-f-]{36}$/i.test(subjectId)
+    ) {
+      return { subjectType, subjectId };
+    }
+    return null;
+  }, [search]);
 
   // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
   // poner `loading` en true con la sesión ya presente, y tapar entonces
@@ -52,7 +73,15 @@ export default function InternshipsPage() {
         titulo="Prácticas y tesis"
         bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo. La postulación todavía no está disponible en la plataforma: quién postula está por decidir."
       />
-      <InternshipsList organizationId={org.organizationId} />
+      <InternshipsList organizationId={org.organizationId} anclaInicial={anclaInicial} />
     </div>
+  );
+}
+
+export default function InternshipsPage() {
+  return (
+    <Suspense fallback={<Cargando>Cargando prácticas…</Cargando>}>
+      <InternshipsPageInner />
+    </Suspense>
   );
 }

@@ -61,8 +61,12 @@ const comoPostulacion = (f: Row) => ({
 const comoAsignacion = (f: Row) => ({
   id: f.id,
   applicationId: f.application_id,
+  opportunityId: f.opportunity_id ?? null,
   applicantName: f.full_name ?? null,
   opportunityTitle: f.opportunity_title ?? null,
+  subjectType: f.subject_type ?? null,
+  subjectId: f.subject_id ?? null,
+  publisherOrganizationId: f.publisher_organization_id ?? null,
   startsOn: comoDia(f.starts_on),
   endsOn: comoDia(f.ends_on),
   status: f.status,
@@ -117,14 +121,22 @@ export class InternshipsController {
     @Res({ passthrough: true }) res: Response,
     @Query("limit") limit?: string,
     @Query("offset") offset?: string,
+    @Query("subjectType") subjectType?: string,
+    @Query("subjectId") subjectId?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const limite = acotarLimite(limit);
     const desplazamiento = acotarDesplazamiento(offset);
+    const filtro = { subjectType, subjectId };
     const { filas, total } = await enTransaccion(async (tx) => ({
-      filas: await practicas.listarOportunidades(tx, ctx, { limite, desplazamiento }),
-      total: await practicas.contarOportunidades(tx, ctx),
+      filas: await practicas.listarOportunidades(tx, ctx, {
+        limite,
+        desplazamiento,
+        ...filtro,
+      }),
+      // Mismo WHERE que la página (Oleada A / D13).
+      total: await practicas.contarOportunidades(tx, ctx, filtro),
     }));
     // El total es EXACTO sin escritura concurrente y APROXIMADO con ella: en READ
     // COMMITTED el conteo y la pagina son dos instantaneas distintas. Aceptado por

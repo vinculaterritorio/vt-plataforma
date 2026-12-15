@@ -467,11 +467,54 @@ describe("M07: prácticas por HTTP", () => {
     });
     expect(cierre.status).toBe(200);
 
+    // Oleada A / B-2: tras el cierre, el seguimiento es 409.
+    // Mutación que pone rojo: quitar el chequeo `en_curso` en registrarSeguimiento.
+    const trasCierre = await pedir(`/internships/assignments/${a.id}/checkpoints`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        occurredOn: enDias(15),
+        kind: "seguimiento",
+        summary: "Intentar registrar seguimiento después del cierre.",
+      }),
+    });
+    expect(trasCierre.status).toBe(409);
+
     // Y la evaluación no se reescribe: la base no concede UPDATE.
     await expect(
       migrador.query(`SET ROLE vt_app_runtime; UPDATE internship_checkpoint SET summary = 'x'`),
       "se corrige emitiendo otra, no encima",
     ).rejects.toThrow(/permission denied|permiso/i);
+  });
+
+  it("Oleada A / B-4: tutor de otra organización → 400", async () => {
+    // Mutación que pone rojo: quitar la validación de membresía vigente de la
+    // org que publica en crearAsignacion.
+    const o = (await (
+      await pedir("/internships/opportunities", SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ kind: "practica", title: `VT-M07-tutor-ajeno-${Date.now()}` }),
+      })
+    ).json()) as Oportunidad;
+    await pedir(`/internships/opportunities/${o.id}/actions/publish`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({ applicationsCloseOn: enDias(30) }),
+    });
+    const appId = await sembrarPostulacion(o.id, "Fixture tutor ajeno Oleada A.");
+    await pedir(`/internships/applications/${appId}/actions/select`, SID_AGRICOLA, {
+      method: "POST",
+      body: "{}",
+    });
+    const res = await pedir(`/internships/applications/${appId}/assignment`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        startsOn: enDias(1),
+        tutorMembershipId: MEMBERSHIP_MARIA_UNACH,
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(
+      /tutora no es válida/i,
+    );
   });
 
   // «No se postula fuera de plazo» (RF-005) daba aquí 409 por HTTP hasta #314
