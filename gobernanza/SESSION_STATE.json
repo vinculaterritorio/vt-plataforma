@@ -29,7 +29,7 @@
  },
  "previo_2026-10-30": "2026-10-30 noche (L-252 · PRODUCCIÓN ACTUALIZADA por orden expresa del dueño: migraciones 0099–0127 aplicadas (114/114, conteos intactos) y API desplegada c7381213; las 6 rutas rotas se sirven, 57/57; el 404 de /regional-observation/indicators es ahora 401 con sesión inválida. Respaldo en ~/.vinculaterritorio/respaldos/ sha256 25bad83d. Quedan 2 rojos ajenos: #335 sin '## Evidencia' y el chequeo Vercel del vigía)",
  "rama": "cursor/m07-oleada-a-a6f0",
- "sha": "d9a32fa2",
+ "sha": "fd7511e5",
  "pr": "https://github.com/vinculaterritorio/vt-plataforma/pull/473",
  "modulo_en_curso": "M07 Oleada A (Prácticas y tesis). Rama cursor/m07-oleada-a-a6f0. D7 UI-only, D13 ancla, D11 sin bandeja, D1 apply 403. Sin migraciones. WIP=1 esta pieza. NO mergear a main sin orden (despliegue Vercel).",
  "fase_actual": "Oleada A: D13 participa→201 requiere migración RLS (documentado L-257 / D13-CAUSA-RAIZ). HTTP 9/9, e2e M07 4/4. Gate con 2 rojos preexistentes (autor+audit). Siguiente: revisión humana del PR #473; NO mergear.",
