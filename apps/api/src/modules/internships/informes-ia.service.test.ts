@@ -8,6 +8,7 @@ import {
   mapearSugerenciasABorradores,
   parecePromptDeBorrador,
   rematerializarMarcadores,
+  sinIdentidades,
 } from "./informes-ia.service";
 
 describe("informes-ia · prosa de borrador", () => {
@@ -57,8 +58,45 @@ describe("informes-ia · prosa de borrador", () => {
       "[persona] avanzó el plan con [organización] en el período.",
       nombres,
     );
-    expect(out).toBe(
-      "Camila Soto Rojas avanzó el plan con Agrícola Las Vegas Ltda. en el período.",
+    expect(out).toMatch(
+      /^Camila Soto Rojas avanzó el plan con Agrícola Las Vegas[\u00A0 ]Ltda\. en el período\.$/,
+    );
+    expect(out.includes("[")).toBe(false);
+  });
+
+  it("no atribuye a Camila/acogida un hecho de otra persona y la universidad", () => {
+    const estado = { siguientePersona: 2, terceros: {} as Record<string, string> };
+    const { texto, terceros } = sinIdentidades(
+      "María González de UnACh avanzó el plan de trabajo con Agrícola.",
+      {
+        persona: "Camila Soto Rojas",
+        organizacion: "Agrícola Las Vegas Ltda.",
+        organizacionPedidora: "Universidad Adventista de Chile",
+        aliasesOrg: {
+          UnACh: "pedidora",
+          Agrícola: "acogida",
+          Agricola: "acogida",
+        },
+      },
+      estado,
+    );
+    expect(texto).toMatch(/\[persona:2\]/);
+    expect(texto).toMatch(/\[organización:pedidora\]/);
+    expect(texto).toMatch(/\[organización\]/);
+    expect(texto).not.toMatch(/(?:^|[^\d:])\[persona\](?!\s*:)/);
+    expect(terceros["[persona:2]"]).toBe("María González");
+
+    const out = rematerializarMarcadores(texto, {
+      ...nombres,
+      organizacionPedidora: "Universidad Adventista de Chile",
+      terceros,
+    });
+    expect(out).toMatch(/María González/);
+    expect(out).toMatch(/Universidad Adventista de Chile/);
+    expect(out).toMatch(/Agrícola Las Vegas[\u00A0 ]Ltda/);
+    expect(out).not.toMatch(/Camila Soto Rojas de Agrícola Las Vegas/);
+    expect(out).not.toMatch(
+      /Camila Soto Rojas[\s\S]*Agrícola Las Vegas[\s\S]*Agrícola Las Vegas/,
     );
     expect(out.includes("[")).toBe(false);
   });
@@ -69,8 +107,8 @@ describe("informes-ia · prosa de borrador", () => {
       nombres,
     );
     expect(out).not.toMatch(/\.\./);
-    expect(out).toBe(
-      "Camila Soto Rojas trabajó en el centro de Agrícola Las Vegas Ltda.",
+    expect(out).toMatch(
+      /^Camila Soto Rojas trabajó en el centro de Agrícola Las Vegas[\u00A0 ]Ltda\.$/,
     );
   });
 
@@ -137,7 +175,7 @@ describe("informes-ia · prosa de borrador", () => {
     expect(drafts).toHaveLength(2);
     for (const d of drafts) {
       expect(d.draft).toContain("Camila Soto Rojas");
-      expect(d.draft).toContain("Agrícola Las Vegas Ltda.");
+      expect(d.draft).toMatch(/Agrícola Las Vegas[\u00A0 ]Ltda\./);
       expect(d.draft).not.toContain("Universidad Adventista de Chile");
       expect(d.draft.includes("[") || d.draft.includes("]")).toBe(false);
       expect(d.draft).not.toMatch(/Secciones pedidas/i);

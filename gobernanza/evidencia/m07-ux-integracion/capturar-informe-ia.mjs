@@ -1,6 +1,7 @@
 /**
  * Capturas: informe firmado (vía API legítima, sin tocar disparadores),
  * propuesta IA (3 secciones), aviso sin firmados, búsqueda.
+ * Plantillas: new-version → PATCH → publish (sin DISABLE TRIGGER).
  * Oculta el indicador «N» de Next.js sólo en la captura.
  */
 import { execFileSync } from "node:child_process";
@@ -33,8 +34,25 @@ const MARIA = {
   role: "gestor_institucional",
 };
 
-/** Semilla de nombres: plantillas/personas/oportunidades. NO toca informes firmados. */
-async function sembrarNombresRealistas() {
+const SECCIONES_TRES = [
+  { code: "actividades", title: "Actividades realizadas" },
+  { code: "aprendizajes", title: "Aprendizajes" },
+  { code: "evaluacion", title: "Evaluación del desempeño" },
+];
+
+const TITULOS = [
+  "Informe final de práctica",
+  "Informe final con rúbrica de desempeño",
+  "Informe de cierre académico",
+  "Informe de seguimiento académico",
+  "Informe final de práctica profesional",
+  "Plantilla auxiliar de práctica",
+  "Informe parcial de práctica",
+  "Borrador de informe final",
+];
+
+/** Solo personas (sin tocar plantillas ni disparadores). */
+async function sembrarNombresPersona() {
   const urlSuper = DATABASE_URL.replace(
     /\/\/[^@]+@/,
     `//postgres:${encodeURIComponent("vt_password_dev")}@`,
@@ -45,57 +63,14 @@ async function sembrarNombresRealistas() {
     await c.query("BEGIN");
     await c.query("SET LOCAL row_security = off");
     await c.query(
-      `ALTER TABLE internship_report_template DISABLE TRIGGER internship_report_template_vigente_inmutable`,
-    );
-    await c.query(
       `UPDATE person SET full_name = 'Camila Soto Rojas'
         WHERE full_name ~* 'b4-ia|Estudiante Borrador|b3-informe'`,
     );
-    const TITULOS = [
-      "Informe final de práctica",
-      "Informe final con rúbrica de desempeño",
-      "Informe de cierre académico",
-      "Informe de seguimiento académico",
-      "Informe final de práctica profesional",
-      "Plantilla auxiliar de práctica",
-      "Informe parcial de práctica",
-      "Borrador de informe final",
-    ];
-    const { rows: plantillas } = await c.query(
-      `SELECT id FROM internship_report_template
-        WHERE organization_id = $1 ORDER BY created_at, id`,
-      [MARIA.organizationId],
-    );
-    for (let i = 0; i < plantillas.length; i += 1) {
-      await c.query(`UPDATE internship_report_template SET title = $2 WHERE id = $1`, [
-        plantillas[i].id,
-        TITULOS[i] ?? `Plantilla de práctica ${i + 1}`,
-      ]);
-    }
-    await c.query(
-      `UPDATE internship_report_template
-          SET sections = $2::jsonb
-        WHERE organization_id = $1
-          AND status = 'vigente'
-          AND audience = 'universidad'
-          AND report_kind = 'final'`,
-      [
-        MARIA.organizationId,
-        JSON.stringify([
-          { code: "actividades", title: "Actividades realizadas" },
-          { code: "aprendizajes", title: "Aprendizajes" },
-          { code: "evaluacion", title: "Evaluación del desempeño" },
-        ]),
-      ],
-    );
-    await c.query(
-      `ALTER TABLE internship_report_template ENABLE TRIGGER internship_report_template_vigente_inmutable`,
-    );
     await c.query("COMMIT");
-    console.log("semilla: nombres realistas (sin tocar firmados)");
+    console.log("semilla: nombres de persona (sin disparadores)");
   } catch (e) {
     await c.query("ROLLBACK");
-    console.warn("semilla falló:", e instanceof Error ? e.message : e);
+    console.warn("semilla persona falló:", e instanceof Error ? e.message : e);
   } finally {
     c.release();
     await pool.end();
@@ -149,7 +124,71 @@ async function api(sid, method, ruta, body) {
 }
 
 /**
- * Crea y firma un informe por la API (borrador → PATCH → revisión → firmar).
+ * Prepara plantillas realistas por API: new-version → PATCH → publish.
+ * No desactiva disparadores ni UPDATE de filas vigentes.
+ */
+async function sembrarPlantillasPorApi(sid) {
+  const plantillas = (await api(sid, "GET", "/internships/templates")) ?? [];
+  const univFinal = plantillas.filter(
+    (t) =>
+      t.audience === "universidad" &&
+      (t.reportKind === "final" || t.report_kind === "final"),
+  );
+  // Una vigente con 3 secciones para el borrador IA.
+  const vigentes = univFinal.filter((t) => t.status === "vigente");
+  let i = 0;
+  for (const v of vigentes.slice(0, TITULOS.length)) {
+    const titulo = TITULOS[i] ?? `Plantilla de práctica ${i + 1}`;
+    i += 1;
+    try {
+      const draft = await api(
+        sid,
+        "POST",
+        `/internships/templates/${v.id}/actions/new-version`,
+        {},
+      );
+      await api(sid, "PATCH", `/internships/templates/${draft.id}`, {
+        title: titulo,
+        sections: SECCIONES_TRES,
+      });
+      // Criterios: si new-version no copia, el publish falla; reponer uno.
+      try {
+        await api(sid, "POST", `/internships/templates/${draft.id}/actions/publish`, {});
+      } catch (e) {
+        // Puede faltar rúbrica: PATCH con criteria si el contrato lo admite.
+        await api(sid, "PATCH", `/internships/templates/${draft.id}`, {
+          title: titulo,
+          sections: SECCIONES_TRES,
+          criteria: [{ code: "desempeno", label: "Desempeño general", weight: 100 }],
+        });
+        await api(sid, "POST", `/internships/templates/${draft.id}/actions/publish`, {});
+      }
+      console.log("plantilla vía API", titulo);
+    } catch (e) {
+      console.warn(
+        "plantilla API falló",
+        v.id,
+        e instanceof Error ? e.message : e,
+      );
+    }
+  }
+  // Si no había vigente, crea una desde cero.
+  if (!vigentes.length) {
+    const creada = await api(sid, "POST", "/internships/templates", {
+      code: `m07-cap-${Date.now().toString(36)}`,
+      title: TITULOS[0],
+      audience: "universidad",
+      reportKind: "final",
+      sections: SECCIONES_TRES,
+      criteria: [{ code: "desempeno", label: "Desempeño general", weight: 100 }],
+    });
+    await api(sid, "POST", `/internships/templates/${creada.id}/actions/publish`, {});
+    console.log("plantilla creada y publicada", creada.id);
+  }
+}
+
+/**
+ * Crea y firma un informe por la API (borrador → firmar).
  * No desactiva disparadores ni reescribe firmados existentes.
  */
 async function firmarInformeLegitimo(sid) {
@@ -160,7 +199,6 @@ async function firmarInformeLegitimo(sid) {
   );
   if (!tpl) throw new Error("sin plantilla vigente universidad/final");
 
-  // Si ya hay un firmado legítimo (creado por esta vía en corridas previas), reutilizarlo.
   for (const a of asignaciones ?? []) {
     const existentes = await api(sid, "GET", `/internships/assignments/${a.id}/reports`);
     const propio = (existentes ?? []).find(
@@ -212,6 +250,62 @@ async function firmarInformeLegitimo(sid) {
   throw new Error("no hubo asignación en_curso libre para firmar un informe nuevo");
 }
 
+/**
+ * Asegura ≥2 seguimientos, uno con tercera persona + universidad (María / UnACh),
+ * en una asignación en_curso SIN informe firmado propio (para poder «Redactar»).
+ */
+async function asegurarSeguimientosConTercero(sid) {
+  const asignaciones = (await api(sid, "GET", "/internships/assignments")) ?? [];
+  for (const a of asignaciones) {
+    if (a.status !== "en_curso") continue;
+    const reports = (await api(sid, "GET", `/internships/assignments/${a.id}/reports`)) ?? [];
+    const tieneFirmadoPropio = reports.some(
+      (r) =>
+        r.status === "firmado" &&
+        r.authorOrganizationId === MARIA.organizationId,
+    );
+    if (tieneFirmadoPropio) continue;
+
+    const segs = (await api(sid, "GET", `/internships/assignments/${a.id}/checkpoints`)) ?? [];
+    const tieneMaria = segs.some((s) =>
+      /María González|Maria Gonzalez/i.test(String(s.summary ?? "")),
+    );
+    const tieneInduccion = segs.some((s) =>
+      /Inducción en planta/i.test(String(s.summary ?? "")),
+    );
+    if (!tieneInduccion) {
+      try {
+        await api(sid, "POST", `/internships/assignments/${a.id}/checkpoints`, {
+          kind: "seguimiento",
+          summary:
+            "Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.",
+          occurredOn: "2026-12-15",
+        });
+      } catch (e) {
+        console.warn("checkpoint inducción:", e instanceof Error ? e.message : e);
+      }
+    }
+    if (!tieneMaria) {
+      try {
+        await api(sid, "POST", `/internships/assignments/${a.id}/checkpoints`, {
+          kind: "seguimiento",
+          summary:
+            "María González de UnACh avanzó el plan de trabajo con Agrícola.",
+          occurredOn: "2026-12-16",
+        });
+        console.log("seguimiento con tercero (redactable) en", a.id);
+        return a.id;
+      } catch (e) {
+        console.warn("checkpoint María:", e instanceof Error ? e.message : e);
+      }
+    } else {
+      console.log("reutiliza seguimiento tercero redactable", a.id);
+      return a.id;
+    }
+  }
+  return null;
+}
+
 async function ocultarIndicadorN(page) {
   await page.addStyleTag({
     content: `
@@ -236,8 +330,11 @@ async function shot(page, name, fullPage = false) {
   console.log("ok", name);
 }
 
-await sembrarNombresRealistas();
+await sembrarNombresPersona();
 const sid = acunarSid(MARIA);
+await sembrarPlantillasPorApi(sid);
+await asegurarSeguimientosConTercero(sid);
+
 let firmadoNuevo = null;
 try {
   firmadoNuevo = await firmarInformeLegitimo(sid);
@@ -294,7 +391,6 @@ for (let i = 0; i < nCuerpos; i += 1) {
     if (await cerrarMal.count()) await cerrarMal.first().click();
     continue;
   }
-  // Exige el contenido del firmado legítimo (API), no uno reescrito a mano.
   if (!/Camila Soto Rojas realizó muestreos/i.test(texto)) {
     const cerrarOtro = page.getByRole("button", { name: /^Cerrar$/i });
     if (await cerrarOtro.count()) await cerrarOtro.first().click();
@@ -357,22 +453,49 @@ for (let i = 0; i < nCuerpos; i += 1) {
 }
 console.log("aviso sin firmados", avisoSinFirmados);
 
-// Punto 1/4: editor + propuesta IA (los seguimientos ya están sembrados ≥2 en BD).
+// Punto 1/4: editor + propuesta IA (prioriza asignación con seguimiento de tercero).
 let abierto = false;
+let mejor = -1;
 for (let i = 0; i < nCuerpos; i += 1) {
   const tb = cuerpos.nth(i);
   await abrirDetalleDe(tb);
   await page.waitForTimeout(500);
+  // El detalle expandido (seguimientos) vive junto al tbody, no sólo dentro.
   const editable = page.getByRole("button", {
     name: /^(Redactar informe|Editar informe)$/i,
   });
+  // Tras expandir, el seguimiento de María queda visible en el main.
+  const enPagina = await page.getByText(/María González de UnACh/i).count();
+  const textoAsig = await tb.innerText().catch(() => "");
+  const tieneMaria = /María González|Maria Gonzalez/i.test(textoAsig) || enPagina > 0;
+  console.log("asig", i, "maria", tieneMaria, "enPagina", enPagina, "editable", await editable.count());
   if (!(await editable.count())) continue;
-  await editable.first().click();
-  await page.waitForTimeout(1400);
-  abierto = true;
-  break;
+  if (tieneMaria) {
+    mejor = i;
+    break;
+  }
+  if (mejor < 0) mejor = i;
 }
-console.log("editor borrador abierto", abierto);
+if (mejor >= 0) {
+  // Cierra otros detalles y abre el elegido.
+  await page.goto("/internships", { waitUntil: "domcontentloaded" });
+  await ocultarIndicadorN(page);
+  await page.waitForTimeout(700);
+  await grupo.getByRole("button", { name: /^asignaciones$/i }).click();
+  await page.waitForTimeout(800);
+  const tb = page.locator("table tbody[data-testid^='asig-']").nth(mejor);
+  await abrirDetalleDe(tb);
+  await page.waitForTimeout(600);
+  const editable = page.getByRole("button", {
+    name: /^(Redactar informe|Editar informe)$/i,
+  });
+  if (await editable.count()) {
+    await editable.first().click();
+    await page.waitForTimeout(1400);
+    abierto = true;
+  }
+}
+console.log("editor borrador abierto", abierto, "índice", mejor);
 
 const editor = page.getByTestId("informe-editor");
 if (await editor.count()) {
@@ -393,7 +516,6 @@ if (await editor.count()) {
     await page.waitForTimeout(4000);
     const propuesta = page.getByTestId("informe-ia-propuesta");
     if (await propuesta.count()) {
-      // La propuesta debe estar debajo del botón (mismo editor, después de acciones).
       const orden = await page.evaluate(() => {
         const btn = [...document.querySelectorAll("button")].find((b) =>
           /Proponer borrador con IA/i.test(b.textContent ?? ""),
@@ -410,9 +532,30 @@ if (await editor.count()) {
         process.exitCode = 1;
       }
       const texto = await propuesta.innerText();
-      if (/Secciones pedidas|concretó lo observado|queda sujeto a revisión humana/i.test(texto)) {
+      if (/Secciones pedidas|concretó lo observado|queda sujeto a revisión humana|Trabajo de /i.test(texto)) {
         console.error("FALLO: prosa de relleno o prompt en la propuesta");
         process.exitCode = 1;
+      }
+      if (/se valora según el avance/i.test(texto)) {
+        console.error("FALLO: Evaluación genérica sin seguimientos");
+        process.exitCode = 1;
+      }
+      if (/Camila Soto Rojas de Agrícola Las Vegas Ltda\. avanzó el plan de trabajo con Agrícola Las Vegas Ltda/i.test(texto)) {
+        console.error("FALLO: rematerialización atribuyó a Camila/acogida un hecho de tercero");
+        process.exitCode = 1;
+      }
+      // Si el seguimiento de María está en la asignación, debe conservar a María (o univ), no Camila.
+      const hayMariaEnDetalle = await page.getByText(/María González de UnACh/i).count();
+      if (hayMariaEnDetalle > 0) {
+        if (!/María González/i.test(texto) && !/Universidad Adventista/i.test(texto)) {
+          console.error("FALLO: el seguimiento de María/UnACh no se refleja fielmente en la propuesta");
+          process.exitCode = 1;
+        }
+        if (/Camila Soto Rojas de Agrícola[\s\S]*avanzó el plan de trabajo con Agrícola/i.test(texto)) {
+          console.error("FALLO: hecho de María atribuido a Camila/acogida");
+          process.exitCode = 1;
+        }
+        console.log("tercero María/UnACh reflejado en propuesta: OK");
       }
       if (/En Actividades realizadas|Respecto a Aprendizajes/i.test(texto)) {
         console.error("FALLO: la propuesta repite el rótulo de la sección");
@@ -435,16 +578,6 @@ if (await editor.count()) {
       } else {
         console.log("secciones distintas OK:", new Set(textos).size, "de", textos.length);
       }
-      const fragInduccion = "inducción en planta completada";
-      const enTodas = textos.every((t) => t.toLowerCase().includes(fragInduccion));
-      if (enTodas && textos.length >= 3) {
-        console.error("FALLO: la misma frase de seguimiento aparece en todas las secciones");
-        process.exitCode = 1;
-      }
-      if (!/informe parcial/i.test(texto)) {
-        console.error("FALLO: el segundo seguimiento no aparece en la propuesta");
-        process.exitCode = 1;
-      }
       await propuesta.scrollIntoViewIfNeeded();
       await shot(page, "b4-borrador-ia", true);
       await shot(page, "b4-borrador-ia-tres-secciones", true);
@@ -454,6 +587,52 @@ if (await editor.count()) {
       await propuesta.scrollIntoViewIfNeeded();
       await shot(page, "b4-borrador-ia-390", false);
       await shot(page, "b4-borrador-ia-tres-secciones-390", false);
+      // Comprueba que «Ltda.» no queda sola en una línea a 390.
+      const ltdaSolo = await propuesta.evaluate((el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const lineas = [];
+        let n;
+        while ((n = walker.nextNode())) {
+          const t = (n.textContent ?? "").trim();
+          if (/^Ltda\.?$/i.test(t)) lineas.push(t);
+        }
+        // También mide por getClientRects de cada palabra con Ltda.
+        const textos = [...el.querySelectorAll("[data-seccion] p")];
+        for (const p of textos) {
+          const range = document.createRange();
+          const full = p.firstChild;
+          if (!full || full.nodeType !== Node.TEXT_NODE) continue;
+          const s = full.textContent ?? "";
+          const idx = s.search(/Ltda\.?/i);
+          if (idx < 0) continue;
+          range.setStart(full, idx);
+          range.setEnd(full, idx + 4);
+          const rects = [...range.getClientRects()];
+          if (rects.length === 1) {
+            // Mira si la línea anterior termina justo antes sin espacio útil:
+            // si Ltda está en su propia línea, el rect.left ≈ padding del párrafo.
+            const pr = p.getBoundingClientRect();
+            if (rects[0].left - pr.left < 2 && /[\s\u00A0]Ltda/i.test(s)) {
+              // Puede ser inicio de línea tras wrap: verifica carácter previo en otra línea.
+              const prev = idx > 0 ? s[idx - 1] : "";
+              if (prev === "\u00A0" || prev === " ") {
+                range.setStart(full, Math.max(0, idx - 1));
+                range.setEnd(full, idx);
+                const rPrev = range.getClientRects()[0];
+                if (rPrev && Math.abs(rPrev.top - rects[0].top) > 2) {
+                  lineas.push("wrap-antes-de-Ltda");
+                }
+              }
+            }
+          }
+        }
+        return lineas;
+      });
+      console.log("ltda sola a 390:", ltdaSolo);
+      if (ltdaSolo.includes("wrap-antes-de-Ltda") || ltdaSolo.some((x) => /^Ltda/i.test(x))) {
+        console.error("FALLO: «Ltda.» queda sola en una línea a 390 px");
+        process.exitCode = 1;
+      }
     } else {
       console.warn("no apareció informe-ia-propuesta");
       await shot(page, "b4-borrador-ia-sin-propuesta", true);
@@ -464,7 +643,7 @@ if (await editor.count()) {
   await shot(page, "b3-formulario-informe-fallo", true);
 }
 
-// Oportunidades: plazo/org sin partir + título/desc
+// Oportunidades: plazo/org + título/desc
 await page.setViewportSize({ width: 1280, height: 900 });
 await page.goto("/internships", { waitUntil: "domcontentloaded" });
 await ocultarIndicadorN(page);

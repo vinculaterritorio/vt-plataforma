@@ -20,32 +20,85 @@ const noEncontrado = (q: string): never => {
   throw new DomainError(ErrorCodes.NOT_FOUND, `${q} no existe o no está disponible.`);
 };
 
-/**
- * Quita posibles nombres propios gruesos y deja sólo el texto operativo.
- * Sin cuantificadores anidados (security/detect-unsafe-regex).
- *
- * `orgsConocidas`: nombres legales a anonimizar enteros (acogida, tenant, etc.)
- * ANTES de tokenizar personas — si no, «Las Vegas» de «Agrícola Las Vegas Ltda.»
- * se convierte en [persona] y al rematerializar sale «Camila… Ltda.».
- */
 const esPalabraPropia = (t: string): boolean =>
   /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,40}$/.test(t);
 
+const escaparRegExp = (s: string): string =>
+  s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Identidades con rol para anonimizar el texto hacia el modelo. */
+export type IdentidadesParaAnon = {
+  /** Estudiante → `[persona]`. */
+  persona: string;
+  /** Org de acogida → `[organización]`. */
+  organizacion: string;
+  /** Universidad / tenant peticionario → `[organización:pedidora]`. */
+  organizacionPedidora?: string;
+  /**
+   * Alias cortos de las orgs conocidas. Ej. `{ UnACh: "pedidora", Agrícola: "acogida" }`.
+   * No es una lista abierta de instituciones.
+   */
+  aliasesOrg?: Record<string, "acogida" | "pedidora">;
+};
+
+/**
+ * Sustituye identidades con marcadores tipados por rol.
+ * El estudiante y la acogida van a `[persona]` / `[organización]`.
+ * Otras personas → `[persona:N]` (N≥2); la pedidora → `[organización:pedidora]`.
+ * Devuelve el texto y el mapa de terceros para rematerializar con el nombre original.
+ */
 export const sinIdentidades = (
   texto: string,
-  orgsConocidas: string[] = [],
-): string => {
+  identidades: IdentidadesParaAnon | string[] = {},
+  /** Contador/mapa compartido entre varios seguimientos del mismo borrador. */
+  estado?: { siguientePersona: number; terceros: Record<string, string> },
+): { texto: string; terceros: Record<string, string> } => {
+  // Compat: suites antiguas pasaban sólo orgs conocidas como string[].
+  const idents: IdentidadesParaAnon = Array.isArray(identidades)
+    ? {
+        persona: "",
+        organizacion: identidades[0] ?? "",
+        organizacionPedidora: identidades[1] ?? "",
+      }
+    : identidades;
+
+  const terceros = estado?.terceros ?? {};
+  let siguientePersona = estado?.siguientePersona ?? 2;
   let base = String(texto ?? "");
-  // Primero las orgs conocidas (más largas primero) → un solo [organización].
-  const conocidas = [...orgsConocidas]
-    .map((o) => String(o ?? "").trim())
-    .filter((o) => o.length >= 3)
-    .sort((a, b) => b.length - a.length);
-  for (const org of conocidas) {
-    // Escape mínimo para uso en RegExp literal.
-    const esc = org.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    base = base.replace(new RegExp(esc, "gi"), "[organización]");
+
+  const personaEst = String(idents.persona ?? "").trim();
+  const orgAcogida = String(idents.organizacion ?? "").trim();
+  const orgPedidora = String(idents.organizacionPedidora ?? "").trim();
+
+  // 1) Nombres legales enteros (más largos primero), con rol.
+  const orgsRol: { nombre: string; marcador: string }[] = [];
+  if (orgAcogida.length >= 3) {
+    orgsRol.push({ nombre: orgAcogida, marcador: "[organización]" });
   }
+  if (orgPedidora.length >= 3) {
+    orgsRol.push({ nombre: orgPedidora, marcador: "[organización:pedidora]" });
+  }
+  orgsRol.sort((a, b) => b.nombre.length - a.nombre.length);
+  for (const { nombre, marcador } of orgsRol) {
+    base = base.replace(new RegExp(escaparRegExp(nombre), "gi"), marcador);
+  }
+
+  // 2) Alias cortos tipados (UnACh → pedidora, Agrícola → acogida).
+  const aliases = Object.entries(idents.aliasesOrg ?? {}).sort(
+    (a, b) => b[0].length - a[0].length,
+  );
+  for (const [alias, rol] of aliases) {
+    if (!alias || alias.length < 3) continue;
+    const marcador = rol === "pedidora" ? "[organización:pedidora]" : "[organización]";
+    base = base.replace(new RegExp(`\\b${escaparRegExp(alias)}\\b`, "gi"), marcador);
+  }
+
+  // 3) Nombre del estudiante → [persona] (antes del heurístico de terceros).
+  if (personaEst.length >= 3) {
+    base = base.replace(new RegExp(escaparRegExp(personaEst), "gi"), "[persona]");
+  }
+
+  // 4) Otras secuencias capitalizadas → [persona:N] con mapa al original.
   const tokens = base.split(/(\s+)/);
   const out: string[] = [];
   let i = 0;
@@ -56,32 +109,43 @@ export const sinIdentidades = (
       i += 1;
       continue;
     }
-    // Secuencia de 2+ palabras capitalizadas → [persona]
     let j = i + 1;
     let propias = 1;
+    const partes = [t];
     while (j < tokens.length) {
       const sep = tokens[j] ?? "";
       const next = tokens[j + 1] ?? "";
       if (!/^\s+$/.test(sep) || !esPalabraPropia(next)) break;
       propias += 1;
+      partes.push(next);
       j += 2;
     }
     if (propias >= 2) {
-      out.push("[persona]");
+      const original = partes.join(" ");
+      const marcador = `[persona:${siguientePersona}]`;
+      terceros[marcador] = original;
+      siguientePersona += 1;
+      out.push(marcador);
       i = j;
     } else {
       out.push(t);
       i += 1;
     }
   }
-  // Abreviaturas / genéricos que queden sueltos.
-  // Justificación: el proveedor no debe recibir nombres de tenant; al volver,
-  // rematerializarMarcadores pone la org de acogida.
-  return out
-    .join("")
-    .replace(/\b(UnACh|UBB|Agricola|Agrícola|Universidad|Empresa)\b/gi, "[organización]")
-    .replace(/\[organización\](\s+\[organización\])+/gi, "[organización]")
+  base = out.join("");
+
+  // Colapsa sólo marcadores idénticos adyacentes (no cruza roles).
+  base = base
+    .replace(/(\[organización\])(\s+\1)+/gi, "$1")
+    .replace(/(\[organización:pedidora\])(\s+\1)+/gi, "$1")
+    .replace(/(\[persona(?::\d+)?\])(\s+\1)+/gi, "$1")
     .trim();
+
+  if (estado) {
+    estado.siguientePersona = siguientePersona;
+    estado.terceros = terceros;
+  }
+  return { texto: base, terceros };
 };
 
 /** Última descripción enviada al modelo (sólo suites: VT_ARNES_DE_PRUEBAS). */
@@ -107,6 +171,13 @@ export type NombresDelTenant = {
    * marcador [organización] no se sustituye.
    */
   organizacion: string;
+  /** Universidad / tenant peticionario → rematerializa `[organización:pedidora]`. */
+  organizacionPedidora?: string;
+  /**
+   * Terceros hallados al anonimizar seguimientos: `[persona:2]` → «María González».
+   * Rematerializa con el nombre original; nunca con el del estudiante.
+   */
+  terceros?: Record<string, string>;
 };
 
 export type ContextoBorrador = {
@@ -133,10 +204,18 @@ export const parecePromptDeBorrador = (texto: string): boolean => {
   return false;
 };
 
+/** NBSP antes de Ltda./SpA para que no queden solos al partir línea. */
+const orgSinPartirSufijo = (nombre: string): string =>
+  String(nombre ?? "").replace(
+    /\s+(Ltda\.?|SpA|S\.A\.?|Ltd\.?)\s*$/i,
+    "\u00A0$1",
+  );
+
 /**
- * Sustituye marcadores de anonimización por los nombres que la persona ya ve
- * en su tenant. No envía esos nombres al proveedor: sólo actúa después de la
- * respuesta. Función única compartida (API); el front no duplica el filtro.
+ * Sustituye marcadores de anonimización por los nombres que la persona ya ve.
+ * `[persona]` / `[organización]` = estudiante / acogida.
+ * `[organización:pedidora]` = universidad peticionaria.
+ * `[persona:N]` = tercero del seguimiento (mapa), nunca el estudiante.
  */
 export const rematerializarMarcadores = (
   texto: string,
@@ -144,10 +223,22 @@ export const rematerializarMarcadores = (
 ): string => {
   let out = String(texto ?? "");
   const persona = String(nombres.persona ?? "").trim();
-  const organizacion = String(nombres.organizacion ?? "").trim();
-  // Sólo sustituye lo que se conoce con certeza; si no hay nombre, deja el marcador
-  // (esBorradorUsable lo rechazará o la persona redactará a mano).
+  const organizacion = orgSinPartirSufijo(String(nombres.organizacion ?? "").trim());
+  const pedidora = String(nombres.organizacionPedidora ?? "").trim();
+  const terceros = nombres.terceros ?? {};
+
+  // Terceros primero (marcadores más específicos).
+  for (const [marcador, original] of Object.entries(terceros)) {
+    if (!marcador || !original) continue;
+    out = out.split(marcador).join(original);
+  }
+  // Cualquier [persona:N] sin mapa → mención genérica fiel (no el estudiante).
+  out = out.replace(/\[persona:\d+\]/gi, "una persona del seguimiento");
+
   if (persona) out = out.replace(/\[persona\]/gi, persona);
+  if (pedidora) {
+    out = out.replace(/\[organización:pedidora\]/gi, pedidora);
+  }
   if (organizacion) {
     // «Ltda.» ya trae punto: al sustituir «[organización].» no debe quedar «Ltda..».
     out = out.replace(/\[organizaci[oó]n\](\.?)/gi, (_m, puntoTras) => {
@@ -204,7 +295,6 @@ export const mapearSugerenciasABorradores = (
   const vistos = new Set<string>();
   for (let i = 0; i < secciones.length; i += 1) {
     const s = secciones[i]!;
-    // Anonimización sólo hacia el modelo; al volver, nombres visibles del tenant.
     const draft = rematerializarMarcadores(
       String(suggestions[i]?.text ?? "").trim(),
       nombres,
@@ -220,6 +310,25 @@ export const mapearSugerenciasABorradores = (
     drafts.push({ code: s.code, title: s.title, draft });
   }
   return drafts;
+};
+
+/** Alias cortos tipados a partir de los nombres legales conocidos. */
+const aliasesDeOrgs = (
+  acogida: string,
+  pedidora: string,
+): Record<string, "acogida" | "pedidora"> => {
+  const out: Record<string, "acogida" | "pedidora"> = {};
+  if (/agr[ií]cola/i.test(acogida)) {
+    out.Agrícola = "acogida";
+    out.Agricola = "acogida";
+  }
+  if (/adventista|universidad/i.test(pedidora)) {
+    out.UnACh = "pedidora";
+  }
+  if (/\bUBB\b|del B[ií]o/i.test(pedidora)) {
+    out.UBB = "pedidora";
+  }
+  return out;
 };
 
 /** Lee asignación, plantilla y seguimientos; arma el texto sin identidades. */
@@ -255,15 +364,16 @@ export const prepararContextoBorrador = async (
         "El borrador con IA se pide mientras la práctica está en curso.",
       );
     }
-    // [organización] = empresa/institución de acogida (publicadora), no el tenant peticionario.
-    const nombres: NombresDelTenant = {
-      persona: String(asg.applicant_name ?? "").trim(),
-      organizacion: String(asg.host_organization_name ?? "").trim(),
+    const persona = String(asg.applicant_name ?? "").trim();
+    const organizacion = String(asg.host_organization_name ?? "").trim();
+    const organizacionPedidora = String(asg.requester_organization_name ?? "").trim();
+    const identidades: IdentidadesParaAnon = {
+      persona,
+      organizacion,
+      organizacionPedidora,
+      aliasesOrg: aliasesDeOrgs(organizacion, organizacionPedidora),
     };
-    const orgsParaAnon = [
-      nombres.organizacion,
-      String(asg.requester_organization_name ?? "").trim(),
-    ].filter(Boolean);
+    const estadoAnon = { siguientePersona: 2, terceros: {} as Record<string, string> };
 
     const templateId = String(input.templateId ?? "");
     if (!ES_UUID.test(templateId)) {
@@ -311,9 +421,21 @@ export const prepararContextoBorrador = async (
           c.occurred_on instanceof Date
             ? c.occurred_on.toISOString().slice(0, 10)
             : String(c.occurred_on).slice(0, 10);
-        return `${dia} · ${c.kind}: ${sinIdentidades(String(c.summary ?? ""), orgsParaAnon)}`;
+        const { texto } = sinIdentidades(
+          String(c.summary ?? ""),
+          identidades,
+          estadoAnon,
+        );
+        return `${dia} · ${c.kind}: ${texto}`;
       })
       .join("\n");
+
+    const nombres: NombresDelTenant = {
+      persona,
+      organizacion,
+      organizacionPedidora,
+      terceros: { ...estadoAnon.terceros },
+    };
 
     // El prompt al modelo incluye códigos de sección; la UI nunca los muestra
     // (mapearSugerenciasABorradores rechaza ecos del prompt; el mock entrega prosa).

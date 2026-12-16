@@ -62,8 +62,8 @@ const hechoDeSeccion = (hechos: string[], indice: number): string => {
 };
 
 /**
- * Prosa natural por sección: ancla al seguimiento asignado, sin repetir el
- * rótulo de la sección ni frases de relleno del arnés.
+ * Prosa natural por sección: ancla al seguimiento asignado, sin rótulos de
+ * sección ni frases de relleno («Trabajo de X en Y», «se valora según…»).
  */
 const prosa = (
   _titulo: string,
@@ -73,58 +73,48 @@ const prosa = (
 ): string => {
   const clave = `${code}`;
   const primario = hechoDeSeccion(hechos, indice);
-  // Si hay otro seguimiento, la sección siguiente del ciclo lo usa de apoyo
-  // (no el mismo primario en todas).
-  const apoyo =
-    hechos.length > 1
-      ? hechos[(indice + 1) % hechos.length]!
-      : null;
   const foco = conMayuscula(primario);
 
   if (/asist/i.test(clave) || /asist/i.test(_titulo)) {
-    return cerrar(
-      `Se consignaron las horas de asistencia del período. ${foco}. Continuidad de [persona] en [organización]`,
-    );
+    return cerrar(`Se consignaron las horas de asistencia del período. ${foco}`);
   }
   if (/activ/i.test(clave) || /activ/i.test(_titulo)) {
-    return cerrar(`${foco}. Trabajo de [persona] en [organización]`);
+    return cerrar(foco);
   }
   if (/aprend/i.test(clave) || /aprend/i.test(_titulo)) {
-    // Aprendizajes: el 2.º seguimiento si existe; si no, reformula sin pegar el
-    // mismo párrafo de Actividades.
     if (hechos.length > 1) {
-      return cerrar(
-        `${conMayuscula(hechos[1]!)}. [persona] consolidó ese aprendizaje con [organización]`,
-      );
+      return cerrar(conMayuscula(hechos[1]!));
     }
-    return cerrar(
-      `A partir de lo registrado, [persona] consolidó el aprendizaje con [organización]`,
-    );
+    return cerrar(foco);
   }
   if (/evalu|desempeñ/i.test(clave) || /evalu|desempeñ/i.test(_titulo)) {
-    // Evaluación: con ≥3 hechos usa el último; con 2, no repite el mismo
-    // párrafo que Aprendizajes — valora el período sin pegar el hecho otra vez.
+    // Evaluación usa los seguimientos (no una frase genérica de valoración).
     if (hechos.length >= 3) {
-      return cerrar(
-        `${conMayuscula(hechos[hechos.length - 1]!)}. El período de [persona] en [organización] queda registrado`,
-      );
+      return cerrar(conMayuscula(hechos[hechos.length - 1]!));
     }
-    return cerrar(
-      `El período de [persona] en [organización] se valora según el avance y los informes parciales registrados`,
-    );
+    if (hechos.length === 2) {
+      const a = conMayuscula(hechos[0]!);
+      const b = sinPuntoFinal(hechos[1]!);
+      const bMin = b ? b.charAt(0).toLowerCase() + b.slice(1) : "";
+      return cerrar(`${a}. Después, ${bMin}`);
+    }
+    return cerrar(foco);
   }
   if (/resumen/i.test(clave) || /resumen/i.test(_titulo)) {
-    return cerrar(
-      `${foco}. [persona] avanzó el plan acordado con [organización]`,
-    );
+    return cerrar(foco);
   }
-  const cierre =
-    apoyo && sinPuntoFinal(apoyo).toLowerCase() !== sinPuntoFinal(primario).toLowerCase()
-      ? ` También: ${sinPuntoFinal(apoyo).charAt(0).toLowerCase()}${sinPuntoFinal(apoyo).slice(1)}`
-      : "";
-  return cerrar(
-    `${foco}${cierre}. [persona] con [organización]`,
-  );
+  const apoyo =
+    hechos.length > 1 ? hechos[(indice + 1) % hechos.length]! : null;
+  if (
+    apoyo &&
+    sinPuntoFinal(apoyo).toLowerCase() !== sinPuntoFinal(primario).toLowerCase()
+  ) {
+    const apo =
+      sinPuntoFinal(apoyo).charAt(0).toLowerCase() +
+      sinPuntoFinal(apoyo).slice(1);
+    return cerrar(`${foco}. También: ${apo}`);
+  }
+  return cerrar(foco);
 };
 
 /**

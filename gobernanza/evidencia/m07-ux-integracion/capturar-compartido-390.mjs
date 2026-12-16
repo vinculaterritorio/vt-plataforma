@@ -1,6 +1,6 @@
 /**
  * Capturas 390 px al final del scroll (Needs/Projects/Challenges/Agreements):
- * antes (padding insuficiente inyectado) y después (CSS real del Shell).
+ * antes = padding de `origin/main` (Shell.module.css real), después = CSS de la rama.
  * También operador en /internships.
  */
 import { execFileSync } from "node:child_process";
@@ -81,13 +81,16 @@ async function ocultarIndicadorN(page) {
   });
 }
 
-/** Simula el padding insuficiente previo (barra tapa el final). */
-async function paddingInsuficiente(page) {
+/**
+ * Padding inferior de `origin/main` (var(--vt-space-4xl)), no un valor inventado.
+ * Fuente: apps/web/src/components/Shell.module.css en main.
+ */
+async function paddingDeMain(page) {
   await page.addStyleTag({
     content: `
       @media (max-width: 767px) {
         main {
-          padding-bottom: 0.5rem !important;
+          padding: var(--vt-space-lg) var(--vt-space-lg) var(--vt-space-4xl) !important;
         }
       }
     `,
@@ -128,7 +131,7 @@ const browser = await chromium.launch({
 
 {
   const sid = acunarSid(MARIA);
-  // ANTES: padding insuficiente + final del scroll
+  // ANTES: CSS real de origin/main + final del scroll
   {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
@@ -139,10 +142,9 @@ const browser = await chromium.launch({
     for (const [name, ruta] of RUTAS) {
       await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
       await page.waitForTimeout(800);
-      await paddingInsuficiente(page);
+      await paddingDeMain(page);
       await irAlFinal(page);
       await shot(page, OUT_ANTES, `${name}-fin-scroll-390`);
-      // Conserva también la vista superior previa si no existía.
       if (!existsSync(path.join(OUT_ANTES, `${name}-390.png`))) {
         await page.evaluate(() => {
           const main = document.querySelector("main");

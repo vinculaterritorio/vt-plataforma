@@ -118,15 +118,23 @@ describe("M07 B4: borrador de informe con IA", () => {
   });
 
   it("sinIdentidades quita persona y organización del texto hacia el modelo", () => {
-    const limpio = sinIdentidades(
+    const { texto: limpio } = sinIdentidades(
       "María González de UnACh avanzó con Agrícola Las Vegas Ltda. en el laboratorio.",
-      ["Agrícola Las Vegas Ltda."],
+      {
+        persona: "Camila Soto Rojas",
+        organizacion: "Agrícola Las Vegas Ltda.",
+        organizacionPedidora: "Universidad Adventista de Chile",
+        aliasesOrg: { UnACh: "pedidora", Agrícola: "acogida", Agricola: "acogida" },
+      },
     );
     expect(limpio).not.toMatch(/María González/i);
     expect(limpio).not.toMatch(/UnACh/i);
     expect(limpio).not.toMatch(/Las Vegas/i);
     expect(limpio).not.toMatch(/Camila|María/i);
-    expect(limpio).toMatch(/\[persona\]/);
+    // Tercera persona ≠ estudiante: marcador tipado, no [persona].
+    expect(limpio).toMatch(/\[persona:\d+\]/);
+    expect(limpio).not.toMatch(/(?:^|[^\d:])\[persona\](?!\s*:)/);
+    expect(limpio).toMatch(/\[organización:pedidora\]/);
     expect(limpio).toMatch(/\[organización\]/);
     // No deja «[organización] [persona] Ltda.» por tokenizar el resto del nombre.
     expect(limpio).not.toMatch(/\[organización\]\s*\[persona\]/i);

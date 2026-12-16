@@ -219,7 +219,9 @@
   line-height: 1.55;
   color: var(--vt-sem-text-primary);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* break-word (no anywhere): evita partir «Ltda.» solo en 390 px. */
+  overflow-wrap: break-word;
+  word-break: normal;
   text-decoration: underline;
   text-decoration-style: dotted;
   text-underline-offset: var(--vt-space-xs);

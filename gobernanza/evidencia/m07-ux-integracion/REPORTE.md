@@ -1,51 +1,41 @@
-# M07 UX e integración — reporte (revisión sobre `e3676e33`)
+# M07 UX e integración — reporte (revisión sobre `f676d153`)
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Hash publicado:** `7a44fa82`  
-**Alcance:** 7 pendientes de Cristóbal. Sin merge / sin despliegue / sin migraciones (0138 espera decisión).
+**Alcance:** 5 defectos de Cristóbal. Sin merge / sin despliegue / sin migraciones (0138 espera decisión).
 
 ---
 
-## 1. Propuesta de IA
+## 1. IA — terceros y prosa
 
-- Mock reparte seguimientos: Actividades ← 1.º; Aprendizajes ← 2.º; Evaluación valora el período sin repetir el mismo párrafo.
-- Prosa natural: sin «En Actividades realizadas…», sin relleno («concretó lo observado…», «queda sujeto a revisión humana»), sin doble punto.
-- Prueba: falla si una misma frase de seguimiento aparece en todas las secciones.
-- Anonimización: orgs conocidas (acogida + tenant) se sustituyen enteras a `[organización]` **antes** de tokenizar personas (evita «Las Vegas» → `[persona]` → «Camila… Ltda.»). Rematerializa con la acogida.
+- Marcadores tipados: `[persona]` / `[organización]` = estudiante / acogida; `[persona:N]` = terceros (mapa al nombre original); `[organización:pedidora]` = universidad.
+- Rematerializa sin atribuir hechos de María/UnACh a Camila/Agrícola.
+- Sin relleno «Trabajo de X en Y.»; Evaluación usa los seguimientos.
+- Prueba: seguimiento «María González de UnACh… Agrícola.» → conserva María y la universidad.
 
-**Capturas:** `despues/b4-borrador-ia-tres-secciones(-390).png` — propuesta **debajo** de «Proponer borrador con IA».
+**Capturas:** `despues/b4-borrador-ia-tres-secciones(-390).png` (Evaluación con María González / UnACh→Universidad Adventista).
 
-## 2. Informe firmado (evidencia válida)
+## 2. e2e fecha
 
-- Captura obtenida firmando por API (`POST` borrador → `sign`), **sin** desactivar disparadores ni `UPDATE`/`DELETE` de firmados.
-- Script: `firmarInformeLegitimo` en `capturar-informe-ia.mjs`.
+- `fechaAtomica` ya no sustituye `-` por U+2011; el no-corte lo hace `.date { white-space: nowrap }`.
+- Suite M07: **11/11**.
 
-**Capturas:** `despues/b3-informe-firmado-lectura(-390).png`.
+## 3. Captura sin DISABLE TRIGGER
 
-## 3. Aviso de firmados
+- `capturar-informe-ia.mjs`: plantillas por `new-version` → `PATCH` → `publish`. Personas con SQL sin disparadores de plantilla. Firmado por API.
 
-- «Los informes firmados de arriba…» sólo si existen firmados/recibidos en la asignación.
+## 4. Ltda. a 390
 
-**Capturas:** `despues/b3-aviso-nuevo-sin-firmados(-390).png`.
+- NBSP antes de Ltda. al rematerializar; `overflow-wrap: break-word` (no `anywhere`) en la propuesta.
 
-## 4. Propuesta junto a la acción
+## 5. 390 fin de scroll
 
-- Orden del editor: secciones → rúbrica/horas/nota → acciones (incl. Proponer) → propuesta.
+- Antes = padding real de `origin/main` (`var(--vt-space-4xl)`), no 0.5rem inventado.
+- Después = CSS de la rama.
 
-## 5. Fechas y nombres
+## 6. 0138
 
-- Fechas con guión no partible (U+2011); `.date { white-space: nowrap }` (átomo corto).
-- Org: NBSP antes de Ltda./SpA; en escritorio `nowrap` de la celda organización.
-
-## 6. 390 fin de scroll
-
-- Antes: `antes-compartido/{needs,projects,challenges,agreements}-fin-scroll-390.png` (padding insuficiente inyectado).
-- Después: `despues-compartido/*-fin-scroll-390.png` (CSS real del Shell).
-
-## 7. 0138
-
-Sin editar. Espera decisión de Cristóbal.
+Sin editar.
 
 ---
 

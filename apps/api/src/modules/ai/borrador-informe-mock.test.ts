@@ -91,6 +91,13 @@ describe("arnés mock · borrador de informe", () => {
     expect(
       sugs!.some((s) => /informe parcial/i.test(s.text!)),
     ).toBe(true);
+    // Sin relleno «Trabajo de X en Y» ni valoración genérica.
+    for (const s of sugs!) {
+      expect(s.text).not.toMatch(/Trabajo de \[persona\] en \[organización\]/i);
+      expect(s.text).not.toMatch(/se valora según el avance/i);
+    }
+    // Evaluación usa seguimientos.
+    expect(sugs![2]!.text).toMatch(/inducción|informe parcial/i);
   });
 
   it("no intercepta descripciones de necesidad", () => {

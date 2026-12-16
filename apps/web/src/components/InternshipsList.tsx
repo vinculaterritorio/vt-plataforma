@@ -115,11 +115,11 @@ export const MENSAJE_POSTULACION_CERRADA =
   'práctica, contacta directamente a la organización que la publica.';
 
 /**
- * Fecha como átomo tipográfico: guiones no partibles (U+2011) para que no
- * quede «31-01-» / «2027» en dos líneas. Misma forma legible que fechaDeCalendario.
+ * Fecha en forma chilena. El corte «31-01-» / «2027» lo evita el CSS
+ * (`.date { white-space: nowrap }`), sin cambiar el texto ni el guion.
  */
 const fechaAtomica = (valor: string | null | undefined): string =>
-  fechaDeCalendario(valor).replace(/-/g, '\u2011');
+  fechaDeCalendario(valor);
 
 /** Evita que «Ltda.» / «SpA» queden solos en la línea siguiente. */
 const nombreOrganizacionSinPartir = (nombre: string | null | undefined): string =>
