@@ -207,33 +207,28 @@ describe("M07: prácticas por HTTP", () => {
     // versión de esta limpieza fallaba en el teardown, con los seis tests en
     // verde y el archivo en rojo. Es exactamente el patrón que ya mordió a
     // documents.test.ts en este repositorio.
-    await migrador.query(
-      `DELETE FROM internship_checkpoint WHERE assignment_id IN (
+    // FORCE RLS: el informe lo escribe la universidad; con el tenant de
+    // Agrícola el DELETE no ve filas y el teardown revienta al borrar la
+    // asignación. Sin row_security el migrador limpia la cadena entera.
+    await migrador.sinTenant(
+      `SET LOCAL row_security = off;
+       DELETE FROM internship_checkpoint WHERE assignment_id IN (
          SELECT s.id FROM internship_assignment s
            JOIN internship_application a ON a.id = s.application_id
            JOIN internship_opportunity o ON o.id = a.opportunity_id
-          WHERE o.organization_id = $1)`,
-      [ORG_AGRICOLA_LAS_VEGAS],
-    );
-    // B3+: el informe cuelga de la asignación sin ON DELETE CASCADE.
-    await migrador.query(
-      `DELETE FROM internship_report WHERE assignment_id IN (
+          WHERE o.organization_id = $1);
+       DELETE FROM internship_report WHERE assignment_id IN (
          SELECT s.id FROM internship_assignment s
            JOIN internship_application a ON a.id = s.application_id
            JOIN internship_opportunity o ON o.id = a.opportunity_id
-          WHERE o.organization_id = $1)`,
-      [ORG_AGRICOLA_LAS_VEGAS],
-    );
-    await migrador.query(
-      `DELETE FROM internship_assignment WHERE application_id IN (
+          WHERE o.organization_id = $1);
+       DELETE FROM internship_assignment WHERE application_id IN (
          SELECT a.id FROM internship_application a
            JOIN internship_opportunity o ON o.id = a.opportunity_id
-          WHERE o.organization_id = $1)`,
+          WHERE o.organization_id = $1);
+       DELETE FROM internship_opportunity WHERE organization_id = $1`,
       [ORG_AGRICOLA_LAS_VEGAS],
     );
-    await migrador.query(`DELETE FROM internship_opportunity WHERE organization_id = $1`, [
-      ORG_AGRICOLA_LAS_VEGAS,
-    ]);
     await migrador.end();
     await app.close();
     await closePool();
