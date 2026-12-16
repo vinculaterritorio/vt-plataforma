@@ -328,3 +328,135 @@ export function closeAssignment(
     input,
   );
 }
+
+/** B3 · plantilla de informe versionada (D21). */
+export interface ReportTemplate {
+  id: string;
+  organizationId: string;
+  organizationName: string | null;
+  programId: string | null;
+  code: string;
+  version: number;
+  title: string;
+  audience: "empresa" | "universidad";
+  reportKind: "parcial" | "final";
+  sections: { code: string; title: string }[];
+  includesAttendance: boolean;
+  status: "borrador" | "vigente" | "retirada";
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+export interface RubricCriterion {
+  id: string;
+  templateId: string;
+  code: string;
+  label: string;
+  descriptor: string | null;
+  weight: number;
+  position: number;
+}
+
+export interface InternshipReport {
+  id: string;
+  assignmentId: string;
+  templateId: string;
+  authorOrganizationId: string;
+  periodLabel: string;
+  content: Record<string, unknown>;
+  attendedHours: number | null;
+  finalGrade: number | null;
+  status: "borrador" | "firmado" | "recibido";
+  aiAssisted: boolean;
+  humanReviewed: boolean;
+  signedAt: string | null;
+  receivedAt: string | null;
+  createdAt: string;
+}
+
+export function listTemplates(filtro?: {
+  status?: string;
+  audience?: string;
+}): Promise<ReportTemplate[]> {
+  const qs = new URLSearchParams();
+  if (filtro?.status) qs.set("status", filtro.status);
+  if (filtro?.audience) qs.set("audience", filtro.audience);
+  const q = qs.toString();
+  return apiClient.get<ReportTemplate[]>(`/internships/templates${q ? `?${q}` : ""}`);
+}
+
+export function createTemplate(input: {
+  code: string;
+  title: string;
+  audience: "empresa" | "universidad";
+  reportKind: "parcial" | "final";
+  sections: { code: string; title: string }[];
+  includesAttendance?: boolean;
+  criteria?: { code: string; label: string; weight: number; descriptor?: string }[];
+}): Promise<ReportTemplate> {
+  return apiClient.post<ReportTemplate>("/internships/templates", input);
+}
+
+export function publishTemplate(id: string): Promise<ReportTemplate> {
+  return apiClient.post<ReportTemplate>(`/internships/templates/${id}/actions/publish`, {});
+}
+
+export function newTemplateVersion(id: string): Promise<ReportTemplate> {
+  return apiClient.post<ReportTemplate>(
+    `/internships/templates/${id}/actions/new-version`,
+    {},
+  );
+}
+
+export function listTemplateCriteria(templateId: string): Promise<RubricCriterion[]> {
+  return apiClient.get<RubricCriterion[]>(`/internships/templates/${templateId}/criteria`);
+}
+
+export function listReports(assignmentId: string): Promise<InternshipReport[]> {
+  return apiClient.get<InternshipReport[]>(
+    `/internships/assignments/${assignmentId}/reports`,
+  );
+}
+
+export function createReport(
+  assignmentId: string,
+  input: {
+    templateId: string;
+    periodLabel?: string;
+    content?: Record<string, unknown>;
+    attendedHours?: number | null;
+    finalGrade?: number | null;
+    scores?: { criterionId: string; score: number; comment?: string }[];
+  },
+): Promise<InternshipReport> {
+  return apiClient.post<InternshipReport>(
+    `/internships/assignments/${assignmentId}/reports`,
+    input,
+  );
+}
+
+export function updateReport(
+  reportId: string,
+  input: {
+    content?: Record<string, unknown>;
+    attendedHours?: number | null;
+    finalGrade?: number | null;
+    scores?: { criterionId: string; score: number; comment?: string }[];
+  },
+): Promise<InternshipReport> {
+  return apiClient.patch<InternshipReport>(`/internships/reports/${reportId}`, input);
+}
+
+export function signReport(reportId: string): Promise<InternshipReport> {
+  return apiClient.post<InternshipReport>(
+    `/internships/reports/${reportId}/actions/sign`,
+    {},
+  );
+}
+
+export function receiveReport(reportId: string): Promise<InternshipReport> {
+  return apiClient.post<InternshipReport>(
+    `/internships/reports/${reportId}/actions/receive`,
+    {},
+  );
+}

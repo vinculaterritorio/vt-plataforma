@@ -199,7 +199,8 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # internship_opportunity_program e internship_opportunity_area (0129/0130).
 # 84 desde Oleada B B2 (0131): student_enrollment.
 # El canal territorial había dejado 79 el 22-10-2026.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-84}"
+# 88 desde Oleada B B3 (0133–0134): plantillas, criterios, informes y puntajes.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-88}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-3}"
 
 fallos=0

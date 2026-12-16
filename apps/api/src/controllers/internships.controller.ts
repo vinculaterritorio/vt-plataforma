@@ -26,6 +26,7 @@ import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as practicas from "../modules/internships/internship.service";
 import * as oferta from "../modules/internships/oferta.service";
 import * as estudiantes from "../modules/internships/estudiantes.service";
+import * as informes from "../modules/internships/informes.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
@@ -579,4 +580,199 @@ export class InternshipsController {
       ),
     );
   }
+
+  // ── B3 · plantillas e informes (D20–D22, D25) ──────────────────────────
+
+  @Get("templates")
+  @RequirePolicy("internship.view")
+  async plantillas(
+    @Req() req: Request,
+    @Query("status") status?: string,
+    @Query("audience") audience?: string,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) =>
+      informes.listarPlantillas(tx, ctx, { status, audience }),
+    );
+    return filas.map(comoPlantilla);
+  }
+
+  @Post("templates")
+  @HttpCode(201)
+  @RequirePolicy("internship.templates.manage")
+  async crearPlantilla(@Body() body: informes.PlantillaInput, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoPlantilla(
+      await enTransaccion((tx) => informes.crearPlantilla(tx, ctx, body ?? {})),
+    );
+  }
+
+  @Patch("templates/:id")
+  @RequirePolicy("internship.templates.manage")
+  async editarPlantilla(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: informes.PlantillaInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoPlantilla(
+      await enTransaccion((tx) => informes.editarPlantilla(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Post("templates/:id/actions/publish")
+  @HttpCode(200)
+  @RequirePolicy("internship.templates.manage")
+  async publicarPlantilla(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoPlantilla(
+      await enTransaccion((tx) => informes.publicarPlantilla(tx, ctx, id)),
+    );
+  }
+
+  @Post("templates/:id/actions/new-version")
+  @HttpCode(201)
+  @RequirePolicy("internship.templates.manage")
+  async nuevaVersionPlantilla(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoPlantilla(
+      await enTransaccion((tx) => informes.nuevaVersionPlantilla(tx, ctx, id)),
+    );
+  }
+
+  @Get("templates/:id/criteria")
+  @RequirePolicy("internship.view")
+  async criterios(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => informes.listarCriterios(tx, ctx, id));
+    return filas.map(comoCriterio);
+  }
+
+  @Get("assignments/:id/reports")
+  @RequirePolicy("internship.view")
+  async informesDeAsignacion(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => informes.listarInformes(tx, ctx, id));
+    return filas.map(comoInforme);
+  }
+
+  @Post("assignments/:id/reports")
+  @HttpCode(201)
+  @RequirePolicy("internship.reports.write")
+  async crearInforme(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: informes.InformeInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoInforme(
+      await enTransaccion((tx) => informes.crearInforme(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Patch("reports/:id")
+  @RequirePolicy("internship.reports.write")
+  async editarInforme(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: informes.InformeInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoInforme(
+      await enTransaccion((tx) => informes.editarInforme(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Post("reports/:id/actions/sign")
+  @HttpCode(200)
+  @RequirePolicy("internship.reports.write")
+  async firmarInforme(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoInforme(await enTransaccion((tx) => informes.firmarInforme(tx, ctx, id)));
+  }
+
+  @Post("reports/:id/actions/receive")
+  @HttpCode(200)
+  @RequirePolicy("internship.reports.write")
+  async recibirInforme(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoInforme(await enTransaccion((tx) => informes.recibirInforme(tx, ctx, id)));
+  }
+
+  @Get("reports/:id/scores")
+  @RequirePolicy("internship.view")
+  async puntajes(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => informes.listarPuntajes(tx, ctx, id));
+    return filas.map(comoPuntaje);
+  }
 }
+
+const comoPlantilla = (f: Row) => ({
+  id: f.id,
+  organizationId: f.organization_id,
+  organizationName: f.organization_name ?? null,
+  programId: f.program_id ?? null,
+  code: f.code,
+  version: Number(f.version),
+  title: f.title,
+  audience: f.audience,
+  reportKind: f.report_kind,
+  sections: f.sections,
+  includesAttendance: f.includes_attendance === true,
+  status: f.status,
+  publishedAt: f.published_at ?? null,
+  createdAt: f.created_at,
+});
+
+const comoCriterio = (f: Row) => ({
+  id: f.id,
+  templateId: f.template_id,
+  code: f.code,
+  label: f.label,
+  descriptor: f.descriptor ?? null,
+  weight: Number(f.weight),
+  position: Number(f.position),
+});
+
+const comoInforme = (f: Row) => ({
+  id: f.id,
+  assignmentId: f.assignment_id,
+  templateId: f.template_id,
+  authorOrganizationId: f.author_organization_id,
+  periodLabel: f.period_label,
+  content: f.content,
+  attendedHours: f.attended_hours === null || f.attended_hours === undefined
+    ? null
+    : Number(f.attended_hours),
+  finalGrade: f.final_grade === null || f.final_grade === undefined
+    ? null
+    : Number(f.final_grade),
+  status: f.status,
+  aiAssisted: f.ai_assisted === true,
+  humanReviewed: f.human_reviewed === true,
+  signedAt: f.signed_at ?? null,
+  receivedAt: f.received_at ?? null,
+  createdAt: f.created_at,
+});
+
+const comoPuntaje = (f: Row) => ({
+  reportId: f.report_id,
+  criterionId: f.criterion_id,
+  criterionLabel: f.criterion_label ?? null,
+  criterionWeight: f.criterion_weight ?? null,
+  score: Number(f.score),
+  comment: f.comment ?? null,
+});

@@ -3599,6 +3599,274 @@ paths:
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── M07 B3 plantillas e informes (D20–D22) ───
+  /internships/templates:
+    get:
+      tags: [internships]
+      operationId: listInternshipReportTemplates
+      summary: Plantillas de informe visibles (propias o vigentes de la contraparte)
+      x-vt-policy: internship.view
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [borrador, vigente, retirada]}}
+        - {name: audience, in: query, schema: {type: string, enum: [empresa, universidad]}}
+      responses:
+        "200":
+          description: Plantillas
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipReportTemplate"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [internships]
+      operationId: createInternshipReportTemplate
+      summary: Crear plantilla de informe en borrador (sólo universidad)
+      x-vt-policy: internship.templates.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, title, audience, reportKind, sections]
+              properties:
+                code: {type: string, minLength: 2}
+                title: {type: string, minLength: 3}
+                audience: {type: string, enum: [empresa, universidad]}
+                reportKind: {type: string, enum: [parcial, final]}
+                programId: {type: string, format: uuid, nullable: true}
+                sections:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [code, title]
+                    properties:
+                      code: {type: string}
+                      title: {type: string}
+                includesAttendance: {type: boolean, default: true}
+                criteria:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, label, weight]
+                    properties:
+                      code: {type: string}
+                      label: {type: string, minLength: 3}
+                      descriptor: {type: string}
+                      weight: {type: number, exclusiveMinimum: 0, maximum: 100}
+                      position: {type: integer, minimum: 1}
+      responses:
+        "201":
+          description: Plantilla creada
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipReportTemplate"}}}
+        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.templates.manage"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/templates/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [internships]
+      operationId: updateInternshipReportTemplate
+      summary: "Editar plantilla en borrador (D21: vigente no se edita)"
+      x-vt-policy: internship.templates.manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string, minLength: 3}
+                sections: {type: array, items: {type: object}}
+                includesAttendance: {type: boolean}
+                programId: {type: string, format: uuid, nullable: true}
+                criteria: {type: array, items: {type: object}}
+      responses:
+        "200":
+          description: Plantilla actualizada
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipReportTemplate"}}}
+        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.templates.manage"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Vigente o retirada — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/templates/{id}/actions/publish:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: publishInternshipReportTemplate
+      summary: Publicar plantilla (pasa a vigente; retira la anterior del mismo código)
+      x-vt-policy: internship.templates.manage
+      responses:
+        "200":
+          description: Plantilla vigente
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipReportTemplate"}}}
+        "400": {description: Sin criterios — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.templates.manage"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: No está en borrador — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/templates/{id}/actions/new-version:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: newVersionInternshipReportTemplate
+      summary: Nueva versión en borrador a partir de una vigente (D21)
+      x-vt-policy: internship.templates.manage
+      responses:
+        "201":
+          description: Nueva versión en borrador
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipReportTemplate"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.templates.manage"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: No está vigente — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/templates/{id}/criteria:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [internships]
+      operationId: listInternshipRubricCriteria
+      summary: Criterios de rúbrica de una plantilla
+      x-vt-policy: internship.view
+      responses:
+        "200":
+          description: Criterios
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipRubricCriterion"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.view"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/assignments/{id}/reports:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [internships]
+      operationId: listInternshipReports
+      summary: Informes de una asignación
+      x-vt-policy: internship.view
+      responses:
+        "200":
+          description: Informes
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipReport"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.view"}
+        "404": {description: Asignación no visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [internships]
+      operationId: createInternshipReport
+      summary: Crear informe en borrador ligado a la asignación (D20–D22)
+      x-vt-policy: internship.reports.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [templateId]
+              properties:
+                templateId: {type: string, format: uuid}
+                periodLabel: {type: string, default: final}
+                content: {type: object, additionalProperties: true}
+                attendedHours: {type: number, minimum: 0, maximum: 3000, nullable: true, description: "D22: asistencia como sección del informe"}
+                finalGrade: {type: number, minimum: 1, maximum: 7, nullable: true, description: "D20: nota oficial de la universidad"}
+                scores:
+                  type: array
+                  items:
+                    type: object
+                    required: [criterionId, score]
+                    properties:
+                      criterionId: {type: string, format: uuid}
+                      score: {type: number, minimum: 1, maximum: 7}
+                      comment: {type: string}
+      responses:
+        "201":
+          description: Informe creado
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipReport"}}}
+        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.reports.write"}
+        "404": {description: Asignación o plantilla no visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Asignación cerrada o informe duplicado — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/reports/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [internships]
+      operationId: updateInternshipReport
+      summary: Editar borrador de informe (contenido, asistencia, nota, puntajes)
+      x-vt-policy: internship.reports.write
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content: {type: object, additionalProperties: true}
+                attendedHours: {type: number, minimum: 0, maximum: 3000, nullable: true}
+                finalGrade: {type: number, minimum: 1, maximum: 7, nullable: true}
+                scores: {type: array, items: {type: object}}
+      responses:
+        "200":
+          description: Informe actualizado
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipReport"}}}
+        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.reports.write"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Ya firmado o recibido — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/reports/{id}/actions/sign:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: signInternshipReport
+      summary: Firmar informe (sello de identidad; IA no firma)
+      x-vt-policy: internship.reports.write
+      responses:
+        "200":
+          description: Informe firmado
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipReport"}}}
+        "400": {description: Falta nota oficial — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.reports.write"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: No está en borrador o falta revisión humana de IA — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/reports/{id}/actions/receive:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: receiveInternshipReport
+      summary: Acusar recibo (contraparte de quien firmó)
+      x-vt-policy: internship.reports.write
+      responses:
+        "200":
+          description: Informe recibido
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipReport"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.reports.write"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: No está firmado — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/reports/{id}/scores:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [internships]
+      operationId: listInternshipReportScores
+      summary: Puntajes de rúbrica de un informe
+      x-vt-policy: internship.view
+      responses:
+        "200":
+          description: Puntajes
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipReportScore"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.view"}
+        "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   # ─── M08 formación continua — controllers/training.controller.ts · modules/training/training.service.ts ───
   /training/gaps:
     post:
@@ -7089,6 +7357,12 @@ components:
     Forbidden.internship.students.manage:
       description: "Sin contexto, o rol distinto de gestor_institucional — VT_AUTH_FORBIDDEN / VT_CONTEXT_INVALID. Las inscripciones de estudiantes las administra el gestor institucional de una universidad (D25)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.internship.templates.manage:
+      description: "Sin contexto, o rol distinto de gestor_institucional — VT_AUTH_FORBIDDEN / VT_CONTEXT_INVALID. Las plantillas de informe las administra el gestor institucional de una universidad (D21, D25)."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.internship.reports.write:
+      description: "Sin contexto, o rol distinto de gestor_institucional / representante_empresarial — VT_AUTH_FORBIDDEN / VT_CONTEXT_INVALID. Escribir o firmar informes es de la universidad (nota oficial) o de la empresa anfitriona (insumo) (D20, D25)."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.knowledge.manage:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `knowledge.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -8074,6 +8348,63 @@ components:
           nullable: true
         status: {type: string, enum: [en_curso, completada, interrumpida]}
         closingNote: {type: string, nullable: true}
+    InternshipReportTemplate:
+      type: object
+      required: [id, organizationId, code, version, title, audience, reportKind, sections, includesAttendance, status]
+      properties:
+        id: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid}
+        organizationName: {type: string, nullable: true}
+        programId: {type: string, format: uuid, nullable: true}
+        code: {type: string}
+        version: {type: integer, minimum: 1}
+        title: {type: string}
+        audience: {type: string, enum: [empresa, universidad]}
+        reportKind: {type: string, enum: [parcial, final]}
+        sections: {type: array, items: {type: object}}
+        includesAttendance: {type: boolean}
+        status: {type: string, enum: [borrador, vigente, retirada]}
+        publishedAt: {type: string, format: date-time, nullable: true}
+        createdAt: {type: string, format: date-time}
+    InternshipRubricCriterion:
+      type: object
+      required: [id, templateId, code, label, weight, position]
+      properties:
+        id: {type: string, format: uuid}
+        templateId: {type: string, format: uuid}
+        code: {type: string}
+        label: {type: string}
+        descriptor: {type: string, nullable: true}
+        weight: {type: number}
+        position: {type: integer}
+    InternshipReport:
+      type: object
+      required: [id, assignmentId, templateId, authorOrganizationId, periodLabel, content, status, aiAssisted, humanReviewed]
+      properties:
+        id: {type: string, format: uuid}
+        assignmentId: {type: string, format: uuid}
+        templateId: {type: string, format: uuid}
+        authorOrganizationId: {type: string, format: uuid}
+        periodLabel: {type: string}
+        content: {type: object, additionalProperties: true}
+        attendedHours: {type: number, nullable: true, description: "D22: horas declaradas en el informe"}
+        finalGrade: {type: number, minimum: 1, maximum: 7, nullable: true, description: "D20: nota oficial de la universidad"}
+        status: {type: string, enum: [borrador, firmado, recibido]}
+        aiAssisted: {type: boolean}
+        humanReviewed: {type: boolean}
+        signedAt: {type: string, format: date-time, nullable: true}
+        receivedAt: {type: string, format: date-time, nullable: true}
+        createdAt: {type: string, format: date-time}
+    InternshipReportScore:
+      type: object
+      required: [reportId, criterionId, score]
+      properties:
+        reportId: {type: string, format: uuid}
+        criterionId: {type: string, format: uuid}
+        criterionLabel: {type: string, nullable: true}
+        criterionWeight: {type: number, nullable: true}
+        score: {type: number, minimum: 1, maximum: 7}
+        comment: {type: string, nullable: true}
     TrainingGap:
       type: object
       required:
