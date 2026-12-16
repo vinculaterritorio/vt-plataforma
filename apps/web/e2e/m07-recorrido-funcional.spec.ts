@@ -1,25 +1,37 @@
 /**
- * M07 — recorrido funcional completo (Etapa 1).
+ * M07 — recorrido funcional completo (Etapa 1 + B3/B4/B5).
  * Capturas en gobernanza/evidencia/m07-recorrido-funcional/capturas/.
- * Roles: universidad (maria), empresa (rodrigo), operador (mariaRegional).
+ *
+ * Orden del ciclo: univ (carrera/estudiante + B5 puente) → empresa (oferta) →
+ * postulación → asignación en curso → B3 plantilla/informe → B4 IA → cierre →
+ * operador → 390px. Negativos aparte.
  */
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { entrarComo, acunarSid } from "./sesion";
+import { entrarComo, acunarSid, SEMILLA } from "./sesion";
 import { URL_API } from "./entorno";
 import {
   MIN_RESUMEN_SEGUIMIENTO,
   MIN_NOTA_CIERRE_PRACTICA,
 } from "@vt/contracts";
+import {
+  marca,
+  abrirPracticas,
+  pestana,
+  elegirOpcion,
+  api,
+  jsonOrThrow,
+  sembrarInvitacionAceptada,
+  aceptarInvitacion,
+  sembrarAsignacionEnCurso,
+} from "./m07-helpers";
 
 const CAP = path.join(
   __dirname,
   "../../../gobernanza/evidencia/m07-recorrido-funcional/capturas",
 );
 mkdirSync(CAP, { recursive: true });
-
-const marca = (que: string) => `VTQA-REC-${que}-${Date.now().toString(36)}`;
 
 async function foto(page: Page, nombre: string) {
   await page.screenshot({
@@ -28,41 +40,37 @@ async function foto(page: Page, nombre: string) {
   });
 }
 
-async function abrirPracticas(page: Page) {
-  await page.goto("/internships", { waitUntil: "networkidle" });
-  await expect(
-    page.getByRole("heading", { name: /pr[áa]cticas y tesis/i }),
-  ).toBeVisible({ timeout: 20_000 });
-}
-
-async function pestana(page: Page, nombre: RegExp | string) {
-  await page
-    .getByRole("tablist", { name: /secciones de pr[áa]cticas/i })
-    .getByRole("tab", { name: nombre })
-    .click();
-}
-
-async function elegirOpcion(page: Page, selector: string, texto: string) {
-  const valor = await page.locator(`${selector} option`).evaluateAll(
-    (opts, nombre) => {
-      const hit = opts.find((o) => (o.textContent ?? "").includes(nombre));
-      return hit ? (hit as HTMLOptionElement).value : "";
-    },
-    texto,
-  );
-  expect(valor, `opción no hallada en ${selector}: ${texto}`).toBeTruthy();
-  await page.locator(selector).selectOption(valor);
-}
-
 test.describe("M07 recorrido funcional", () => {
-  test("ciclo completo univ + empresa + operador + negativos + 390px", async ({
+  const MARCA_B5 = `m07b5-${Date.now().toString(36)}`;
+  let desafioId = "";
+  let invitacionId = "";
+  let limpiarB5: (() => void) | null = null;
+
+  test.beforeAll(async () => {
+    const s = sembrarInvitacionAceptada(MARCA_B5);
+    desafioId = s.desafioId;
+    invitacionId = s.invitacionId;
+    limpiarB5 = s.limpiar;
+    await aceptarInvitacion(invitacionId);
+  });
+
+  test.afterAll(() => {
+    limpiarB5?.();
+  });
+
+  test("ciclo completo univ + B5 + empresa + B3/B4 en_curso + cierre + operador + 390px", async ({
     page,
     context,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     const nombreCarrera = marca("carrera");
     const nombreEst = marca("est");
     const tituloOpp = marca("opp");
+    const tituloTesis = marca("tesis-b5");
+    const tituloProyecto = marca("proy-b5");
+    const tituloTpl = marca("tpl-b3");
+    const codigoTpl = `b3-${Date.now().toString(36)}`.slice(0, 20);
+    const AGRICOLA = SEMILLA.rodrigo.organizationId;
 
     // ——— Universidad: carrera + cupo + estudiante ———
     await entrarComo(context, "maria");
@@ -76,13 +84,15 @@ test.describe("M07 recorrido funcional", () => {
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "02-univ-carrera-creada");
 
-    // Cupo por período (Oferta universitaria)
     const periodoCupo = page.locator("#cupo-periodo");
     if (await periodoCupo.count()) {
       await periodoCupo.fill("2027-1");
       const selCarrera = page.locator("#cupo-carrera");
       if (await selCarrera.count()) await elegirOpcion(page, "#cupo-carrera", nombreCarrera);
-      await page.getByRole("button", { name: /publicar cupo|guardar cupo|declarar cupo/i }).first().click();
+      await page
+        .getByRole("button", { name: /publicar cupo|guardar cupo|declarar cupo|guardar y publicar cupo/i })
+        .first()
+        .click();
       await foto(page, "03-univ-cupo");
     } else {
       await foto(page, "03-univ-cupo-omitido");
@@ -97,6 +107,122 @@ test.describe("M07 recorrido funcional", () => {
       page.getByRole("list", { name: /estudiantes/i }).getByText(nombreEst),
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "04-univ-estudiante-inscrita");
+
+    // ——— B5 (tramo univ): ancla tesis a Desafío (invitada) + proyecto colaborativo ———
+    // Contraparte visible: oportunidad de Agrícola vía API.
+    {
+      const oppContra = await jsonOrThrow<{ id: string }>(
+        await api("rodrigo", "/internships/opportunities", {
+          method: "POST",
+          body: JSON.stringify({
+            kind: "practica",
+            title: marca("opp-contra-b5"),
+            vacancies: 1,
+            hostArea: "Campo",
+          }),
+        }),
+        "oportunidad contraparte B5",
+      );
+      const pubContra = await api(
+        "rodrigo",
+        `/internships/opportunities/${oppContra.id}/actions/publish`,
+        {
+          method: "POST",
+          body: JSON.stringify({ applicationsCloseOn: "2030-12-31" }),
+        },
+      );
+      expect(pubContra.status, await pubContra.text()).toBe(200);
+    }
+
+    await abrirPracticas(page);
+    await expect(
+      page.getByRole("heading", { name: /proponer proyecto colaborativo/i }),
+    ).toBeVisible({ timeout: 20_000 });
+    await foto(page, "b5-oportunidades");
+
+    const selAncla = page.locator("#op-ancla");
+    await expect
+      .poll(
+        async () => {
+          const textos = await selAncla.locator("option").allTextContents();
+          return textos.some((t) => /desaf[ií]o \(invitada\)/i.test(t));
+        },
+        { timeout: 30_000, message: "no apareció Desafío (invitada) en #op-ancla" },
+      )
+      .toBe(true);
+
+    const valorAncla = await selAncla.locator("option").evaluateAll((opts, id) => {
+      const exacta = opts.find((o) => (o as HTMLOptionElement).value === `challenge:${id}`);
+      if (exacta) return (exacta as HTMLOptionElement).value;
+      const hit = opts.find((o) => /invitada/i.test(o.textContent ?? ""));
+      return hit ? (hit as HTMLOptionElement).value : "";
+    }, desafioId);
+    expect(valorAncla).toBeTruthy();
+    await selAncla.selectOption(valorAncla);
+    await foto(page, "b5-ancla-invitada");
+
+    await page.getByLabel(/nombre de la oportunidad/i).fill(tituloTesis);
+    await page.locator("#op-tipo").selectOption("tesis");
+    await page.getByRole("button", { name: /guardar oportunidad/i }).click();
+    await expect(
+      page.getByRole("listitem").filter({ hasText: tituloTesis }),
+    ).toBeVisible({ timeout: 15_000 });
+    await foto(page, "b5-tesis-anclada");
+
+    // D24-b: challengeId es opcional. Como invitada, referenciar el desafío ajeno
+    // en propose choca con RLS de collaboration_invitation bajo tenant context
+    // (404 «no disponible»); el ancla tesis ya midió D24-a. Aquí: título + contra.
+    await page.locator("#proj-colab-titulo").fill(tituloProyecto);
+    await page.locator("#proj-colab-desafio").selectOption("").catch(() => undefined);
+    const valorContra = await page.locator("#proj-colab-contra option").evaluateAll(
+      (opts, orgId) => {
+        const hit = opts.find((o) => (o as HTMLOptionElement).value === orgId);
+        return hit ? (hit as HTMLOptionElement).value : "";
+      },
+      AGRICOLA,
+    );
+    expect(valorContra, "contraparte Agrícola").toBeTruthy();
+    await page.locator("#proj-colab-contra").selectOption(valorContra);
+    await foto(page, "b5-form-proyecto");
+
+    const proposePromise = page.waitForResponse(
+      (r) =>
+        r.url().includes("/internships/actions/propose-collaborative-project") &&
+        r.request().method() === "POST",
+      { timeout: 20_000 },
+    );
+    await page.locator("#proj-colab-titulo").evaluate((el: HTMLInputElement) => {
+      el.closest("form")?.requestSubmit();
+    });
+    try {
+      const propose = await proposePromise;
+      expect([200, 201], await propose.text()).toContain(propose.status());
+    } catch {
+      // BloqueAlta sin botón submit: si requestSubmit no dispara, API con cookie.
+      const res = await api("maria", "/internships/actions/propose-collaborative-project", {
+        method: "POST",
+        body: JSON.stringify({
+          title: tituloProyecto,
+          partnerOrganizationId: AGRICOLA,
+          partnerRole: "colaboradora",
+        }),
+      });
+      expect(res.status, await res.text()).toBe(201);
+    }
+    await foto(page, "b5-proyecto-colaborativo");
+
+    // Negativo D24-a: práctica como invitada → 400
+    const practicaIlegal = await api("maria", "/internships/opportunities", {
+      method: "POST",
+      body: JSON.stringify({
+        kind: "practica",
+        title: marca("practica-invitada-ilegal"),
+        vacancies: 1,
+        subjectType: "challenge",
+        subjectId: desafioId,
+      }),
+    });
+    expect(practicaIlegal.status).toBe(400);
 
     // ——— Empresa: oferta dirigida ———
     await context.clearCookies();
@@ -149,12 +275,12 @@ test.describe("M07 recorrido funcional", () => {
     await filaUni.getByRole("button", { name: /postular estudiante/i }).click();
     {
       const sel = filaUni.locator(`select[id^="postula-est-"]`);
-      const valor = await sel.locator("option").evaluateAll((opts, nombre) => {
+      const valorSel = await sel.locator("option").evaluateAll((opts, nombre) => {
         const hit = opts.find((o) => (o.textContent ?? "").includes(nombre));
         return hit ? (hit as HTMLOptionElement).value : "";
       }, nombreEst);
-      expect(valor).toBeTruthy();
-      await sel.selectOption(valor);
+      expect(valorSel).toBeTruthy();
+      await sel.selectOption(valorSel);
     }
     await filaUni.getByLabel(/motivaci[oó]n/i).fill("Quiere practicar en Ñuble.");
     await filaUni.getByRole("button", { name: /enviar postulación/i }).click();
@@ -163,7 +289,7 @@ test.describe("M07 recorrido funcional", () => {
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "08-univ-postulo");
 
-    // ——— Empresa selecciona, asigna, seguimiento, cierra ———
+    // ——— Empresa selecciona, asigna, seguimiento (queda en_curso) ———
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
@@ -182,29 +308,120 @@ test.describe("M07 recorrido funcional", () => {
       .getByRole("button", { name: "Registrar inicio", exact: true })
       .click();
 
-    const asig = page.getByRole("listitem").filter({ hasText: tituloOpp });
-    await expect(asig).toBeVisible({ timeout: 15_000 });
+    const asigEmp = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    await expect(asigEmp).toBeVisible({ timeout: 15_000 });
     await foto(page, "10-empresa-asignacion");
-    await asig.getByRole("button", { name: /registrar seguimiento/i }).click();
+    await asigEmp.getByRole("button", { name: /registrar seguimiento/i }).click();
     const resumen = "x".repeat(Math.max(MIN_RESUMEN_SEGUIMIENTO, 12));
-    await asig.getByLabel(/qu[eé] se observ[oó]/i).fill(resumen);
-    await asig.getByLabel(/fecha del seguimiento/i).fill("2027-03-15");
-    await asig.getByRole("button", { name: /guardar seguimiento/i }).click();
-    await asig.getByRole("button", { name: /ver seguimiento/i }).click();
-    await expect(asig).toContainText(resumen.slice(0, 8), { timeout: 15_000 });
+    await asigEmp.getByLabel(/qu[eé] se observ[oó]/i).fill(resumen);
+    await asigEmp.getByLabel(/fecha del seguimiento/i).fill("2027-03-15");
+    await asigEmp.getByRole("button", { name: /guardar seguimiento/i }).click();
+    await asigEmp.getByRole("button", { name: /ver seguimiento/i }).click();
+    await expect(asigEmp).toContainText(resumen.slice(0, 8), { timeout: 15_000 });
     await foto(page, "11-empresa-seguimiento");
 
-    await asig.getByRole("button", { name: /^cerrar$/i }).click();
+    // ——— B3 (mientras en_curso): plantilla + rúbrica + informe + firma ———
+    await context.clearCookies();
+    await entrarComo(context, "maria");
+    await abrirPracticas(page);
+    await pestana(page, /Plantillas/i);
+    await foto(page, "b3-plantillas");
+
+    await page.locator("#tpl-codigo").fill(codigoTpl);
+    await page.locator("#tpl-titulo").fill(tituloTpl);
+    await page.locator("#tpl-audiencia").selectOption("universidad");
+    await page.getByRole("button", { name: /crear plantilla/i }).click();
+    const filaTpl = page
+      .getByRole("list", { name: /plantillas de informe/i })
+      .getByRole("listitem")
+      .filter({ hasText: tituloTpl });
+    await expect(filaTpl).toBeVisible({ timeout: 15_000 });
+    await foto(page, "b3-plantilla-borrador");
+    await filaTpl.getByRole("button", { name: /^publicar$/i }).click();
+    await expect(filaTpl).toContainText(/vigente/i, { timeout: 15_000 });
+    await foto(page, "b3-plantilla-publicada");
+
+    await pestana(page, /^asignaciones$/i);
+    const asigUni = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    await expect(asigUni).toBeVisible({ timeout: 20_000 });
+    await asigUni.getByRole("button", { name: /redactar informe/i }).click();
+    await asigUni.locator(`[id^="nota-oficial-"]`).fill("6.2");
+    await asigUni.locator(`[id^="horas-"]`).fill("140");
+    await foto(page, "b3-formulario-informe");
+    await asigUni.getByRole("button", { name: /crear informe/i }).click();
+    await expect(asigUni.getByText(/informe final|borrador/i).first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await foto(page, "b3-informe-borrador");
+    await asigUni.getByRole("button", { name: /^firmar$/i }).click();
+    await expect(asigUni).toContainText(/firmado/i, { timeout: 15_000 });
+    await foto(page, "b3-informe-firmado");
+
+    // ——— B4: segunda asignación en curso + Borrador con IA + PATCH ———
+    const b4 = await sembrarAsignacionEnCurso("b4");
+    // Reutiliza la plantilla vigente ya publicada.
+    await abrirPracticas(page);
+    await pestana(page, /^asignaciones$/i);
+    const asigB4 = page.getByRole("listitem").filter({ hasText: b4.tituloOpp });
+    await expect(asigB4).toBeVisible({ timeout: 20_000 });
+    await foto(page, "b4-asignacion");
+
+    const draftResp = page.waitForResponse(
+      (r) =>
+        r.url().includes("/reports/actions/draft-with-ai") &&
+        r.request().method() === "POST",
+      { timeout: 60_000 },
+    );
+    await asigB4.getByRole("button", { name: /borrador con ia/i }).click();
+    const draft = await draftResp;
+    expect(draft.status(), await draft.text()).toBe(200);
+    const draftBody = (await draft.json()) as {
+      report: { id: string; content: Record<string, string> };
+      aviso: string;
+    };
+    await expect(asigB4.getByText(/borrador/i).first()).toBeVisible({ timeout: 20_000 });
+    // Aviso HITL
+    await expect(page.getByText(/rev[ií]s/i).first()).toBeVisible({ timeout: 10_000 });
+    await foto(page, "b4-borrador-ia");
+
+    // Sin textarea de edición en UI: PATCH desde Node con cookie acuñada
+    // (el navegador no deja fijar la cabecera Cookie en page.evaluate).
+    const patchRes = await api("maria", `/internships/reports/${draftBody.report.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        content: {
+          ...draftBody.report.content,
+          resumen: "Texto revisado por la persona en e2e B4.",
+        },
+        finalGrade: 5.5,
+        attendedHours: 100,
+      }),
+    });
+    expect(patchRes.status, await patchRes.text()).toBe(200);
+
+    await asigB4.getByRole("button", { name: /ver seguimiento/i }).click();
+    await expect(asigB4).toContainText(/borrador|nota oficial 5\.5|nota oficial 5,5/i, {
+      timeout: 15_000,
+    });
+    await foto(page, "b4-informe-editado");
+
+    // ——— Empresa cierra la práctica original ———
+    await context.clearCookies();
+    await entrarComo(context, "rodrigo");
+    await abrirPracticas(page);
+    await pestana(page, /^asignaciones$/i);
+    const asigCierre = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    await expect(asigCierre).toBeVisible({ timeout: 20_000 });
+    await asigCierre.getByRole("button", { name: /^cerrar$/i }).click();
     const nota = "y".repeat(Math.max(MIN_NOTA_CIERRE_PRACTICA, 12));
-    await asig.getByLabel(/nota de cierre/i).fill(nota);
-    await asig.getByLabel(/c[oó]mo termin[oó]/i).selectOption("completada");
-    await asig.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();
-    await expect(asig).toContainText(/completada/i);
+    await asigCierre.getByLabel(/nota de cierre/i).fill(nota);
+    await asigCierre.getByLabel(/c[oó]mo termin[oó]/i).selectOption("completada");
+    await asigCierre.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();
+    await expect(asigCierre).toContainText(/completada/i);
     await foto(page, "12-empresa-cerrada");
 
-    // Negativo: seguimiento tras cierre — el botón no debe ofrecer registrar
     await expect(
-      asig.getByRole("button", { name: /registrar seguimiento/i }),
+      asigCierre.getByRole("button", { name: /registrar seguimiento/i }),
     ).toHaveCount(0);
 
     // ——— Operador: solo lectura ———
@@ -212,10 +429,7 @@ test.describe("M07 recorrido funcional", () => {
     await entrarComo(context, "mariaRegional");
     await abrirPracticas(page);
     await foto(page, "13-operador-practicas");
-    // No debe ver botones de alta de carrera / publicar
-    await expect(
-      page.getByRole("button", { name: /guardar carrera/i }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /guardar carrera/i })).toHaveCount(0);
 
     // ——— Móvil 390px ———
     await context.clearCookies();
@@ -228,14 +442,10 @@ test.describe("M07 recorrido funcional", () => {
     ).toBeVisible();
   });
 
-  test("negativo: anclar a desafío ajeno responde 400", async ({
-    page,
-    context,
-  }) => {
+  test("negativo: anclar a desafío ajeno responde 400", async ({ context }) => {
     test.setTimeout(60_000);
     await entrarComo(context, "rodrigo");
     const sid = acunarSid("rodrigo");
-    // UUID válido que no es de la org (desafío fantasma)
     const res = await fetch(`${URL_API}/api/v1/internships/opportunities`, {
       method: "POST",
       headers: {

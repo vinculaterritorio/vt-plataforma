@@ -1,6 +1,6 @@
 
-> vinculaterritorio@ e2e /agent/repos/vt-plataforma
-> node scripts/candado-suite.mjs e2e -- node scripts/e2e.mjs "e2e/m07-recorrido-funcional.spec.ts"
+> vinculaterritorio@ e2e /tmp/vt-b5-e2e
+> node scripts/candado-suite.mjs e2e -- node scripts/e2e.mjs "apps/web/e2e/m07-recorrido-funcional.spec.ts"
 
 ════ Suite de navegador (puertos y base propios) ════
   web  : http://localhost:3100
@@ -19,10 +19,10 @@
 entorno (e2e): LISTO
 
 ▸ base vt_e2e: se borra y se reconstruye desde db/migrations
-    119 migraciones aplicadas, con recibo
-    sembrada: 84 tablas, 119 recibos
+    123 migraciones aplicadas, con recibo
+    sembrada: 88 tablas, 123 recibos
 
-[WebServer] (node:324152) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (node:365517) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
 [WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
 [WebServer] [build] esta imagen NO declara de qué commit salió. Se construyó sin `--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. Ver scripts/desplegar-api.sh.
 [WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
@@ -34,12 +34,12 @@ entorno (e2e): LISTO
 
 Running 2 tests using 1 worker
 
-(node:324317) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:365702) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-  ✓  1 [chromium] › e2e/m07-recorrido-funcional.spec.ts:58:7 › M07 recorrido funcional › ciclo completo univ + empresa + operador + negativos + 390px (10.9s)
-  ✓  2 [chromium] › e2e/m07-recorrido-funcional.spec.ts:231:7 › M07 recorrido funcional › negativo: anclar a desafío ajeno responde 400 (432ms)
+  ✓  1 [chromium] › e2e/m07-recorrido-funcional.spec.ts:61:7 › M07 recorrido funcional › ciclo completo univ + B5 + empresa + B3/B4 en_curso + cierre + operador + 390px (19.3s)
+  ✓  2 [chromium] › e2e/m07-recorrido-funcional.spec.ts:445:7 › M07 recorrido funcional › negativo: anclar a desafío ajeno responde 400 (416ms)
 
-  2 passed (16.4s)
+  2 passed (25.5s)
 
 ════ e2e: Playwright salió con 0 ════
      Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
