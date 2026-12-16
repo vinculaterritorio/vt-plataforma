@@ -1109,18 +1109,19 @@ export const registrarAlumnoPorEmpresa = async (
       validacion("La fecha de término se escribe como aaaa-mm-dd.");
     }
 
-    let applicantOrgId = String(ctx.organizationId);
+    // 0111: quien da de alta es la org postulante. En canal C la empresa
+    // acompaña sin inventar matrícula universitaria (universityOrganizationId
+    // sólo queda como nota de vínculo mínimo para el informe).
     const univId = String(input.universityOrganizationId ?? "").trim();
+    let notaUniv = "";
     if (univId) {
       if (!ES_UUID.test(univId)) validacion("La universidad indicada no es válida.");
       const univ = rows(
-        await t.query(`SELECT id, kind FROM organization WHERE id = $1`, [univId]),
+        await t.query(`SELECT id, kind, legal_name FROM organization WHERE id = $1`, [univId]),
       )[0];
       if (!univ || String(univ.kind) !== "universidad") {
         validacion("La universidad indicada no es válida.");
       }
-      // No inventar inscripción; sólo anclar la postulación a esa univ si hay marco
-      // o mercado abierto. Sin marco y mercado cerrado → rechazo.
       if (!politicas.openMarketWithoutFramework) {
         const ok = await hayMarcoVigente(t, univId, String(ctx.organizationId));
         if (!ok) {
@@ -1130,36 +1131,54 @@ export const registrarAlumnoPorEmpresa = async (
           );
         }
       }
-      applicantOrgId = univId;
+      notaUniv = ` Universidad de referencia: ${univ.legal_name ?? univId}.`;
     }
+    const applicantOrgId = String(ctx.organizationId);
 
     const persona = rows(
       await t.query(`INSERT INTO person (full_name) VALUES ($1) RETURNING id`, [fullName]),
     )[0];
     const personId = String(persona!.id);
 
-    const app = rows(
+    // 0111: el alta nace como `postulada`; la selección es acto de quien publica.
+    // En canal C la empresa es ambas partes.
+    const appInsert = rows(
       await traducirRestricciones(
         () =>
           withIdentityContext(t, String(ctx.identityId ?? ""), (ti) =>
             ti.query(
               `INSERT INTO internship_application
                  (opportunity_id, applicant_person_id, applicant_organization_id,
-                  registered_by, motivation, status, selected_by, selected_at)
-               VALUES ($1, $2, $3, $4, $5, 'seleccionada', $4, now())
+                  registered_by, motivation)
+               VALUES ($1, $2, $3, $4, $5)
                RETURNING *`,
               [
                 opportunityId,
                 personId,
                 applicantOrgId,
                 ctx.identityId,
-                input.motivation?.trim() || "Registro directo por la empresa (canal C).",
+                (input.motivation?.trim() ||
+                  "Registro directo por la empresa (canal C).") + notaUniv,
               ],
             ),
           ),
         { internship_application_unica: { mensaje: MENSAJE_YA_POSTULASTE } },
       ),
     )[0];
+    const app = rows(
+      await withIdentityContext(t, String(ctx.identityId ?? ""), (ti) =>
+        ti.query(
+          `UPDATE internship_application
+              SET status = 'seleccionada', selected_by = $2, selected_at = now(),
+                  updated_at = now()
+            WHERE id = $1 RETURNING *`,
+          [appInsert!.id, ctx.identityId],
+        ),
+      ),
+    )[0];
+    if (!app) {
+      throw new DomainError(ErrorCodes.CONFLICT, "No se pudo seleccionar el registro directo.");
+    }
 
     const assignment = rows(
       await traducirRestricciones(
@@ -1168,7 +1187,7 @@ export const registrarAlumnoPorEmpresa = async (
             `INSERT INTO internship_assignment
                (application_id, starts_on, ends_on)
              VALUES ($1, $2, $3) RETURNING *`,
-            [app!.id, input.startsOn, input.endsOn || null],
+            [app.id, input.startsOn, input.endsOn || null],
           ),
         {
           internship_assignment_unica: {
@@ -1179,11 +1198,10 @@ export const registrarAlumnoPorEmpresa = async (
     )[0];
 
     await registrarEvento(t, ctx, {
-      eventType: "InternshipCompanyRegisteredStudent",
+      eventType: "InternshipAssigned",
       subjectType: "organization",
       subjectId: String(ctx.organizationId),
     });
-
     return {
       ...assignment,
       application_id: app!.id,
@@ -1197,23 +1215,23 @@ export const registrarAlumnoPorEmpresa = async (
 
 /**
  * #480 Modo A: la persona de la sesión solicita (flag allow_student_apply).
- * Usa la persona ligada a la identidad; la org activa es la que acompaña.
+ * Debe tener inscripción disponible en la universidad activa (D14 / 0141).
  */
 export const postularComoEstudiante = async (
   tx: Tx,
   ctx: RequestContext,
   opportunityId: string,
-  input: { motivation?: string },
+  input: { motivation?: string; enrollmentId?: string },
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const politicas = await leerPoliticas(t);
     if (!politicas.allowStudentApply) {
       throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_CANAL_ESTUDIANTE_APAGADO);
     }
-    if (!ctx.identityId || !ctx.organizationId) {
+    if (ctx.organizationKind !== "universidad" || !ctx.identityId || !ctx.organizationId) {
       throw new DomainError(
         ErrorCodes.AUTH_FORBIDDEN,
-        "Hay que entrar con una organización activa para solicitar una práctica.",
+        "La solicitud directa del estudiante se hace desde el contexto de su universidad.",
       );
     }
     const yo = rows(
@@ -1233,6 +1251,37 @@ export const postularComoEstudiante = async (
     }
     const postulante = String(yo.person_id);
 
+    // Inscripción propia (D14): la persona de la sesión, disponible, con consentimiento.
+    let enrollmentId = String(input.enrollmentId ?? "").trim();
+    if (enrollmentId && !ES_UUID.test(enrollmentId)) {
+      validacion("La inscripción indicada no es válida.");
+    }
+    const inscrita = rows(
+      await t.query(
+        enrollmentId
+          ? `SELECT id, person_id, organization_id, status, consent_recorded_at
+               FROM student_enrollment WHERE id = $1`
+          : `SELECT id, person_id, organization_id, status, consent_recorded_at
+               FROM student_enrollment
+              WHERE person_id = $1 AND organization_id = $2 AND status = 'disponible'
+                AND consent_recorded_at IS NOT NULL
+              ORDER BY created_at DESC LIMIT 1`,
+        enrollmentId ? [enrollmentId] : [postulante, ctx.organizationId],
+      ),
+    )[0];
+    if (
+      !inscrita ||
+      String(inscrita.person_id) !== postulante ||
+      String(inscrita.organization_id) !== ctx.organizationId ||
+      String(inscrita.status) !== "disponible" ||
+      !inscrita.consent_recorded_at
+    ) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Necesitas una inscripción disponible de tu universidad (con consentimiento) para solicitar.",
+      );
+    }
+
     const oportunidad = rows(
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
@@ -1245,14 +1294,9 @@ export const postularComoEstudiante = async (
       throw new DomainError(ErrorCodes.CONFLICT, `El plazo para postular cerró el ${cierre}.`);
     }
 
-    // Mercado/marco: si univ mira, el listado ya filtró; aquí la empresa publica
-    // y el estudiante postula — si require framework y hay framework_id, ok.
     if (oportunidad.framework_id) {
       await exigirMarcoSiDirigida(t, String(oportunidad.framework_id));
-    } else if (
-      !politicas.openMarketWithoutFramework &&
-      ctx.organizationKind === "universidad"
-    ) {
+    } else if (!politicas.openMarketWithoutFramework) {
       const ok = await hayMarcoVigente(
         t,
         String(ctx.organizationId),
