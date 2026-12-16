@@ -45,21 +45,23 @@
  * ESTANDAR_PRESENTACION.md §cifras — el resumen no debe ocupar la 1.ª pantalla.
  */
 @media (max-width: 640px) {
-  /* Tres por fila → a lo sumo dos renglones; la lista queda en el 1.er viewport. */
+  /* Una sola franja: la lista debe verse en el primer viewport. */
   .rejilla {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--vt-space-2xs, 4px);
-    margin-bottom: var(--vt-space-2xs, 4px);
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--vt-space-xs);
+    margin-bottom: var(--vt-space-xs);
+    overflow-x: auto;
   }
 
   .tarjeta {
+    flex: 1 1 0;
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
-    min-width: 0;
+    min-width: 3.25rem;
     max-width: none;
-    padding: 2px var(--vt-space-2xs, 4px);
+    padding: var(--vt-space-hair) var(--vt-space-xs);
   }
 
   .valor {
