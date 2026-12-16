@@ -65,11 +65,9 @@ Log: `/tmp/m07-e2e-final.log` · Playwright exit **0**.
 
 ### Puerta (dual)
 
-| Árbol | Commit | Exit | Fallos |
-|---|---|---|---|
 | Árbol | Medición | Resultado |
 |---|---|---|
-| Rama `343704a5` | `pnpm gate` completo | exit **2** · 2 fallos, ambos **0138** · `/tmp/gate-rama-m07-3.log` |
+| Rama `343704a5` (+ docs `98f78307`) | `pnpm gate` completo | exit **2** · 2 fallos, ambos **0138** · `/tmp/gate-rama-m07-3.log` |
 | `origin/main` `9ffefcac` | `node scripts/check-migraciones-rls.mjs` | exit **1** · mismo texto 0138 · `/tmp/rls-main.txt` |
 | Diff `rls-main` vs `rls-rama` | — | **vacío** (la rama no agrega fallos) |
 
