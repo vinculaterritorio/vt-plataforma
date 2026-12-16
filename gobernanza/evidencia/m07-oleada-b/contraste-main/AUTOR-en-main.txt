@@ -1,0 +1,2 @@
+0 commits nuevos que revisar (la rama no adelanta a origin/main).
+MAIN_AUTOR_EXIT:0

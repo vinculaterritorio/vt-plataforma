@@ -1,29 +1,37 @@
-# PR B2 — Postulación institucional (Oleada B)
+# M07 Oleada B · B2 — postulación institucional (estudiantes + apply)
 
 **Rama:** `cursor/m07-oleada-b2-postulacion-6511`  
-**Base:** `cursor/m07-oleada-b1-oferta-6511` (apilada)
+**Base:** `cursor/m07-oleada-b1-oferta-6511` (apilada)  
+**Tip medido:** ver commit de este cuerpo  
 
-## Resumen
+## Orden de merge
 
-Universidad inscribe estudiantes con consentimiento y postula en su nombre (`enrollmentId`). Empresa recibe 403 al postular. Migraciones **0131–0132** (tras renumerar; **0128** queda para D13).
+Tras **#473**, **D13 (0128)** y **B1 (0129–0130)** en `main`, entonces B2 (0131–0132).
 
-## Criterios
+## Tabla de verificaciones
+
+| Comando | Resultado | Evidencia |
+|---|---|---|
+| `pnpm docs:check` | REVIEWABLE · **api_fuera_de_openapi=0** · Fallos duros 0 | `b2/DOCS_CHECK.txt` |
+| OpenAPI B1+B2 | paths `programs`/`supply`/`students`/`applications`/… en contrato | docs:check |
+| `pnpm gate` (`TABLAS_ESPERADAS=84`) | **EXIT 1** · 1 rojo · 118 migs · 84 tablas · 59 SQL · web 160/2605 · API 221/3285 | `b2/GATE-tip.log` |
+| `pnpm e2e e2e/m07-oleada-b.spec.ts` | **2/2 passed** | `b2/E2E-m07.log` |
+
+## Rojos del gate
+
+| Rojo | Causa | ¿En main? |
+|---|---|---|
+| `autor que despliega` | Mismos 4 commits `cursoragent@cursor.com` de Oleada A (#473), heredados vía B1 | **No** en `origin/main`. **Sí** en rama #473. `contraste-main/` |
+
+## Criterios B2
 
 | Criterio | Estado |
 |---|---|
-| Inscripción + consentimiento (D14 A / D19) | CUMPLE |
-| Postula la universidad; empresa 403 | CUMPLE |
-| OpenAPI `students` + `enrollmentId` | CUMPLE |
-| RLS / SQL m07-estudiantes / quien-ve / cada-parte | CUMPLE |
-| e2e ciclo B1+B2 + 403 empresa | **2/2** · `b2/E2E-m07.log` |
+| Inscribe + consentimiento | CUMPLE (e2e) |
+| Postula univ.; empresa 403 | CUMPLE (e2e) |
+| OpenAPI students/enrollmentId | CUMPLE (docs:check=0) |
 
-## Migraciones
+## Notas
 
-- `0131_la_universidad_registra_a_su_estudiante_con_consentimiento.sql`
-- `0132_postula_la_universidad_por_su_estudiante.sql`
-- Hueco intencional en **0128** → `cursor/m07-d13-rls-participante`
-
-## Notas de integración
-
-- Trae merge de B1 con Oleada A (#473) ya resuelto.
-- No force-push. Apilar tras merge de B1 a main.
+- Migraciones **0131–0132**; **0128** reservada a D13.
+- No force-push. No merge a main desde este agente.
