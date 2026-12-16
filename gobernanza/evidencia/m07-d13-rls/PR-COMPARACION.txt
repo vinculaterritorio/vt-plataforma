@@ -5,7 +5,7 @@ Comparación:
 https://github.com/vinculaterritorio/vt-plataforma/compare/main...cursor/m07-d13-rls-participante?expand=1
 
 Rama: cursor/m07-d13-rls-participante
-HEAD: 1357a396f497bb9fd22540efe1f4ce23802da247
+HEAD: c5870c4bf118cb72cc96f8e49e7d46cac91f328d
 Base: main (470e6e15)
 Autor: VinculaTerritorio <vinculaterritorio@gmail.com>
 
@@ -36,7 +36,7 @@ Sin escritura al participante. Sin ampliar a otras tablas.
 ## Evidencia
 
 - Hallazgo: D13 / M07
-- SHA: `1357a396f497bb9fd22540efe1f4ce23802da247`
+- SHA: `c5870c4bf118cb72cc96f8e49e7d46cac91f328d`
 - Fecha: 2026-12-16
 - Comandos:
   ```
