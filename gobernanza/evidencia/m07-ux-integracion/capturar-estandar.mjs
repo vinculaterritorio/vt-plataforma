@@ -70,7 +70,14 @@ async function nombresLegiblesEnBd() {
       const nombre = NOMBRES_LEGIBLES[i % NOMBRES_LEGIBLES.length];
       i += 1;
       if (/^Carrera\s/i.test(String(r.name)) || /B[0-9]|mx[a-z0-9]+/i.test(String(r.name))) {
-        await c.query(`UPDATE academic_program SET name = $2 WHERE id = $1`, [r.id, nombre]);
+        try {
+          await c.query(`UPDATE academic_program SET name = $2 WHERE id = $1`, [
+            r.id,
+            nombre,
+          ]);
+        } catch {
+          /* nombre ya tomado: no aborta el resto de la semilla */
+        }
       }
     }
     // Plantillas y personas de prueba → nombres realistas (nada de «B4 IA»).
@@ -81,34 +88,44 @@ async function nombresLegiblesEnBd() {
         ORDER BY created_at NULLS LAST, title, version`,
       [MARIA.organizationId],
     );
-    const TITULOS_REALISTAS = {
-      "universidad|final": "Informe final de práctica · universidad",
-      "universidad|parcial": "Informe parcial de práctica · universidad",
-      "empresa|final": "Informe final de práctica · empresa",
-      "empresa|parcial": "Informe parcial de práctica · empresa",
-    };
-    const usados = new Map();
+    // Títulos únicos y legibles — sin «· 2 · v1» ni «· versión N».
+    const TITULOS_UNICOS = [
+      "Informe final de práctica",
+      "Informe final con rúbrica de desempeño",
+      "Informe de cierre académico",
+      "Informe de seguimiento académico",
+      "Informe final de práctica profesional",
+      "Plantilla auxiliar de práctica",
+      "Informe parcial de práctica",
+      "Borrador de informe final",
+    ];
     let renombradas = 0;
-    for (const t of plantillas.rows) {
-      const audiencia = t.audience === "empresa" ? "empresa" : "universidad";
-      const tipo = t.report_kind === "parcial" ? "parcial" : "final";
-      const base =
-        TITULOS_REALISTAS[`${audiencia}|${tipo}`] ??
-        `Informe ${tipo} de práctica · ${audiencia}`;
-      const n = (usados.get(base) ?? 0) + 1;
-      usados.set(base, n);
-      const sucio =
-        /B4|b4-ia|Informe B4|universidad \(\d+\)|empresa \(\d+\)/i.test(
-          String(t.title),
-        ) || n > 1;
-      if (!sucio && String(t.title) === base) continue;
-      const nuevo = n === 1 ? base : `${base} · versión ${t.version ?? n}`;
+    for (let ti = 0; ti < plantillas.rows.length; ti += 1) {
+      const t = plantillas.rows[ti];
+      const nuevo = TITULOS_UNICOS[ti] ?? `Plantilla de práctica ${ti + 1}`;
+      if (String(t.title) === nuevo) continue;
       await c.query(`UPDATE internship_report_template SET title = $2 WHERE id = $1`, [
         t.id,
         nuevo,
       ]);
       renombradas += 1;
     }
+    await c.query(
+      `UPDATE internship_report_template
+          SET sections = $2::jsonb
+        WHERE organization_id = $1
+          AND status = 'vigente'
+          AND audience = 'universidad'
+          AND report_kind = 'final'`,
+      [
+        MARIA.organizationId,
+        JSON.stringify([
+          { code: "actividades", title: "Actividades realizadas" },
+          { code: "aprendizajes", title: "Aprendizajes" },
+          { code: "evaluacion", title: "Evaluación del desempeño" },
+        ]),
+      ],
+    );
     // Personas con nombres de arnés («b4-ia Estudiante…») → nombres reales.
     const { rows: personas } = await c.query(
       `SELECT id, full_name FROM person
@@ -182,11 +199,28 @@ function acunarSid(quien) {
 }
 
 async function shot(page, name) {
+  await ocultarIndicadorN(page);
   const dest = path.join(OUT, `${name}.png`);
   const art = path.join(ART, `m07-${name}.png`);
   await page.screenshot({ path: dest, fullPage: false });
   copyFileSync(dest, art);
   console.log("ok", name);
+}
+
+/** Oculta el badge «N» de Next.js en capturas sin tocar la app. */
+async function ocultarIndicadorN(page) {
+  await page.addStyleTag({
+    content: `
+      [data-nextjs-dev-tools-button],
+      nextjs-portal,
+      #__next-build-watcher,
+      button[aria-label*="Next.js"],
+      button[aria-label*="next.js"] {
+        display: none !important;
+        visibility: hidden !important;
+      }
+    `,
+  });
 }
 
 async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas390) {
@@ -199,6 +233,7 @@ async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas
   const page = await context.newPage();
 
   await page.goto("/needs", { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await ocultarIndicadorN(page);
   await page.waitForTimeout(1000);
   await shot(page, `${prefijo}-needs-escritorio`);
 
@@ -209,6 +244,7 @@ async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas
     await grupo.getByRole("button", { name: re }).click();
     await page.waitForTimeout(800);
     // Incluye el botón de alta bajo la tabla (mismo patrón que Estudiantes).
+    await ocultarIndicadorN(page);
     const dest = path.join(OUT, `${prefijo}-${name}-escritorio.png`);
     const art = path.join(ART, `m07-${prefijo}-${name}-escritorio.png`);
     await page.screenshot({ path: dest, fullPage: true });
@@ -293,6 +329,7 @@ async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas
     if (await btn.count()) {
       await btn.scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
+      await ocultarIndicadorN(page);
       const dest = path.join(OUT, `${prefijo}-plantillas-boton-nueva.png`);
       const art = path.join(ART, `m07-${prefijo}-plantillas-boton-nueva.png`);
       await page.screenshot({ path: dest, fullPage: false });

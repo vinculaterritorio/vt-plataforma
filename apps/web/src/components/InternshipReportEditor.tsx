@@ -458,7 +458,12 @@ export function InternshipReportEditor({
             como estaba.
           </p>
           {propuesta.map((s) => (
-            <div key={s.code} className={styles.propuestaIaSeccion}>
+            <div
+              key={s.code}
+              className={styles.propuestaIaSeccion}
+              data-testid={`informe-ia-seccion-${s.code}`}
+              data-seccion={s.code}
+            >
               <strong>{s.title}</strong>
               <p className={styles.propuestaIaTexto}>{s.draft}</p>
             </div>

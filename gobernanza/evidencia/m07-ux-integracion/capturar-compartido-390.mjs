@@ -1,0 +1,153 @@
+/**
+ * Capturas 390 px de pantallas compartidas (Needs/Projects/Challenges/Agreements)
+ * y operador en /internships — antes/después del padding del Shell.
+ * Oculta el indicador «N» de Next.js sólo en la captura.
+ */
+import { execFileSync } from "node:child_process";
+import { mkdirSync, copyFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const requireFromWeb = createRequire(path.join(ROOT, "apps/web/package.json"));
+const { chromium } = requireFromWeb("@playwright/test");
+
+const OUT_DESPUES = path.join(
+  ROOT,
+  "gobernanza/evidencia/m07-ux-integracion/despues-compartido",
+);
+const OUT_OPER = path.join(ROOT, "gobernanza/evidencia/m07-ux-integracion/despues");
+const ART = "/opt/cursor/artifacts";
+mkdirSync(OUT_DESPUES, { recursive: true });
+mkdirSync(OUT_OPER, { recursive: true });
+mkdirSync(ART, { recursive: true });
+
+const WEB = process.env.URL_WEB || "http://127.0.0.1:3000";
+const APPS_API = path.join(ROOT, "apps/api");
+
+const MARIA = {
+  identityId: "00000000-0000-4000-8000-000000000031",
+  organizationId: "00000000-0000-4000-8000-000000000001",
+  role: "gestor_institucional",
+};
+
+/** Gestor regional en Secretaría Técnica (vista de lectura). */
+const OPERADOR = {
+  identityId: "00000000-0000-4000-8000-000000000031",
+  organizationId: "00000000-0000-4000-8000-000000000002",
+  role: "gestor_regional",
+};
+
+function acunarSid(quien) {
+  const out = execFileSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "src/tools/acunar-sesion.cli.ts",
+      quien.identityId,
+      quien.organizationId,
+      quien.role,
+    ],
+    {
+      cwd: APPS_API,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env },
+    },
+  );
+  const sid = out.trim().split("\n").pop()?.trim() ?? "";
+  if (!/^[0-9a-f]{64}$/.test(sid)) throw new Error(`sid inválido: ${out}`);
+  return sid;
+}
+
+async function ocultarIndicadorN(page) {
+  await page.addStyleTag({
+    content: `
+      [data-nextjs-dev-tools-button],
+      nextjs-portal,
+      #__next-build-watcher,
+      button[aria-label*="Next.js"],
+      button[aria-label*="next.js"] {
+        display: none !important;
+        visibility: hidden !important;
+      }
+    `,
+  });
+}
+
+async function shot(page, dir, name) {
+  await ocultarIndicadorN(page);
+  const dest = path.join(dir, `${name}.png`);
+  const art = path.join(ART, `m07-${name}.png`);
+  await page.screenshot({ path: dest, fullPage: false });
+  copyFileSync(dest, art);
+  console.log("ok", name);
+}
+
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--disable-dev-shm-usage"],
+});
+
+{
+  const sid = acunarSid(MARIA);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    baseURL: WEB,
+  });
+  await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
+  const page = await context.newPage();
+  for (const [name, ruta] of [
+    ["needs-390", "/needs"],
+    ["projects-390", "/projects"],
+    ["challenges-390", "/challenges"],
+    ["agreements-390", "/agreements"],
+  ]) {
+    await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    await page.waitForTimeout(900);
+    await shot(page, OUT_DESPUES, name);
+  }
+  await context.close();
+}
+
+{
+  let sid;
+  try {
+    sid = acunarSid(OPERADOR);
+  } catch (e) {
+    console.warn("operador no acuñable:", e instanceof Error ? e.message : e);
+    sid = null;
+  }
+  if (sid) {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      baseURL: WEB,
+    });
+    await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
+    const page = await context.newPage();
+    await page.goto("/internships", { waitUntil: "domcontentloaded", timeout: 60_000 });
+    await page.waitForTimeout(1000);
+    await shot(page, OUT_OPER, "operador-oportunidades-escritorio");
+    const texto = await page.locator("main").innerText();
+    if (/\+\s*Solicitar una práctica/i.test(texto)) {
+      console.error("FALLO: operador aún muestra «+ Solicitar una práctica»");
+      process.exitCode = 1;
+    } else {
+      console.log("operador sin Solicitar: OK");
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    await shot(page, OUT_OPER, "operador-oportunidades-390");
+    await context.close();
+  }
+}
+
+await browser.close();
+console.log(
+  "antes-compartido existe:",
+  existsSync(path.join(ROOT, "gobernanza/evidencia/m07-ux-integracion/antes-compartido/needs-390.png")),
+);
+console.log("listo capturas compartido/operador");

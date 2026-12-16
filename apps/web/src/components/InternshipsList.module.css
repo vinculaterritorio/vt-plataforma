@@ -18,7 +18,16 @@
   background: var(--vt-sem-bg-sunken);
 }
 
+/* Título y línea secundaria apilados (evita «títuloDescripción» pegados). */
+.celdaTitulo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
 .tituloFila {
+  display: block;
   font-weight: 600;
   color: var(--vt-sem-text-primary);
   overflow-wrap: break-word;
@@ -101,8 +110,10 @@
 }
 
 .fundamento {
-  font-size: var(--vt-type-ui);
+  display: block;
+  font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-secondary);
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 

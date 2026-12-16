@@ -636,8 +636,11 @@ export function InternshipsList({
                 {plantillas.map((t) => (
                   <tr key={t.id} data-testid={`tpl-${t.id}`}>
                     <td data-label="Título">
-                      <span className={styles.tituloFila}>
-                        {t.title} · v{t.version}
+                      <span className={styles.celdaTitulo}>
+                        <span className={styles.tituloFila}>{t.title}</span>
+                        {t.version > 1 ? (
+                          <span className={styles.fundamento}>Versión {t.version}</span>
+                        ) : null}
                       </span>
                     </td>
                     <td data-label="Audiencia">
@@ -1851,10 +1854,14 @@ export function InternshipsList({
                   data-testid={`op-${o.id}`}
                 >
                   <td data-label="Título">
-                    <span className={styles.tituloFila}>{o.title}</span>
-                    {o.description && (
-                      <span className={styles.fundamento}>{o.description}</span>
-                    )}
+                    {/* Título + descripción en columna (mismo patrón que Necesidades:
+                        línea primaria y secundaria, nunca pegadas en línea). */}
+                    <span className={styles.celdaTitulo}>
+                      <span className={styles.tituloFila}>{o.title}</span>
+                      {o.description?.trim() ? (
+                        <span className={styles.fundamento}>{o.description.trim()}</span>
+                      ) : null}
+                    </span>
                   </td>
                   <td data-label="Organización" className={listStyles.organizacion}>
                     {o.organizationName}
@@ -2264,7 +2271,8 @@ export function InternshipsList({
         </>
       )}
 
-      {pestana === 'oportunidades' && !esUniversidad && !esEmpresa && (
+      {/* Canal A (persona postula): no aplica a operador/estado, cuya vista es de lectura. */}
+      {pestana === 'oportunidades' && !esUniversidad && !esEmpresa && !soloLectura && (
         <>
           <div className={styles.toolbar}>
             <Button

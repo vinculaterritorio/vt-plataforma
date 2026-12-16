@@ -17,7 +17,8 @@ describe("informes-ia · prosa de borrador", () => {
   ];
   const nombres = {
     persona: "Camila Soto Rojas",
-    organizacion: "Universidad Adventista de Chile",
+    // Organización de acogida (empresa), no el tenant universidad.
+    organizacion: "Agrícola Las Vegas Ltda.",
   };
 
   it("detecta el prompt al modelo", () => {
@@ -51,15 +52,24 @@ describe("informes-ia · prosa de borrador", () => {
     ).toBe(false);
   });
 
-  it("rematerializarMarcadores sustituye [persona] y [organización] por nombres del tenant", () => {
+  it("rematerializarMarcadores sustituye [persona] y [organización] de acogida", () => {
     const out = rematerializarMarcadores(
       "[persona] avanzó el plan con [organización] en el período.",
       nombres,
     );
     expect(out).toBe(
-      "Camila Soto Rojas avanzó el plan con Universidad Adventista de Chile en el período.",
+      "Camila Soto Rojas avanzó el plan con Agrícola Las Vegas Ltda. en el período.",
     );
     expect(out.includes("[")).toBe(false);
+  });
+
+  it("no sustituye [organización] si no hay nombre de acogida resuelto", () => {
+    const out = rematerializarMarcadores(
+      "[persona] avanzó el plan con [organización].",
+      { persona: "Camila Soto Rojas", organizacion: "" },
+    );
+    expect(out).toContain("Camila Soto Rojas");
+    expect(out).toContain("[organización]");
   });
 
   it("falla (error) si la propuesta es el prompt o queda con marcadores desconocidos", () => {
@@ -116,12 +126,32 @@ describe("informes-ia · prosa de borrador", () => {
     expect(drafts).toHaveLength(2);
     for (const d of drafts) {
       expect(d.draft).toContain("Camila Soto Rojas");
-      expect(d.draft).toContain("Universidad Adventista de Chile");
+      expect(d.draft).toContain("Agrícola Las Vegas Ltda.");
+      expect(d.draft).not.toContain("Universidad Adventista de Chile");
       expect(d.draft.includes("[") || d.draft.includes("]")).toBe(false);
       expect(d.draft).not.toMatch(/Secciones pedidas/i);
       expect(d.draft).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     }
     expect(drafts[1]!.draft).toMatch(/horas/i);
+  });
+
+  it("rechaza propuesta con secciones de texto idéntico", () => {
+    expect(() =>
+      mapearSugerenciasABorradores(
+        [
+          { code: "actividades", title: "Actividades realizadas" },
+          { code: "aprendizajes", title: "Aprendizajes" },
+          { code: "evaluacion", title: "Evaluación del desempeño" },
+        ],
+        [
+          { text: "Camila Soto Rojas registró avances del plan con Agrícola Las Vegas Ltda. durante el período." },
+          { text: "Camila Soto Rojas registró avances del plan con Agrícola Las Vegas Ltda. durante el período." },
+          { text: "Otro texto suficientemente largo para la evaluación del desempeño en el período." },
+        ],
+        "",
+        nombres,
+      ),
+    ).toThrow(DomainError);
   });
 
   it("conserva prosa útil del proveedor cuando ya es usable", () => {

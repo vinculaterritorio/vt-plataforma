@@ -56,10 +56,12 @@ export const sinIdentidades = (texto: string): string => {
       i += 1;
     }
   }
-  return out
-    .join("")
-    .replace(/\b(UnACh|UBB|Agricola|Agrícola|Universidad|Empresa)\b/gi, "[organización]")
-    .trim();
+  // No colapsa nombres de organización a un solo [organización]: UnACh (universidad)
+  // y Agrícola (acogida) conviven en el mismo seguimiento. Un marcador único no se
+  // puede rematerializar con certeza (criterio: usar la org correcta o no sustituir).
+  // Las personas sí van a [persona]; el mock/modelo puede emitir [organización] para
+  // la acogida, que se rematerializa aparte con el publicador de la oportunidad.
+  return out.join("").trim();
 };
 
 /** Última descripción enviada al modelo (sólo suites: VT_ARNES_DE_PRUEBAS). */
@@ -79,7 +81,11 @@ export type BorradorPorSeccion = {
 export type NombresDelTenant = {
   /** Nombre de la persona en práctica, ya visible en pantalla. */
   persona: string;
-  /** Nombre de la organización del contexto (tenant), ya visible en pantalla. */
+  /**
+   * Organización de acogida (quien publicó la oportunidad), no el tenant que
+   * pide el borrador. Si no se puede resolver con certeza, queda vacío y el
+   * marcador [organización] no se sustituye.
+   */
   organizacion: string;
 };
 
@@ -116,12 +122,14 @@ export const rematerializarMarcadores = (
   texto: string,
   nombres: NombresDelTenant,
 ): string => {
-  const persona = String(nombres.persona ?? "").trim() || "quien realiza la práctica";
-  const organizacion =
-    String(nombres.organizacion ?? "").trim() || "la organización de acogida";
-  return String(texto ?? "")
-    .replace(/\[persona\]/gi, persona)
-    .replace(/\[organizaci[oó]n\]/gi, organizacion);
+  let out = String(texto ?? "");
+  const persona = String(nombres.persona ?? "").trim();
+  const organizacion = String(nombres.organizacion ?? "").trim();
+  // Sólo sustituye lo que se conoce con certeza; si no hay nombre, deja el marcador
+  // (esBorradorUsable lo rechazará o la persona redactará a mano).
+  if (persona) out = out.replace(/\[persona\]/gi, persona);
+  if (organizacion) out = out.replace(/\[organizaci[oó]n\]/gi, organizacion);
+  return out;
 };
 
 /**
@@ -166,9 +174,10 @@ export const mapearSugerenciasABorradores = (
     throw new DomainError(ErrorCodes.AI_PROVIDER_UNAVAILABLE, MENSAJE_PROPUESTA_NO_USABLE);
   }
   const drafts: BorradorPorSeccion[] = [];
+  const vistos = new Set<string>();
   for (let i = 0; i < secciones.length; i += 1) {
     const s = secciones[i]!;
-    // Anonimización sólo hacia el modelo; al volver, nombres del tenant.
+    // Anonimización sólo hacia el modelo; al volver, nombres visibles del tenant.
     const draft = rematerializarMarcadores(
       String(suggestions[i]?.text ?? "").trim(),
       nombres,
@@ -176,6 +185,11 @@ export const mapearSugerenciasABorradores = (
     if (!esBorradorUsable(draft)) {
       throw new DomainError(ErrorCodes.AI_PROVIDER_UNAVAILABLE, MENSAJE_PROPUESTA_NO_USABLE);
     }
+    const clave = draft.toLowerCase();
+    if (vistos.has(clave)) {
+      throw new DomainError(ErrorCodes.AI_PROVIDER_UNAVAILABLE, MENSAJE_PROPUESTA_NO_USABLE);
+    }
+    vistos.add(clave);
     drafts.push({ code: s.code, title: s.title, draft });
   }
   return drafts;
@@ -195,13 +209,14 @@ export const prepararContextoBorrador = async (
       await t.query(
         `SELECT asg.id, asg.status,
                 p.full_name AS applicant_name,
-                org.legal_name AS organization_name
+                acogida.legal_name AS host_organization_name
            FROM internship_assignment asg
            JOIN internship_application a ON a.id = asg.application_id
+           JOIN internship_opportunity o ON o.id = a.opportunity_id
            JOIN person p ON p.id = a.applicant_person_id
-           JOIN organization org ON org.id = $2
+           JOIN organization acogida ON acogida.id = o.organization_id
           WHERE asg.id = $1`,
-        [assignmentId, ctx.organizationId],
+        [assignmentId],
       ),
     )[0];
     if (!asg) return noEncontrado("Esa asignación");
@@ -211,9 +226,10 @@ export const prepararContextoBorrador = async (
         "El borrador con IA se pide mientras la práctica está en curso.",
       );
     }
+    // [organización] = empresa/institución de acogida (publicadora), no el tenant peticionario.
     const nombres: NombresDelTenant = {
       persona: String(asg.applicant_name ?? "").trim(),
-      organizacion: String(asg.organization_name ?? "").trim(),
+      organizacion: String(asg.host_organization_name ?? "").trim(),
     };
 
     const templateId = String(input.templateId ?? "");

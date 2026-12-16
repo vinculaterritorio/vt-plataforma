@@ -47,37 +47,112 @@ async function sembrarNombresRealistas() {
       `ALTER TABLE internship_report_template DISABLE TRIGGER internship_report_template_vigente_inmutable`,
     );
     await c.query(
+      `ALTER TABLE internship_report DISABLE TRIGGER internship_report_cada_parte`,
+    );
+    await c.query(
       `UPDATE person SET full_name = 'Camila Soto Rojas'
-        WHERE full_name ~* 'b4-ia|Estudiante Borrador'`,
+        WHERE full_name ~* 'b4-ia|Estudiante Borrador|b3-informe'`,
     );
     await c.query(
       `UPDATE internship_opportunity
-          SET title = 'Práctica profesional en laboratorio de suelos'
-        WHERE title ~* 'B4 IA|Práctica B4'`,
+          SET title = CASE
+            WHEN title ~* 'B4 IA|Práctica B4|laboratorio' THEN 'Práctica profesional en laboratorio de suelos'
+            WHEN title ~* 'fruta|calidad' THEN 'Práctica en control de calidad de fruta'
+            WHEN title ~* 'logística|packing' THEN 'Práctica en logística de packing'
+            ELSE title
+          END,
+          description = CASE
+            WHEN title ~* 'laboratorio|B4' THEN 'Apoyo al muestreo y análisis de suelos en campo y laboratorio.'
+            WHEN title ~* 'fruta|calidad' THEN 'Apoyo en muestreo y registro de calidad de fruta fresca.'
+            WHEN title ~* 'logística|packing' THEN 'Apoyo al control de despachos y trazabilidad en packing.'
+            ELSE description
+          END`,
     );
+    // Títulos únicos y legibles — sin «· 2 · v1» ni «rev. N».
+    const TITULOS = [
+      "Informe final de práctica",
+      "Informe final con rúbrica de desempeño",
+      "Informe de cierre académico",
+      "Informe de seguimiento académico",
+      "Informe final de práctica profesional",
+      "Plantilla auxiliar de práctica",
+      "Informe parcial de práctica",
+      "Borrador de informe final",
+    ];
+    const { rows: plantillas } = await c.query(
+      `SELECT id FROM internship_report_template
+        WHERE organization_id = $1
+        ORDER BY created_at, id`,
+      [MARIA.organizationId],
+    );
+    for (let i = 0; i < plantillas.length; i += 1) {
+      await c.query(`UPDATE internship_report_template SET title = $2 WHERE id = $1`, [
+        plantillas[i].id,
+        TITULOS[i] ?? `Plantilla de práctica ${i + 1}`,
+      ]);
+    }
+    // Plantilla de tres secciones (Actividades / Aprendizajes / Evaluación).
     await c.query(
       `UPDATE internship_report_template
-          SET title = CASE
-            WHEN audience = 'empresa' AND report_kind = 'parcial'
-              THEN 'Informe parcial de práctica · empresa'
-            WHEN audience = 'empresa'
-              THEN 'Informe final de práctica · empresa'
-            WHEN report_kind = 'parcial'
-              THEN 'Informe parcial de práctica · universidad'
-            ELSE 'Informe final de práctica · universidad'
-          END
+          SET sections = $2::jsonb
         WHERE organization_id = $1
-          AND title ~* 'B4|universidad \\(|empresa \\(|Informe B4'`,
+          AND status = 'vigente'
+          AND audience = 'universidad'
+          AND report_kind = 'final'`,
+      [
+        MARIA.organizationId,
+        JSON.stringify([
+          { code: "actividades", title: "Actividades realizadas" },
+          { code: "aprendizajes", title: "Aprendizajes" },
+          { code: "evaluacion", title: "Evaluación del desempeño" },
+        ]),
+      ],
+    );
+    // Un solo firmado coherente con Camila (el disparador impide UPDATE en firmado).
+    await c.query(
+      `DELETE FROM internship_report_score
+        WHERE report_id IN (
+          SELECT id FROM internship_report
+           WHERE status = 'firmado' AND author_organization_id = $1
+           ORDER BY signed_at NULLS LAST, created_at OFFSET 1
+        )`,
       [MARIA.organizationId],
     );
     await c.query(
-      `WITH d AS (
-         SELECT id, ROW_NUMBER() OVER (PARTITION BY title ORDER BY created_at, id) AS n
-           FROM internship_report_template
-       )
-       UPDATE internship_report_template t
-          SET title = t.title || ' · ' || d.n
-         FROM d WHERE t.id = d.id AND d.n > 1`,
+      `DELETE FROM internship_report
+        WHERE id IN (
+          SELECT id FROM internship_report
+           WHERE status = 'firmado' AND author_organization_id = $1
+           ORDER BY signed_at NULLS LAST, created_at OFFSET 1
+        )`,
+      [MARIA.organizationId],
+    );
+    await c.query(
+      `UPDATE internship_report SET
+         content = $2::jsonb,
+         attended_hours = 120,
+         final_grade = 6.0,
+         human_reviewed = true,
+         ai_assisted = false
+       WHERE status = 'firmado' AND author_organization_id = $1`,
+      [
+        MARIA.organizationId,
+        JSON.stringify({
+          actividades:
+            "Camila Soto Rojas realizó muestreos de suelo en predios de Agrícola Las Vegas Ltda. y registró los resultados en el laboratorio de la práctica.",
+          aprendizajes:
+            "Camila Soto Rojas consolidó criterios de muestreo, trazabilidad de muestras y lectura de resultados con el equipo técnico de la empresa de acogida.",
+          evaluacion:
+            "El desempeño de Camila Soto Rojas en el período fue constante, con cumplimiento del plan acordado y buena coordinación con la supervisora en terreno.",
+          asistencia:
+            "Se consignaron 120 horas de asistencia del período. Camila Soto Rojas mantuvo continuidad en el centro de práctica de Agrícola Las Vegas Ltda.",
+          resumen:
+            "Camila Soto Rojas avanzó el plan de muestreo acordado con Agrícola Las Vegas Ltda. Las tareas del período quedaron al día.",
+        }),
+      ],
+    );
+    await c.query(
+      `ALTER TABLE internship_report ENABLE TRIGGER internship_report_cada_parte`,
     );
     await c.query(
       `ALTER TABLE internship_report_template ENABLE TRIGGER internship_report_template_vigente_inmutable`,
@@ -251,12 +326,44 @@ if (await editor.count()) {
       } else {
         console.log("propuesta usable OK; chars=", texto.length);
       }
+      // Tres o más secciones deben traer prosa distinta (criterio Cristóbal).
+      const bloques = page
+        .getByTestId("informe-ia-propuesta")
+        .locator("[data-seccion] p");
+      const nBloques = await bloques.count();
+      const textos = [];
+      for (let bi = 0; bi < nBloques; bi += 1) {
+        const t = (await bloques.nth(bi).innerText()).trim();
+        if (t) textos.push(t);
+      }
+      const unicos = new Set(textos);
+      if (textos.length >= 3 && unicos.size < textos.length) {
+        console.error(
+          "FALLO: hay secciones con el mismo texto en la propuesta IA",
+          textos,
+        );
+        process.exitCode = 1;
+      } else if (textos.length < 3) {
+        console.error("FALLO: se esperaban ≥3 secciones en la propuesta; hay", textos.length);
+        process.exitCode = 1;
+      } else {
+        console.log("secciones distintas OK:", unicos.size, "de", textos.length);
+      }
+      if (!/Universidad Adventista|Agrícola Las Vegas/i.test(texto)) {
+        console.warn("aviso: no se ve el nombre de organización esperado en la propuesta");
+      }
+      if (/Borrador propuesto|sin datos personales|Completa y corrige/i.test(texto)) {
+        console.error("FALLO: relleno antiguo en la propuesta IA");
+        process.exitCode = 1;
+      }
       await shot(page, "b4-borrador-ia", true);
+      await shot(page, "b4-borrador-ia-tres-secciones", true);
       await page.setViewportSize({ width: 390, height: 844 });
       await ocultarIndicadorN(page);
       await page.waitForTimeout(400);
       await propuesta.scrollIntoViewIfNeeded();
       await shot(page, "b4-borrador-ia-390", false);
+      await shot(page, "b4-borrador-ia-tres-secciones-390", false);
     } else {
       console.warn("no apareció informe-ia-propuesta");
       await shot(page, "b4-borrador-ia-sin-propuesta", true);
