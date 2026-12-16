@@ -252,10 +252,13 @@ describe("M07 B4: borrador de informe con IA", () => {
     expect(prop.sections.length).toBeGreaterThanOrEqual(1);
     expect(prop.aviso.toLowerCase()).toMatch(/acept|descart/);
     expect(prop.provider).toBe("mock");
-    // La UI debe ver prosa por sección, nunca el prompt al modelo.
+    // Prosa usable: sin prompt, sin corchetes de anonimización, sin ISO ni meta.
     for (const s of prop.sections) {
       expect(s.draft, s.code).not.toMatch(/Secciones pedidas/i);
-      expect(s.draft).not.toMatch(/^-\s+[a-z0-9_-]+\s*:/im);
+      expect(s.draft.includes("[") || s.draft.includes("]"), s.code).toBe(false);
+      expect(s.draft, s.code).not.toMatch(/sin datos personales/i);
+      expect(s.draft, s.code).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+      expect(s.draft, s.code).not.toMatch(/^-\s+[a-z0-9_-]+\s*:/im);
       expect(s.draft.length).toBeGreaterThan(40);
     }
 

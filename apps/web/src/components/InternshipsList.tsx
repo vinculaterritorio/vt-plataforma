@@ -1413,7 +1413,16 @@ export function InternshipsList({
                           (informeEnEdicion?.id === r.id ||
                             (informeEnEdicion === null && r.status === 'borrador')) ? null : (
                           <span key={r.id} className={styles.fundamento} data-testid={`inf-${r.id}`}>
-                            Informe {r.periodLabel} ·{' '}
+                            Informe {r.periodLabel}
+                            {' · '}
+                            {r.authorOrganizationId === organizationId
+                              ? esUniversidad
+                                ? 'de la universidad'
+                                : 'de la empresa'
+                              : esUniversidad
+                                ? 'de la empresa'
+                                : 'de la universidad'}
+                            {' · '}
                             {r.status === 'borrador'
                               ? 'Borrador'
                               : r.status === 'firmado'
@@ -1447,6 +1456,16 @@ export function InternshipsList({
                           ),
                         )}
                       {editandoInformeDe === a.id && plantillaDelInforme && (
+                        <>
+                      {/* Nuevo borrador vs informes ya listados: deja claro que no se edita el firmado. */}
+                      {informeEnEdicion === null && (
+                        <p className={styles.meta} data-testid="informe-nuevo-aviso">
+                          Nuevo borrador de{' '}
+                          {esUniversidad ? 'la universidad' : 'la empresa'} (
+                          {plantillaDelInforme.title}). Los informes firmados de arriba son
+                          otros documentos de esta práctica.
+                        </p>
+                      )}
                         <InternshipReportEditor
                           assignment={a}
                           report={informeEnEdicion}
@@ -1475,6 +1494,7 @@ export function InternshipsList({
                           }}
                           onError={setError}
                         />
+                        </>
                       )}
                       {enCurso && seguimientoDe === a.id && (
                         <form

@@ -1,11 +1,12 @@
 /**
- * Borrador AI-06: la propuesta nunca es el prompt («Secciones pedidas»).
+ * Borrador AI-06: prosa usable o error; nunca relleno con corchetes/ISO/instrucciones.
  */
 import { describe, expect, it } from "vitest";
+import { DomainError, ErrorCodes } from "@vt/contracts";
 import {
+  esBorradorUsable,
   mapearSugerenciasABorradores,
   parecePromptDeBorrador,
-  prosaBorradorDeSeccion,
 } from "./informes-ia.service";
 
 describe("informes-ia · prosa de borrador", () => {
@@ -13,7 +14,6 @@ describe("informes-ia · prosa de borrador", () => {
     { code: "resumen", title: "Resumen" },
     { code: "asistencia", title: "Asistencia" },
   ];
-  const seguimientos = "2026-03-01 · seguimiento: Avance del plan de trabajo.";
 
   it("detecta el prompt al modelo", () => {
     expect(
@@ -21,43 +21,78 @@ describe("informes-ia · prosa de borrador", () => {
         "Secciones pedidas:\n- resumen: Resumen\n\nSeguimientos (sin nombres):\n…",
       ),
     ).toBe(true);
-    expect(parecePromptDeBorrador("Borrador propuesto para «Resumen».")).toBe(false);
+    expect(
+      parecePromptDeBorrador(
+        "En el período observado, la persona en práctica avanzó el plan de trabajo.",
+      ),
+    ).toBe(false);
   });
 
-  it("falla si la propuesta contiene «Secciones pedidas»", () => {
+  it("esBorradorUsable rechaza corchetes, fechas ISO y «sin datos personales»", () => {
+    expect(esBorradorUsable("La persona en práctica avanzó el plan de trabajo con la organización.")).toBe(
+      true,
+    );
+    expect(esBorradorUsable("Avance de [persona] en [organización].")).toBe(false);
+    expect(esBorradorUsable("El 2026-12-16 hubo avance del plan.")).toBe(false);
+    expect(esBorradorUsable("Según los seguimientos (sin datos personales), hubo avance.")).toBe(
+      false,
+    );
+    expect(
+      esBorradorUsable(
+        "Secciones pedidas:\n- resumen: Resumen\n\nSeguimientos (sin nombres):\nx",
+      ),
+    ).toBe(false);
+  });
+
+  it("falla (error) si la propuesta es el prompt o tiene marcadores internos", () => {
+    expect(() =>
+      mapearSugerenciasABorradores(
+        secciones,
+        [
+          {
+            text: "Secciones pedidas:\n- resumen: Resumen\n\nSeguimientos (sin nombres):\nx",
+          },
+          { text: "texto corto" },
+        ],
+        "",
+      ),
+    ).toThrow(DomainError);
+
+    try {
+      mapearSugerenciasABorradores(
+        secciones,
+        [
+          { text: "La persona [organización] avanzó el plan de trabajo con detalle suficiente." },
+          { text: "Cumplió las horas previstas en el período con constancia." },
+        ],
+        "",
+      );
+      expect.fail("debía lanzar");
+    } catch (e) {
+      expect(e).toBeInstanceOf(DomainError);
+      expect((e as DomainError).code).toBe(ErrorCodes.AI_PROVIDER_UNAVAILABLE);
+      expect((e as Error).message).toMatch(/no se pudo generar/i);
+    }
+  });
+
+  it("conserva prosa útil del proveedor cuando es usable", () => {
     const drafts = mapearSugerenciasABorradores(
       secciones,
       [
         {
-          text: "Secciones pedidas:\n- resumen: Resumen\n- asistencia: Asistencia\n\nSeguimientos (sin nombres):\nx",
+          text: "En el período observado, la persona en práctica avanzó el plan de trabajo con la organización de acogida.",
         },
-        { text: "Secciones pedidas: - asistencia: Asistencia" },
+        {
+          text: "La persona en práctica mantuvo actividad regular. Las horas efectivas se consignan en este apartado.",
+        },
       ],
-      seguimientos,
+      "",
     );
     for (const d of drafts) {
-      expect(d.draft, d.code).not.toMatch(/Secciones pedidas/i);
-      expect(d.draft).toMatch(/seguimiento/i);
-      expect(d.draft.length).toBeGreaterThan(40);
+      expect(d.draft).not.toMatch(/Secciones pedidas/i);
+      expect(d.draft.includes("[") || d.draft.includes("]")).toBe(false);
+      expect(d.draft).not.toMatch(/sin datos personales/i);
+      expect(d.draft).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     }
-    expect(drafts[0]!.draft).toMatch(/Resumen|Síntesis/i);
-    expect(drafts[1]!.draft).toMatch(/horas efectivas|Asistencia/i);
-  });
-
-  it("conserva prosa útil del proveedor cuando no es el prompt", () => {
-    const drafts = mapearSugerenciasABorradores(
-      secciones,
-      [{ text: "La persona en práctica avanzó el plan." }, { text: "Cumplió 40 horas." }],
-      seguimientos,
-    );
-    expect(drafts[0]!.draft).toBe("La persona en práctica avanzó el plan.");
-    expect(drafts[1]!.draft).toBe("Cumplió 40 horas.");
-  });
-
-  it("prosaBorradorDeSección no incluye códigos de sección del prompt", () => {
-    const texto = prosaBorradorDeSeccion(secciones[0]!, seguimientos);
-    expect(texto).not.toMatch(/Secciones pedidas/i);
-    expect(texto).not.toMatch(/\bresumen:\s/i);
-    expect(texto).toMatch(/Resumen/);
   });
 });

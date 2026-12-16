@@ -240,24 +240,30 @@ export function InternshipReportEditor({
         templateId: template.id,
         // Sin aceptar: sólo propuesta, no persiste.
       });
-      // Nunca pintar el prompt al modelo ni códigos «Secciones pedidas».
-      setPropuesta(
-        out.sections.map((s) => ({
-          ...s,
-          draft: /Secciones pedidas/i.test(s.draft)
-            ? `Borrador propuesto para «${s.title}». Revisa y completa antes de firmar.`
-            : s.draft,
-        })),
+      const ilegible = out.sections.some(
+        (s) =>
+          /Secciones pedidas/i.test(s.draft) ||
+          s.draft.includes('[') ||
+          s.draft.includes(']') ||
+          /sin datos personales/i.test(s.draft) ||
+          /\d{4}-\d{2}-\d{2}/.test(s.draft),
       );
-      if (out.aviso) {
-        // El aviso informa; no es error de fallo.
+      if (ilegible || out.sections.length === 0) {
+        setContentAntesIa(null);
+        setPropuesta(null);
+        onError(
+          'No se pudo generar una propuesta usable. Puedes redactar el informe a mano.',
+        );
+        return;
       }
+      setPropuesta(out.sections);
     } catch (err) {
       setContentAntesIa(null);
+      setPropuesta(null);
       onError(
         err instanceof Error
           ? err.message
-          : 'No se pudo obtener la propuesta del asistente.',
+          : 'No se pudo generar una propuesta usable. Puedes redactar el informe a mano.',
       );
     } finally {
       setBusy(false);

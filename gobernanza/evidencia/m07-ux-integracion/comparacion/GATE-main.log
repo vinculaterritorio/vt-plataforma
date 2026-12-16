@@ -6,7 +6,7 @@
 ✓ base: vt_postgres healthy, select 1 → 1
 ✓ artefactos-next: los tipos generados de Next corresponden al código
 ✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
-✓ cpu: CPU ocupada 1% (tope 85%)
+✓ cpu: CPU ocupada 0% (tope 85%)
 
 entorno (gate): LISTO
 ════ Verificación autoritativa ════
@@ -19,13 +19,13 @@ entorno (gate): LISTO
 ▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
 ▸ esquema completo                         FALLÓ
     │ 90 tablas, esperaba 88
-    └ salida completa: /tmp/vt-puerta-629778/esquema-completo.log
+    └ salida completa: /tmp/vt-puerta-702737/esquema-completo.log
 ▸ huella RLS del esquema                   FALLÓ
     │ la huella RLS del esquema cambió frente a db/huella-rls.txt:
     │ > internship_framework|1|1
     │ > internship_policy|1|1
     │ Si el cambio es legítimo, regenera la huella EN EL MISMO COMMIT y di por qué (una tabla nueva de inquilino necesita FORCE RLS).
-    └ salida completa: /tmp/vt-puerta-629778/huella-RLS-del-esquema.log
+    └ salida completa: /tmp/vt-puerta-702737/huella-RLS-del-esquema.log
 ▸ bases de las suites                      ok  · (1 row)
 ▸ suites SQL de ataque                     FALLÓ
     │    ✓ canal-validador.sql: 3 PASA, 0 FALLA · mínimo declarado 3
@@ -88,58 +88,58 @@ entorno (gate): LISTO
     │    ✓ rol-y-tipo-de-organizacion.sql: 32 PASA, 0 FALLA · mínimo declarado 32
     │    ✓ vt-session-reingreso-mismo-contexto.sql: 5 de 5 bloques · mínimo declarado 5
     │ 1 de 62 suites en rojo
-    └ salida completa: /tmp/vt-puerta-629778/suites-SQL-de-ataque.log
+    └ salida completa: /tmp/vt-puerta-702737/suites-SQL-de-ataque.log
 ▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 27 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
 ▸ pruebas de los guiones                   FALLÓ
-    │   duration_ms: 0.14347
+    │   duration_ms: 0.123082
     │   type: 'test'
     │   ...
     │ # Subtest: M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503
     │ ok 794 - M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503
     │   ---
-    │   duration_ms: 16.501343
+    │   duration_ms: 17.223938
     │   type: 'test'
     │   ...
     │ # Subtest: T1: un diff que sólo toca pruebas deja el API al día
     │ ok 795 - T1: un diff que sólo toca pruebas deja el API al día
     │   ---
-    │   duration_ms: 0.448041
+    │   duration_ms: 0.508966
     │   type: 'test'
     │   ...
     │ # Subtest: T2: con código y pruebas mezclados es FALLA y sólo cuenta el código
     │ ok 796 - T2: con código y pruebas mezclados es FALLA y sólo cuenta el código
     │   ---
-    │   duration_ms: 0.43098
+    │   duration_ms: 0.494565
     │   type: 'test'
     │   ...
     │ # Subtest: T3: sinPruebas no se come ficheros que sólo se parecen a una prueba
     │ ok 797 - T3: sinPruebas no se come ficheros que sólo se parecen a una prueba
     │   ---
-    │   duration_ms: 0.085748
+    │   duration_ms: 0.095986
     │   type: 'test'
     │   ...
     │ # Subtest: T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)
     │ ok 798 - T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)
     │   ---
-    │   duration_ms: 41.017574
+    │   duration_ms: 38.43739
     │   type: 'test'
     │   ...
     │ # Subtest: M10: si cae al log, dice por qué /health no dio SHA
     │ ok 799 - M10: si cae al log, dice por qué /health no dio SHA
     │   ---
-    │   duration_ms: 0.906213
+    │   duration_ms: 0.792937
     │   type: 'test'
     │   ...
     │ # Subtest: \#240: una issue readiness-v1 cerrada sin «\#\# Evidencia» pone el vigía en rojo
     │ ok 800 - \#240: una issue readiness-v1 cerrada sin «\#\# Evidencia» pone el vigía en rojo
     │   ---
-    │   duration_ms: 0.419985
+    │   duration_ms: 0.437625
     │   type: 'test'
     │   ...
     │ # Subtest: \#240: sin GitHub el control de cierres es NO MEDIDO, no verde
     │ ok 801 - \#240: sin GitHub el control de cierres es NO MEDIDO, no verde
     │   ---
-    │   duration_ms: 0.329243
+    │   duration_ms: 0.376752
     │   type: 'test'
     │   ...
     │ 1..801
@@ -150,8 +150,8 @@ entorno (gate): LISTO
     │ # cancelled 0
     │ # skipped 6
     │ # todo 0
-    │ # duration_ms 30499.389173
-    └ salida completa: /tmp/vt-puerta-629778/pruebas-de-los-guiones.log
+    │ # duration_ms 30473.259249
+    └ salida completa: /tmp/vt-puerta-702737/pruebas-de-los-guiones.log
 ▸ memoria de aprendizaje                   ok  · Status: 67 active lessons
 ▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
 ▸ autor que despliega                      ok  · 0 commits nuevos que revisar (la rama no adelanta a origin/main).
@@ -163,14 +163,14 @@ entorno (gate): LISTO
     │ 
     │ ✗ 1 problema(s):
     │   · internship_policy.updated_by guarda o apunta a un dato personal (fk) y no está clasificada en el inventario. Añade una entrada o, si es autoría, su nombre de columna a COLUMNAS_DE_AUTORIA.
-    └ salida completa: /tmp/vt-puerta-629778/inventario-personal.log
+    └ salida completa: /tmp/vt-puerta-702737/inventario-personal.log
 ▸ inventario de organizacion               FALLÓ
     │ ✗ 1 tabla(s) de SEGUNDO NIVEL sin clasificar (cuelgan de una que tiene dueno):
     │     internship_framework
     │   No llevan la columna, pero son de alguien: apuntan a una fila que sí
     │   la lleva. Declara por qué padre salen, o por qué no salen. Sin esto, el
     │   archivo copia las cabeceras de una institución y no la institución.
-    └ salida completa: /tmp/vt-puerta-629778/inventario-de-organizacion.log
+    └ salida completa: /tmp/vt-puerta-702737/inventario-de-organizacion.log
 ▸ sin credenciales dentro                  ok  · Sin credenciales: 2742 archivos versionados revisados.
 ▸ migraciones selladas                     ok  · 128 migraciones selladas y sin cambios.
 ▸ migraciones no validan a ciegas          FALLÓ
@@ -180,7 +180,7 @@ entorno (gate): LISTO
     │ ✗ 0138_marco_de_practicas_univ_empresa.sql: añade una clave foránea y no lleva «SET LOCAL row_security = off» ni «-- rls-no-aplica: <motivo>»
     │ migraciones posteriores a la 0084 revisadas: 56 · con excepción escrita: 3 · en falta: 1
     │ Bajo RLS forzada el migrador ve 0 filas: una clave foránea queda «validada» sin mirar nada (#339).
-    └ salida completa: /tmp/vt-puerta-629778/migraciones-no-validan-a-ciegas.log
+    └ salida completa: /tmp/vt-puerta-702737/migraciones-no-validan-a-ciegas.log
 ▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 305 citados en el código · 62 declarados con motivo · 0 sin trazar (tope 0) · P0: 139/156 citados · 1698 archivos revisados
 ▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato declara cada una en su operación; elegir una sigue abierto
 ▸ rutas sin pantalla                       ok  ·       · POST /meetings/:id/participants
@@ -190,43 +190,44 @@ entorno (gate): LISTO
 ▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 795 CSS revisados · 0 referencias huérfanas.
 ▸ tests, tipos y lint                      FALLÓ
     │ @vt/ui:test: 
-    │ @vt/ui:test:  ✓ src/components/input/input.test.tsx (44 tests) 1053ms
-    │ @vt/ui:test:  ✓ src/components/dialog/dialog.test.tsx (13 tests) 485ms
-    │ @vt/ui:test:  ✓ src/components/select/select.test.tsx (36 tests) 891ms
-    │ @vt/ui:test: stderr | src/components/dialog/dialog.foco.test.tsx > Dialog · se desmonta abierto > Escape (la petición `cancel` del navegador) hace lo mismo
-    │ @vt/ui:test: An update to Pantalla inside a test was not wrapped in act(...).
-    │ @vt/ui:test: 
-    │ @vt/ui:test: When testing, code that causes React state updates should be wrapped into act(...):
-    │ @vt/ui:test: 
-    │ @vt/ui:test: act(() => {
-    │ @vt/ui:test:   /* fire events that update state */
-    │ @vt/ui:test: });
-    │ @vt/ui:test: /* assert on the output */
-    │ @vt/ui:test: 
-    │ @vt/ui:test: This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
-    │ @vt/ui:test: 
-    │ @vt/ui:test:  ✓ src/components/dialog/dialog.foco.test.tsx (12 tests) 619ms
-    │ @vt/ui:test:  ✓ src/components/radio/radio.test.tsx (31 tests) 721ms
-    │ @vt/ui:test:  ✓ src/components/combobox/combobox.test.tsx (27 tests) 943ms
-    │ @vt/ui:test: stderr | src/components/checkbox/checkbox.test.tsx > Checkbox > handles checked prop
-    │ @vt/ui:test: You provided a `checked` prop to a form field without an `onChange` handler. This will render a read-only field. If the field should be mutable use `defaultChecked`. Otherwise, set either `onChange` or `readOnly`.
-    │ @vt/ui:test: 
-    │ @vt/ui:test:  ✓ src/components/toast/toast.test.tsx (22 tests) 543ms
-    │ @vt/ui:test:  ✓ src/components/checkbox/checkbox.test.tsx (29 tests) 677ms
-    │ @vt/ui:test:  ✓ src/components/empty-state/empty-state.test.tsx (23 tests) 527ms
-    │ @vt/ui:test: stderr | src/components/textarea/textarea.test.tsx > Textarea > displays character count
-    │ @vt/ui:test: You provided a `value` prop to a form field without an `onChange` handler. This will render a read-only field. If the field should be mutable use `defaultValue`. Otherwise, set either `onChange` or `readOnly`.
-    │ @vt/ui:test: 
-    │ @vt/ui:test:  ✓ src/components/skeleton/skeleton.test.tsx (18 tests) 161ms
-    │ @vt/ui:test:  ✓ src/components/textarea/textarea.test.tsx (27 tests) 653ms
-    │ @vt/ui:test:  ✓ src/components/badge/badge.test.tsx (12 tests) 328ms
+    │ @vt/ui:test:  ✓ src/components/skeleton/skeleton.test.tsx (18 tests) 338ms
+    │ @vt/ui:test:  ✓ src/components/textarea/textarea.test.tsx (27 tests) 792ms
+    │ @vt/ui:test:  ✓ src/components/badge/badge.test.tsx (12 tests) 346ms
     │ @vt/ui:test: stderr | src/components/ai-panel/ai-panel.test.tsx
     │ @vt/ui:test: Using an object as a third argument is deprecated. Vitest 4 will throw an error if the third argument is not a timeout number. Please use the second argument for options. See more at https://vitest.dev/guide/migration
     │ @vt/ui:test: Using an object as a third argument is deprecated. Vitest 4 will throw an error if the third argument is not a timeout number. Please use the second argument for options. See more at https://vitest.dev/guide/migration
     │ @vt/ui:test: 
-    │ @vt/ui:test:  ✓ src/components/required-mark/invalido.test.tsx (32 tests) 216ms
-    │ @vt/ui:test:  ✓ src/components/ai-panel/ai-panel.test.tsx (10 tests) 755ms
-    │ @vt/ui:test:  ✓ src/components/segmented-filter/segmented-filter.test.tsx (8 tests) 453ms
+    │ @vt/ui:test:  ✓ src/components/required-mark/invalido.test.tsx (32 tests) 145ms
+    │ @vt/ui:test:  ✓ src/components/ai-panel/ai-panel.test.tsx (10 tests) 775ms
+    │ @vt/ui:test:  ✓ src/components/segmented-filter/segmented-filter.test.tsx (8 tests) 571ms
+    │ @vt/ui:test:  ✓ src/foundation/appearance.test.tsx (6 tests) 250ms
+    │ @vt/ui:test:  ✓ src/components/card/card.test.tsx (11 tests) 232ms
+    │ @vt/ui:test:  ✓ src/components/required-mark/required-mark.test.tsx (15 tests) 452ms
+    │ @vt/ui:test:  ✓ src/components/context-chip/context-chip.test.tsx (8 tests) 306ms
+    │ @vt/ui:test:  ✓ src/components/button-link/button-link.test.tsx (5 tests) 115ms
+    │ @vt/ui:test:  ✓ src/components/page-header/page-header.test.tsx (8 tests) 124ms
+    │ @vt/ui:test:  ✓ src/components/app-shell/app-shell.test.tsx (6 tests) 113ms
+    │ @vt/ui:test:  ✓ src/components/nav-item/nav-item.test.tsx (5 tests) 140ms
+    │ @vt/ui:test: 
+    │ @vt/ui:test:  Test Files  26 passed (26)
+    │ @vt/ui:test:       Tests  524 passed (524)
+    │ @vt/ui:test:    Start at  18:39:42
+    │ @vt/ui:test:    Duration  15.60s (transform 1.07s, setup 2.11s, collect 8.73s, tests 13.99s, environment 12.99s, prepare 2.80s)
+    │ @vt/ui:test: 
+    │ @vt/landing:lint: cache bypass, force executing 52074a1c3041de3a
+    │ @vt/landing:lint: 
+    │ @vt/landing:lint: > @vt/landing@0.1.0 lint /tmp/vt-gate-main/apps/landing
+    │ @vt/landing:lint: > eslint src e2e --max-warnings 0
+    │ @vt/landing:lint: 
+    │ @vt/landing:lint: (node:723905) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///tmp/vt-gate-main/apps/landing/eslint.config.js?mtime=1797444531236 is not specified and it doesn't parse as CommonJS.
+    │ @vt/landing:lint: Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+    │ @vt/landing:lint: To eliminate this warning, add "type": "module" to /tmp/vt-gate-main/apps/landing/package.json.
+    │ @vt/landing:lint: (Use `node --trace-warnings ...` to show where the warning was created)
+    │ @vt/auth:typecheck: cache bypass, force executing 8fa1c3e1561b25e4
+    │ @vt/auth:typecheck: 
+    │ @vt/auth:typecheck: > @vt/auth@0.1.0 typecheck /tmp/vt-gate-main/packages/auth
+    │ @vt/auth:typecheck: > tsc --noEmit
+    │ @vt/auth:typecheck: 
     │ @vt/api:lint: 
     │ @vt/api:lint: /tmp/vt-gate-main/apps/api/src/controllers/internships.controller.ts
     │ @vt/api:lint:   20:3  error  'UseGuards' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
@@ -234,26 +235,25 @@ entorno (gate): LISTO
     │ @vt/api:lint: ✖ 1 problem (1 error, 0 warnings)
     │ @vt/api:lint: 
     │ @vt/api:lint:  ELIFECYCLE  Command failed with exit code 1.
-    │ @vt/landing:lint: cache bypass, force executing 52074a1c3041de3a
-    │ @vt/auth:typecheck: cache bypass, force executing 8fa1c3e1561b25e4
-    │ @vt/landing:test: cache bypass, force executing eab86f5413f9d8ea
-    │ @vt/web:typecheck: cache bypass, force executing 4d556c67e79b1c38
-    │ @vt/web:test: cache bypass, force executing 7d09bca0df6b9389
     │ @vt/landing:typecheck: cache bypass, force executing 5d19747724b2d511
-    │ @vt/ui:test:  ✓ src/foundation/appearance.test.tsx (6 tests) 191ms
+    │ @vt/web:test: cache bypass, force executing 7d09bca0df6b9389
+    │ @vt/web:typecheck: cache bypass, force executing 4d556c67e79b1c38
+    │ @vt/landing:test: cache bypass, force executing eab86f5413f9d8ea
+    │ @vt/api:typecheck: cache bypass, force executing c0f848a5a5f4d259
+    │ @vt/api:test: cache bypass, force executing 7ef356b3b2638c78
     │ @vt/api#lint:  ERROR  command (/tmp/vt-gate-main/apps/api) /home/ubuntu/.nvm/versions/node/v22.23.4/bin/pnpm run lint exited (1)
     │ 
-    │  Tasks:    5 successful, 14 total
-    │ Cached:    0 cached, 14 total
-    │   Time:    17.215s 
+    │  Tasks:    7 successful, 16 total
+    │ Cached:    0 cached, 16 total
+    │   Time:    19.526s 
     │ Failed:    @vt/api#lint
     │ 
     │  ERROR  run failed: command  exited (1)
-    └ salida completa: /tmp/vt-puerta-629778/tests--tipos-y-lint.log
+    └ salida completa: /tmp/vt-puerta-702737/tests--tipos-y-lint.log
 ▸ la suite corrió contra ESTA base        FALLÓ
     │ audit_event sigue en 0: la suite no tocó esta base, corrió contra otra
-    └ salida completa: /tmp/vt-puerta-629778/la-suite-corri---contra-ESTA-base.log
-▸ build del front                          ok  ·   Time:    4.473s 
+    └ salida completa: /tmp/vt-puerta-702737/la-suite-corri---contra-ESTA-base.log
+▸ build del front                          ok  ·   Time:    4.434s 
 
 ════ 9 comprobación(es) fallida(s) ════
  ELIFECYCLE  Command failed with exit code 9.

@@ -1,0 +1,16 @@
+=== Expectativas de código (no base local) ===
+origin/main TABLAS_ESPERADAS:
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-88}"
+rama TABLAS_ESPERADAS:
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-90}"
+
+Migraciones 0137/0138 en origin/main:
+100644 blob 528f7cb70cdb108e651765b651a14755e9f8f303	db/migrations/0137_politicas_de_practicas_m07.sql
+100644 blob 5116e357d64fca79a674db085580e732e5c6e2ad	db/migrations/0138_marco_de_practicas_univ_empresa.sql
+
+Huella main tiene internship_policy/framework?
+(ausentes en main)
+Huella rama:
+# 16-12-2026 · 88 -> 89 (0137, #477): internship_policy 1|1 (FORCE RLS).
+internship_framework|1|1
+internship_policy|1|1

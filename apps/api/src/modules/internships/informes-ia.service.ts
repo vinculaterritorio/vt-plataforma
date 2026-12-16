@@ -98,54 +98,56 @@ export const parecePromptDeBorrador = (texto: string): boolean => {
   return false;
 };
 
-/** Prosa legible por sección a partir de los seguimientos (arnés / red de seguridad). */
-export const prosaBorradorDeSeccion = (
-  seccion: { code: string; title: string },
-  resumenSeguimientos: string,
-): string => {
-  const titulo = String(seccion.title ?? "").trim() || "esta sección";
-  const lineas = String(resumenSeguimientos ?? "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const hechos = lineas.length
-    ? lineas.map((l) => l.replace(/^•\s*/, "")).join(" ")
-    : "todavía no hay hechos concretos en los seguimientos";
-  const esAsistencia =
-    /asist/i.test(seccion.code) || /asist/i.test(seccion.title);
-  if (esAsistencia) {
-    return (
-      `Durante el período de la práctica, según los seguimientos (sin datos personales), ` +
-      `${hechos}. ` +
-      `Indica aquí las horas efectivas, las ausencias justificadas y cualquier ajuste ` +
-      `de calendario. La asistencia no asigna nota ni firma.`
-    );
+/**
+ * Un borrador usable es prosa que la persona puede revisar y firmar:
+ * sin corchetes de anonimización, sin fechas ISO, sin meta-instrucciones.
+ */
+export const esBorradorUsable = (texto: string): boolean => {
+  const t = String(texto ?? "").trim();
+  if (t.length < 20) return false;
+  if (parecePromptDeBorrador(t)) return false;
+  if (t.includes("[") || t.includes("]")) return false;
+  if (/sin datos personales/i.test(t)) return false;
+  if (/\d{4}-\d{2}-\d{2}/.test(t)) return false;
+  // Instrucciones al redactor dentro del contenido propuesto.
+  if (
+    /completa (el matiz|y corrige|esta sección)|indica aquí|antes de firmar|la asistencia no asigna/i.test(
+      t,
+    )
+  ) {
+    return false;
   }
-  return (
-    `Síntesis de «${titulo}»: con base en los seguimientos registrados ` +
-    `(sin datos personales), se observa lo siguiente. ${hechos}. ` +
-    `Completa el matiz, los logros y los pendientes antes de firmar. ` +
-    `La asistencia no asigna nota ni firma.`
-  );
+  return true;
 };
 
+const MENSAJE_PROPUESTA_NO_USABLE =
+  "No se pudo generar una propuesta usable. Puedes redactar el informe a mano.";
+
 /**
- * Une sugerencias del modelo con las secciones. Si una sugerencia es el prompt
- * (o está vacía), sustituye por prosa simulada legible.
+ * Une sugerencias del modelo con las secciones.
+ * Si falta alguna, es el prompt, o el texto no es prosa usable → error
+ * (nunca se inventa un relleno para producción).
  */
 export const mapearSugerenciasABorradores = (
   secciones: { code: string; title: string }[],
   suggestions: { text?: string | null }[],
-  resumenSeguimientos: string,
-): BorradorPorSeccion[] =>
-  secciones.map((s, i) => {
-    const crudo = sinIdentidades(String(suggestions[i]?.text ?? ""));
-    const draft =
-      !crudo || parecePromptDeBorrador(crudo)
-        ? prosaBorradorDeSeccion(s, resumenSeguimientos)
-        : crudo;
-    return { code: s.code, title: s.title, draft };
-  });
+  _resumenSeguimientos?: string,
+): BorradorPorSeccion[] => {
+  if (!secciones.length) {
+    throw new DomainError(ErrorCodes.AI_PROVIDER_UNAVAILABLE, MENSAJE_PROPUESTA_NO_USABLE);
+  }
+  const drafts: BorradorPorSeccion[] = [];
+  for (let i = 0; i < secciones.length; i += 1) {
+    const s = secciones[i]!;
+    // La anonimización va hacia el modelo (description), no hacia la UI.
+    const draft = String(suggestions[i]?.text ?? "").trim();
+    if (!esBorradorUsable(draft)) {
+      throw new DomainError(ErrorCodes.AI_PROVIDER_UNAVAILABLE, MENSAJE_PROPUESTA_NO_USABLE);
+    }
+    drafts.push({ code: s.code, title: s.title, draft });
+  }
+  return drafts;
+};
 
 /** Lee asignación, plantilla y seguimientos; arma el texto sin identidades. */
 export const prepararContextoBorrador = async (
@@ -224,7 +226,7 @@ export const prepararContextoBorrador = async (
       .join("\n");
 
     // El prompt al modelo incluye códigos de sección; la UI nunca los muestra
-    // (mapearSugerenciasABorradores / arnés mock sustituyen ecos del prompt).
+    // (mapearSugerenciasABorradores rechaza ecos del prompt; el mock entrega prosa).
     const titulos = secciones.map((s) => `- ${s.code}: ${s.title}`).join("\n");
     const description = `Secciones pedidas:\n${titulos}\n\nSeguimientos (sin nombres):\n${resumenSeguimientos}`;
     registrarContextoAlModeloEnPrueba(description);

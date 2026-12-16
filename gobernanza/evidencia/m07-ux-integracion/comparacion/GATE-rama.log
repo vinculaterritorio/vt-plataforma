@@ -11,7 +11,7 @@
 entorno (gate): LISTO
 ════ Verificación autoritativa ════
   bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
-  psql   : docker exec -i e8e72f3e08d4dcfb981e83a35517510fec679b8d146757fd991a7173a9e74fa1 psql  (psql dentro del contenedor)
+  psql   : docker exec -i vt_postgres psql  (entorno)
   app→db : 127.0.0.1:55432
 
 ▸ base creada desde cero                   ok
@@ -85,55 +85,55 @@ entorno (gate): LISTO
     │ ✓ vt-session-reingreso-mismo-contexto.sql: 5 de 5 bloques · mínimo declarado 5
 ▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 27 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
 ▸ pruebas de los guiones                   FALLÓ
-    │   duration_ms: 0.89895
+    │   duration_ms: 0.135985
     │   type: 'test'
     │   ...
     │ # Subtest: M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503
     │ ok 794 - M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503
     │   ---
-    │   duration_ms: 17.047597
+    │   duration_ms: 16.418991
     │   type: 'test'
     │   ...
     │ # Subtest: T1: un diff que sólo toca pruebas deja el API al día
     │ ok 795 - T1: un diff que sólo toca pruebas deja el API al día
     │   ---
-    │   duration_ms: 0.954054
+    │   duration_ms: 0.464896
     │   type: 'test'
     │   ...
     │ # Subtest: T2: con código y pruebas mezclados es FALLA y sólo cuenta el código
     │ ok 796 - T2: con código y pruebas mezclados es FALLA y sólo cuenta el código
     │   ---
-    │   duration_ms: 0.478565
+    │   duration_ms: 0.446842
     │   type: 'test'
     │   ...
     │ # Subtest: T3: sinPruebas no se come ficheros que sólo se parecen a una prueba
     │ ok 797 - T3: sinPruebas no se come ficheros que sólo se parecen a una prueba
     │   ---
-    │   duration_ms: 0.092849
+    │   duration_ms: 0.158455
     │   type: 'test'
     │   ...
     │ # Subtest: T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)
     │ ok 798 - T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)
     │   ---
-    │   duration_ms: 39.106238
+    │   duration_ms: 37.461535
     │   type: 'test'
     │   ...
     │ # Subtest: M10: si cae al log, dice por qué /health no dio SHA
     │ ok 799 - M10: si cae al log, dice por qué /health no dio SHA
     │   ---
-    │   duration_ms: 0.837929
+    │   duration_ms: 0.814148
     │   type: 'test'
     │   ...
     │ # Subtest: \#240: una issue readiness-v1 cerrada sin «\#\# Evidencia» pone el vigía en rojo
     │ ok 800 - \#240: una issue readiness-v1 cerrada sin «\#\# Evidencia» pone el vigía en rojo
     │   ---
-    │   duration_ms: 0.417948
+    │   duration_ms: 0.415786
     │   type: 'test'
     │   ...
     │ # Subtest: \#240: sin GitHub el control de cierres es NO MEDIDO, no verde
     │ ok 801 - \#240: sin GitHub el control de cierres es NO MEDIDO, no verde
     │   ---
-    │   duration_ms: 0.329635
+    │   duration_ms: 0.3721
     │   type: 'test'
     │   ...
     │ 1..801
@@ -144,16 +144,16 @@ entorno (gate): LISTO
     │ # cancelled 0
     │ # skipped 6
     │ # todo 0
-    │ # duration_ms 30480.290364
-    └ salida completa: /tmp/vt-puerta-551146/pruebas-de-los-guiones.log
+    │ # duration_ms 30480.322482
+    └ salida completa: /tmp/vt-puerta-675131/pruebas-de-los-guiones.log
 ▸ memoria de aprendizaje                   ok  · Status: 67 active lessons
 ▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
-▸ autor que despliega                      ok  · 38 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
+▸ autor que despliega                      ok  · 39 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
 ▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
 ▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
 ▸ inventario personal                      ok  · ⚠ 11 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
 ▸ inventario de organizacion               ok  · 47 tabla(s) de organización (42 servidas, 5 omitidas con motivo) · 16 colgada(s) de segundo nivel (14 servidas) · 6 columna(s) excluida(s) con motivo
-▸ sin credenciales dentro                  ok  · Sin credenciales: 2853 archivos versionados revisados.
+▸ sin credenciales dentro                  ok  · Sin credenciales: 2865 archivos versionados revisados.
 ▸ migraciones selladas                     ok  · 128 migraciones selladas y sin cambios.
 ▸ migraciones no validan a ciegas          FALLÓ
     │ ~ 0086_ai01_prompt_v2_redaccion_mejorada.sql: hace UPDATE; excepción escrita: `ai_agent` es catálogo de plataforma, sin RLS (medido en local: relrowsecurity = f).
@@ -162,7 +162,7 @@ entorno (gate): LISTO
     │ ✗ 0138_marco_de_practicas_univ_empresa.sql: añade una clave foránea y no lleva «SET LOCAL row_security = off» ni «-- rls-no-aplica: <motivo>»
     │ migraciones posteriores a la 0084 revisadas: 56 · con excepción escrita: 3 · en falta: 1
     │ Bajo RLS forzada el migrador ve 0 filas: una clave foránea queda «validada» sin mirar nada (#339).
-    └ salida completa: /tmp/vt-puerta-551146/migraciones-no-validan-a-ciegas.log
+    └ salida completa: /tmp/vt-puerta-675131/migraciones-no-validan-a-ciegas.log
 ▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 305 citados en el código · 62 declarados con motivo · 0 sin trazar (tope 0) · P0: 139/156 citados · 1711 archivos revisados
 ▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato declara cada una en su operación; elegir una sigue abierto
 ▸ rutas sin pantalla                       ok  ·       · POST /meetings/:id/participants
@@ -170,7 +170,7 @@ entorno (gate): LISTO
 ▸ sin vulnerabilidades criticas            ok  · Severity: 7 low | 38 moderate | 6 high
 ▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
 ▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 805 CSS revisados · 0 referencias huérfanas.
-▸ tests, tipos y lint                      ok  ·   Time:    5m4.978s 
+▸ tests, tipos y lint                      ok  ·   Time:    5m11.708s 
     │ @vt/ui:test:  Test Files  26 passed (26)
     │ @vt/ui:test:       Tests  524 passed (524)
     │ @vt/landing:test:  Test Files  3 passed (3)
@@ -179,8 +179,8 @@ entorno (gate): LISTO
     │ @vt/web:test:       Tests  2606 passed (2606)
     │ @vt/api:test:  Test Files  228 passed (228)
     │ @vt/api:test:       Tests  3327 passed | 11 skipped (3338)
-▸ la suite corrió contra ESTA base        ok  · 502 eventos nuevos
-▸ build del front                          ok  ·   Time:    13.524s 
+▸ la suite corrió contra ESTA base        ok  · 496 eventos nuevos
+▸ build del front                          ok  ·   Time:    4.922s 
 
 ════ 2 comprobación(es) fallida(s) ════
  ELIFECYCLE  Command failed with exit code 2.

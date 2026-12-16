@@ -1,7 +1,7 @@
 /**
  * Arnés de prueba para AI-06: si la descripción es el prompt de borrador de
  * informe («Secciones pedidas…»), no se ecoea — se inventa prosa legible por
- * sección a partir de los seguimientos. El adaptador mock lo usa en VS-01.
+ * sección. Sin corchetes, sin fechas ISO, sin instrucciones al redactor.
  */
 import type { StructureSuggestion } from "./structure.adapter";
 
@@ -17,27 +17,46 @@ const parsearSecciones = (bloque: string): SeccionPedida[] => {
   return out;
 };
 
+/**
+ * Convierte líneas de seguimiento del prompt (ya anonimizadas hacia el modelo)
+ * en frases naturales sin corchetes ni fechas ISO ni tipos internos.
+ */
+const hechosNaturales = (seguimientos: string): string[] => {
+  const out: string[] = [];
+  for (const linea of seguimientos.split("\n")) {
+    let t = linea.trim();
+    if (!t) continue;
+    // Quita «AAAA-MM-DD · kind: » del frente.
+    t = t.replace(/^\d{4}-\d{2}-\d{2}\s*·\s*[a-záéíóúñ_]+\s*:\s*/i, "");
+    t = t
+      .replace(/\[persona\]/gi, "la persona en práctica")
+      .replace(/\[organización\]/gi, "la organización")
+      .replace(/\s+/g, " ")
+      .trim();
+    // Evita «la la persona» si el original ya traía artículo.
+    t = t.replace(/\b(de|con|a)\s+la la /gi, "$1 la ");
+    if (t) out.push(t);
+  }
+  return out;
+};
+
 const prosa = (titulo: string, seguimientos: string, code: string): string => {
-  const lineas = seguimientos
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const hechos = lineas.length
-    ? lineas.join(" ")
-    : "todavía no hay hechos concretos en los seguimientos";
+  const hechos = hechosNaturales(seguimientos);
+  const cuerpo =
+    hechos.length > 0
+      ? hechos.map((h) => (/\.$/.test(h) ? h : `${h}.`)).join(" ")
+      : "El avance de la práctica queda por precisar con el equipo.";
+
   if (/asist/i.test(code) || /asist/i.test(titulo)) {
     return (
-      `Durante el período de la práctica, según los seguimientos (sin datos personales), ` +
-      `${hechos}. ` +
-      `Indica aquí las horas efectivas, las ausencias justificadas y cualquier ajuste ` +
-      `de calendario. La asistencia no asigna nota ni firma.`
+      `La persona en práctica mantuvo actividad regular en el período. ${cuerpo} ` +
+      `La asistencia refleja esa continuidad en el centro de práctica.`
     );
   }
+  const inicio = cuerpo.charAt(0).toLowerCase() + cuerpo.slice(1);
   return (
-    `Síntesis de «${titulo}»: con base en los seguimientos registrados ` +
-    `(sin datos personales), se observa lo siguiente. ${hechos}. ` +
-    `Completa el matiz, los logros y los pendientes antes de firmar. ` +
-    `La asistencia no asigna nota ni firma.`
+    `En el período observado, ${inicio} ` +
+    `Quedan registrados los avances del plan y el vínculo con la organización de acogida.`
   );
 };
 
