@@ -21,18 +21,21 @@ Tras **#473**, **D13 (0128)**, **B1 (0129–0130)** y **B2 (0131–0132)** en `m
 |---|---|
 | Suite SQL `m07-plantillas-informes-aislamiento.sql` | **7 PASA, 0 FALLA · 9/9 bloques** |
 | `pnpm docs:check` | REVIEWABLE · **api_fuera_de_openapi=0** · Fallos duros 0 |
-| HTTP `practicas-informes-b3-http.test.ts` | **3/3 passed** |
+| HTTP `practicas-informes-b3-http.test.ts` | **3/3 passed** (cobertura real, no smoke; medido en punta B5 `eed03bc3`) |
 | OpenAPI | paths templates/reports + schemas |
+| e2e navegador + capturas | pendiente de corrida en esta vuelta (worker e2e) |
+| `pnpm gate` (punta B5) | pendiente de esta vuelta |
 
 ## Criterios B3
 
 | Criterio | Estado |
 |---|---|
 | Universidad crea/publica plantilla; empresa 403 | CUMPLE (HTTP) |
-| Vigente no se edita (D21) | CUMPLE (SQL + HTTP 409) |
-| Informe con nota oficial y asistencia | CUMPLE (HTTP) |
+| Vigente no se edita (D21) | CUMPLE (SQL + HTTP 409); nueva versión → 201 |
+| Informe con nota oficial y asistencia | CUMPLE (HTTP; nota 1,0–7,0) |
+| Fuera de rango / empresa pone nota | CUMPLE (HTTP 400 / 400\|404) |
 | Contraparte acusa recibo | CUMPLE (HTTP) |
-| Org ajena 0 filas | CUMPLE (SQL) |
+| Org ajena 0 filas (UBB) | CUMPLE (SQL + HTTP) |
 
 ## Notas
 

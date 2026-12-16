@@ -21,9 +21,11 @@ Tras **#473**, **D13 (0128)**, **B1–B3** en `main`, entonces B4 (**0135**).
 | Comando | Resultado |
 |---|---|
 | Migración **0135** aplicada | recibo en `schema_migration` |
-| HTTP `practicas-ia-b4-http.test.ts` | **1/1 passed** |
+| HTTP `practicas-ia-b4-http.test.ts` | **3/3 passed** (mock + sin nombres + 503; medido en punta B5 `eed03bc3`) |
 | `pnpm docs:check` | **api_fuera_de_openapi=0** |
 | OpenAPI | path `draft-with-ai` + aviso HITL |
+| e2e navegador + capturas | pendiente de corrida en esta vuelta (worker e2e) |
+| `pnpm gate` (punta B5) | pendiente de esta vuelta |
 
 ## Criterios B4 (D23)
 
@@ -32,7 +34,8 @@ Tras **#473**, **D13 (0128)**, **B1–B3** en `main`, entonces B4 (**0135**).
 | Sólo borrador por sección | CUMPLE |
 | Nunca nota ni firma desde IA | CUMPLE (HTTP: finalGrade/signedAt null) |
 | Revisión humana obligatoria antes de firmar | CUMPLE (409 sin revisar → 200 tras PATCH) |
-| Sin identidades en el prompt | CUMPLE (servicio) |
+| Sin identidades en el prompt | CUMPLE (`sinIdentidades` + `ultimoContextoAlModeloEnPrueba`) |
+| Sin proveedor / kill switch → 503 | CUMPLE (`VT_AI_PROVIDER_UNAVAILABLE`) |
 | Mock en tests; puerto/adaptador/registro existentes | CUMPLE |
 
 ## Notas

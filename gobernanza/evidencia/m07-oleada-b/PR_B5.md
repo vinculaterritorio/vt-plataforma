@@ -19,20 +19,23 @@ Tras **#473**, **D13 (0128)**, **B1–B4** en `main`, entonces B5 (**0136**).
 | Comando | Resultado |
 |---|---|
 | Suite SQL `m07-puente-invitada-aislamiento.sql` | **4 PASA, 0 FALLA** |
-| HTTP `practicas-puente-b5-http.test.ts` | **2/2 passed** |
+| HTTP `practicas-puente-b5-http.test.ts` | **3/3 passed** (D24-a/b + matriz D25; medido en punta B5 `eed03bc3`) |
 | `pnpm docs:check` | **api_fuera_de_openapi=0** (medir al empujar) |
+| e2e navegador + capturas + recorrido ampliado | pendiente de corrida en esta vuelta (worker e2e) |
+| `pnpm gate` (punta B5) | pendiente de esta vuelta |
 
 ## Criterios B5
 
 | Criterio | Estado |
 |---|---|
-| Invitada ancla tesis → 201 | CUMPLE (HTTP) |
+| Invitada ancla tesis / memoria → 201 | CUMPLE (HTTP) |
 | Invitada ancla práctica → 400 | CUMPLE (HTTP) |
 | Org ajena / sin ancla → 400 | CUMPLE (HTTP) |
 | Predicado sin alcance → false (API debe fijarlo) | CUMPLE (SQL) |
-| Proyecto colaborativo + contraparte | CUMPLE (HTTP 201) |
+| Proyecto colaborativo + contraparte | CUMPLE (HTTP 201); sin contraparte / consigo misma → 400 |
+| D25 matriz roles (plantillas/estudiantes/ST/empresa) | CUMPLE (HTTP) |
 
 ## Notas
 
 - No force-push. No merge a main desde este agente.
-- D25 (matriz de roles) ya cableada en policies B1–B3; B5 no añade menús.
+- D25 (matriz de roles) cubierta en HTTP de esta punta; B5 no añade menús.
