@@ -1,0 +1,11 @@
+origin/main..HEAD commits 41 malos 4
+  cursoragent@cursor.com	docs(gobernanza): PR #473 de M07 Oleada A en SESSION_STATE
+  cursoragent@cursor.com	docs(gobernanza): SESSION_STATE apunta al HEAD de Oleada A
+  cursoragent@cursor.com	docs(gobernanza): SESSION_STATE sha de Oleada A (23e4d601)
+  cursoragent@cursor.com	feat(m07): Oleada A — asignación, seguimiento, cierre y puente D13
+origin/main..origin/main commits 0 malos 0
+origin/main..origin/cursor/m07-oleada-a-a6f0 commits 9 malos 4
+  cursoragent@cursor.com	docs(gobernanza): PR #473 de M07 Oleada A en SESSION_STATE
+  cursoragent@cursor.com	docs(gobernanza): SESSION_STATE apunta al HEAD de Oleada A
+  cursoragent@cursor.com	docs(gobernanza): SESSION_STATE sha de Oleada A (23e4d601)
+  cursoragent@cursor.com	feat(m07): Oleada A — asignación, seguimiento, cierre y puente D13

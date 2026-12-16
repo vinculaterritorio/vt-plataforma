@@ -1,0 +1,18 @@
+=== B2 (HEAD) ===
+✗ 4 commit(s) con un autor que NO despliega el front:
+    6a980123  cursoragent@cursor.com  docs(gobernanza): PR #473 de M07 Oleada A en SESSION_STATE
+    b12cb366  cursoragent@cursor.com  docs(gobernanza): SESSION_STATE apunta al HEAD de Oleada A
+    af09c04b  cursoragent@cursor.com  docs(gobernanza): SESSION_STATE sha de Oleada A (23e4d601)
+    23e4d601  cursoragent@cursor.com  feat(m07): Oleada A — asignación, seguimiento, cierre y puen
+
+  Vercel responde «Deployment was blocked» y el front se queda en la
+  construcción anterior. El API sí sale, así que parece desplegado.
+
+  Arréglalo antes de empujar:
+    git config --local user.name  "vinculaterritorio"
+    git config --local user.email "vinculaterritorio@gmail.com"
+    git rebase -x 'git commit --amend --no-edit --reset-author' origin/main
+EXIT:1
+
+=== origin/main ===
+Saved working directory and index state On cursor/m07-oleada-b2-postulacion-6511: tmp-gate-b2
