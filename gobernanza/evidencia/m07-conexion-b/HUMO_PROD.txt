@@ -1,0 +1,9 @@
+health_commit=dc3b9eb7
+sessionUniv=200
+sessionEmp=200
+programId=6eb68202-eaef-40ec-abd2-5489d892446a
+enroll=201
+applyUniv=201
+applyEmp=403
+veredicto=OK
+sha256_sidU=d33981c37b79

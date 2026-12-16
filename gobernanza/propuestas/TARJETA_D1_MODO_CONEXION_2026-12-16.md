@@ -1,36 +1,39 @@
-# Tarjeta D1 — Modo de conexión institucional (M07)
+# Tarjeta D1 — Conexión institucional M07 (multicanal + súper admin)
 
-**Pregunta al dueño:** ¿cómo se conecta Academia–Industria–Gobierno **sin** postulación directa del estudiante?
+**Actualizada:** 2026-12-16 · orden del dueño: acomodar alumno/convenio/empresa y **todo configurable** desde el panel de súper administrador.
 
-**Fuera de fase:** **A — Estudiante postula** con cuenta propia. Descartado por el pilar (16-12-2026).
+**Firma vigente (defaults):** canales **B y C encendidos**; **A apagado** hasta habilitarlo en admin; distinción **con convenio / sin convenio** como marco de prácticas. No es “elige una sola letra”: A/B/C **coexisten** bajo flags.
 
-| Modo | Quién actúa | Encaje con el pilar | Impacto en código | Reversa |
-|---|---|---|---|---|
-| **B — Universidad registra** *(recomendado)* | `gestor_institucional` postula a nombre de una persona de su org (`enrollmentId` + consentimiento) | Academia intermedia el vínculo | Abrir `apply` sólo a `universidad`; reutiliza `internship_application`; D3 (#364) | Restaurar guarda I-30 (403 a todos) |
-| **C — Empresa registra al elegido** | `representante_empresarial` da de alta a la persona ya seleccionada fuera de plataforma | Industria lidera; academia acompaña después | Alta directa a `seleccionada`/`assignment`; sin marketplace de postulaciones | Retirar endpoint de alta directa |
-| **D — Interés institucional sin PII** | Universidad o GORE manifiesta interés agregado | Encaja con GORE / privacidad Ñuble | Nueva entidad «interés» sin `person`; no alimenta assignment hasta B o C | Drop de la entidad |
-| **E — Oferta académica → demanda** (Oleada B oferta) | Universidad publica carreras/cupos; empresa publica oportunidad dirigida | Academia+industria sin login estudiante | Migraciones `academic_program` / `internship_supply`; `apply` sigue 403 | Retirar pestaña oferta / no usar tablas |
+## Canales (flags independientes)
 
-## Recomendación
+| Flag | Quién actúa | Default | Notas |
+|---|---|---|---|
+| `allow_university_apply` (**B**) | Universidad postula con `enrollmentId` + consentimiento | **ON** | Ya en tip prod (`PostulacionCerrada` + Oleada B) |
+| `allow_company_register` (**C**) | Empresa registra alumno ya tomado → assignment/informe | **ON** (construir) | Alta fuera de marketplace |
+| `allow_student_apply` (**A**) | Alumno solicita a empresa con o sin convenio | **OFF** | Requiere acceso estudiante + RLS; no romper privacidad Ñuble |
+| `open_market_without_framework` | Empresas **sin** convenio visibles en mercado abierto | **ON** (propuesto) | Empresa registrada, abierta, sin cobro |
+| `require_framework_for_directed_slots` | Cupos “regulares” / dirigidos exigen marco univ↔empresa | **ON** (propuesto) | Universidad asigna destacados bajo convenio |
+| D7 cierre | Solo publicador (API+UI) | UI ON; API pendiente | Issue 2+ |
 
-**Modo B**, porque:
+## Marco convenio vs abierta
 
-1. Respeta el pilar (academia intermedia).
-2. Reutiliza tablas ya en prod.
-3. Desbloquea selección → asignación → cierre reales sin rol `estudiante` (D2 aparcado).
-4. El puente a desafíos/proyectos ya existe en `470e6e15`.
+| Tipo de empresa | Comportamiento |
+|---|---|
+| **Con marco** (`internship_framework` o convenio tipo prácticas) | Cupos dirigidos; universidad puede asignar; alumno (si A ON) y univ (B) pueden apuntar a esas oportunidades |
+| **Sin marco** (solo registrada / abierta) | Visible si `open_market_without_framework`; no exige pago; recibe solicitudes según flags A/B |
 
-**Modo E** como paralelo o siguiente si B se atrasa: valor visible sin tocar I-30.
+## Panel súper admin
 
-## Dependencias explícitas de B
+Pantalla `/admin/practicas` (solo `platform_admin`): edita los flags anteriores. La API **lee flags en cada `apply`/alta/informe** (no solo la UI). Reversa = apagar flag.
 
-| Decisión | Contenido | Estado al abrir Issue 0 |
-|---|---|---|
-| **D3** (#364) | Consentimiento / pertenencia; cuerpo `enrollmentId` (nunca `applicantPersonId` suelto) | Requerido para B; ya modelado en Oleada B (`student_enrollment`) en `main` |
-| **D7** | Cerrar asignación sólo publicador | UI sí en prod; **API pendiente** → Issue 2+ si B se firma |
+## Fuera de esta tarjeta (issues)
 
-## Firma
+1. Políticas M07 (tabla + API + `/admin/practicas`)
+2. Marco convenio univ↔empresa
+3. Modo C — empresa registra elegido
+4. Modo A — alumno solicita (flag OFF hasta activar)
 
-Elige **una** letra: **B** · **C** · **D** · **E**
+## Historial
 
-Firma del dueño (fecha / letra): _______________________
+- 16-12 mañana: recomendación monomodo B; A fuera de fase (pilar).
+- 16-12 tarde: dueño amplía visión → **multicanal + admin**; A vuelve como flag OFF.

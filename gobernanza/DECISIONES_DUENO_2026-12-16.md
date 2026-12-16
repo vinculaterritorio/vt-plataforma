@@ -1,21 +1,26 @@
-# Decisiones del dueño — 16-12-2026 (asiento de equivalencia D1↔D14)
+# Decisiones del dueño — 16-12-2026
 
-## D1 del plan «M07 evolución prod» — Modo de conexión
+## D1 — Conexión institucional (actualizada tarde)
 
-La tarjeta D1 del plan pide elegir B/C/D/E (A fuera). **No se inventa una firma nueva hoy.**
+**Pregunta:** ¿cómo se conecta Academia–Industria–Gobierno para prácticas?
 
-**Equivalencia ya firmada:** en `gobernanza/propuestas/PROPUESTA_M07_OLEADA_B_2026-12-15.md` el dueño firmó **D14 = opción A** (la universidad postula a nombre de su estudiante con inscripción y consentimiento). Eso es el **Modo B** de la tarjeta D1 de este plan.
+**Elegido (tarde 16-12):** canales **A + B + C coexisten**, todos **configurables desde el panel de súper administrador** (`platform_admin`).
 
-| Pieza plan D1 | Estado |
-|---|---|
-| A — Estudiante postula | Fuera de fase (pilar + D14 descarta rol estudiante) |
-| B — Universidad registra | **Cerrado por D14 (15-12-2026)** |
-| C / D / E | No son la firma de Issue 1; E ya construida en Oleada B en `main` como oferta |
+| Flag / pieza | Default | Orden |
+|---|---|---|
+| B — Universidad postula | **ON** | Ya desplegado en tip `dc3b9eb7` |
+| C — Empresa registra alumno ya tomado | **ON** (a construir) | Pendiente issue |
+| A — Alumno solicita en plataforma | **OFF** hasta activar en admin | Pendiente issue |
+| Marco convenio univ↔empresa vs empresa abierta | Sí | Pendiente issue |
+| Políticas en `/admin/practicas` | Obligatorio | Pendiente issue |
 
-### Consecuencias para la corrida
+Empresas: sin cobro por registrarse ni por recibir el servicio; basta estar abiertas a prácticas.
 
-1. Issue 0 (#475): brief + tarjeta publicados; cierre por equivalencia D14→B.
-2. Issue 1: desplegar / verificar en prod el tip `main` que abre `apply` a universidad (`ce7f08fb`, #474 B2).
-3. D7 API → Issue 2+ si queda pendiente tras el despliegue.
+**Fuente:** sesión del dueño 16-12-2026 (acomodar solicitud multicanal + admin). Sustituye la equivalencia monomodo B←D14 como *única* forma; B permanece como default ON.
 
-Issue de gobernanza: #475. Asiento LEDGER en la misma corrida.
+Registro de detalle: `gobernanza/propuestas/TARJETA_D1_MODO_CONEXION_2026-12-16.md`.
+Issues: #475 (Issue 0), #476 (Issue 1 B), más issues de políticas/marco/C/A.
+
+## Historial de la mañana
+
+Equivalencia D14→B para desbloquear Issue 1 (despliegue apply universidad). Sigue válida como **default del flag B**, no como exclusión de A/C.
