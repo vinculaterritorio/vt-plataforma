@@ -11,7 +11,7 @@
  *  - Una oportunidad con el plazo vencido se muestra cerrada y no ofrece
  *    postular. Aceptar tarde crea una expectativa que nadie va a cumplir, y
  *    ofrecerlo para luego rechazarlo es la peor de las dos opciones.
- *  - D7 (dueño): «Cerrar» sólo a la organización que publicó. El API no se toca.
+ *  - D7 / #481: «Cerrar» sólo a la organización que publicó (UI + API).
  *  - D1/I-30: postulación cerrada; el vacío de Asignaciones lo dice con el
  *    mismo mensaje del API.
  *  - Oleada A: postulaciones se cargan al expandir (no N peticiones al montar).

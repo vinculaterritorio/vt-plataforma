@@ -149,6 +149,10 @@ export const MENSAJE_ANCLA_NO_DISPONIBLE =
 export const MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO =
   "Esa práctica ya no está en curso: el seguimiento se registra antes de cerrarla.";
 
+/** D7 / #481: cerrar sólo la organización que publicó la oportunidad. */
+export const MENSAJE_CIERRE_SOLO_PUBLICADOR =
+  "Sólo la organización que publicó la oportunidad puede cerrar esta práctica.";
+
 /** Tutor: membresía vigente de quien publica, no de otra organización. */
 export const MENSAJE_TUTOR_AJENO =
   "La persona tutora no es válida: elígela de la lista de tu organización.";
@@ -957,6 +961,21 @@ export const cerrarAsignacion = async (
     const actual = await leerAsignacion(t, id);
     if (actual.status !== "en_curso") {
       throw new DomainError(ErrorCodes.CONFLICT, "Esa asignación ya está cerrada.");
+    }
+
+    // D7 / #481: la UI ya ocultaba el botón; la API ahora lo exige.
+    const publicadora = rows(
+      await t.query(
+        `SELECT o.organization_id
+           FROM internship_assignment s
+           JOIN internship_application a ON a.id = s.application_id
+           JOIN internship_opportunity o ON o.id = a.opportunity_id
+          WHERE s.id = $1`,
+        [id],
+      ),
+    )[0];
+    if (!publicadora || String(publicadora.organization_id) !== ctx.organizationId) {
+      throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_CIERRE_SOLO_PUBLICADOR);
     }
 
     return rows(

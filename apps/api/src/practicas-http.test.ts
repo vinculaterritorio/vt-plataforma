@@ -498,6 +498,16 @@ describe("M07: prácticas por HTTP", () => {
       `al menos ${MIN_NOTA_CIERRE_PRACTICA} caracteres`,
     );
 
+    // D7 / #481: la universidad acompaña pero no cierra (solo quien publicó).
+    const cierreUniv = await pedir(`/internships/assignments/${a.id}/actions/close`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        status: "completada",
+        note: "La universidad no debería poder cerrar esta práctica publicada por la empresa.",
+      }),
+    });
+    expect(cierreUniv.status).toBe(403);
+
     const cierre = await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({

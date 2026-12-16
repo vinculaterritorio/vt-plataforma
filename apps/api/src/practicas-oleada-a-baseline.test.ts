@@ -218,7 +218,7 @@ describe("M07 Oleada A · medición B-1..B-4 (baseline)", () => {
     expect(res.status).toBe(409);
   });
 
-  it("B-3: cierre desde la universidad (API sin cambio por D7)", async () => {
+  it("B-3: cierre desde la universidad → 403 (D7 API / #481)", async () => {
     const titulo = `VT-M07-BASE-B3-${Date.now()}`;
     const o = (await (
       await pedir("/internships/opportunities", SID_AGRICOLA, {
@@ -248,7 +248,7 @@ describe("M07 Oleada A · medición B-1..B-4 (baseline)", () => {
         note: "La universidad cierra la práctica publicada por la empresa.",
       }),
     });
-    console.log(`B-3 status=${res.status} (D7: UI restringe; API se mantiene)`);
-    expect(res.status).toBe(200);
+    console.log(`B-3 status=${res.status} (D7 API: solo publicador)`);
+    expect(res.status).toBe(403);
   });
 });

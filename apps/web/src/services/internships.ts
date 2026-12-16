@@ -11,7 +11,7 @@
  *    botón para que nadie descubra la regla a base de errores.
  *
  * Oleada A: asignación, seguimiento, cierre y ancla a desafío/proyecto.
- * D7: la UI ofrece «Cerrar» sólo a quien publicó; el API no se toca.
+ * D7 / #481: la UI ofrece «Cerrar» sólo a quien publicó; el API también lo exige.
  * D1/I-30: `apply` sigue cerrado; ninguna pantalla lo llama.
  */
 
