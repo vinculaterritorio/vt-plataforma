@@ -2,7 +2,7 @@
 
 **Rama:** `cursor/m07-oleada-b2-postulacion-6511`  
 **Base:** `cursor/m07-oleada-b1-oferta-6511` (apilada)  
-**Tip medido:** ver commit de este cuerpo  
+**Tip medido:** `a9913f49`  
 
 ## Orden de merge
 
