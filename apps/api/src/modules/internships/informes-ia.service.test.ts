@@ -63,6 +63,17 @@ describe("informes-ia · prosa de borrador", () => {
     expect(out.includes("[")).toBe(false);
   });
 
+  it("no produce doble punto cuando la org termina en Ltda. y sigue un punto", () => {
+    const out = rematerializarMarcadores(
+      "[persona] trabajó en el centro de [organización].",
+      nombres,
+    );
+    expect(out).not.toMatch(/\.\./);
+    expect(out).toBe(
+      "Camila Soto Rojas trabajó en el centro de Agrícola Las Vegas Ltda.",
+    );
+  });
+
   it("no sustituye [organización] si no hay nombre de acogida resuelto", () => {
     const out = rematerializarMarcadores(
       "[persona] avanzó el plan con [organización].",

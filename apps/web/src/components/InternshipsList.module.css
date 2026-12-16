@@ -114,7 +114,9 @@
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-secondary);
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
 }
 
 .acciones {

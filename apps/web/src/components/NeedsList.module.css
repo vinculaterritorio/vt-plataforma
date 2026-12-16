@@ -148,6 +148,12 @@
   font-family: var(--vt-font-mono);
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-tertiary);
+  /*
+   * La fecha es un átomo corto (DD-MM-AAAA): no partir «31-01-» / «2027».
+   * No es nowrap de la fila entera; en móvil la celda es bloque a ancho completo
+   * y el texto cabe sin forzar scroll horizontal.
+   */
+  white-space: nowrap;
 }
 
 .visibility {
@@ -385,6 +391,18 @@
  */
 .organizacion {
   color: var(--vt-sem-text-secondary);
+  /* Parte en espacios, no dentro de «Ltda.»; el NBSP del nombre cierra el sufijo. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+
+/* Escritorio: la columna es estrecha; ahoraap evita «Ltda.» solo. En móvil la
+   celda es bloque a ancho completo y el nombre cabe sin nowrap. */
+@media (min-width: 768px) {
+  .organizacion {
+    white-space: nowrap;
+  }
 }
 
 .propiedad {

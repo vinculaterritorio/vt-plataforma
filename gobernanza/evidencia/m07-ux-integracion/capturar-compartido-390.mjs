@@ -1,7 +1,7 @@
 /**
- * Capturas 390 px de pantallas compartidas (Needs/Projects/Challenges/Agreements)
- * y operador en /internships — antes/después del padding del Shell.
- * Oculta el indicador «N» de Next.js sólo en la captura.
+ * Capturas 390 px al final del scroll (Needs/Projects/Challenges/Agreements):
+ * antes (padding insuficiente inyectado) y después (CSS real del Shell).
+ * También operador en /internships.
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, copyFileSync, existsSync } from "node:fs";
@@ -13,12 +13,17 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const requireFromWeb = createRequire(path.join(ROOT, "apps/web/package.json"));
 const { chromium } = requireFromWeb("@playwright/test");
 
+const OUT_ANTES = path.join(
+  ROOT,
+  "gobernanza/evidencia/m07-ux-integracion/antes-compartido",
+);
 const OUT_DESPUES = path.join(
   ROOT,
   "gobernanza/evidencia/m07-ux-integracion/despues-compartido",
 );
 const OUT_OPER = path.join(ROOT, "gobernanza/evidencia/m07-ux-integracion/despues");
 const ART = "/opt/cursor/artifacts";
+mkdirSync(OUT_ANTES, { recursive: true });
 mkdirSync(OUT_DESPUES, { recursive: true });
 mkdirSync(OUT_OPER, { recursive: true });
 mkdirSync(ART, { recursive: true });
@@ -32,7 +37,6 @@ const MARIA = {
   role: "gestor_institucional",
 };
 
-/** Gestor regional en Secretaría Técnica (vista de lectura). */
 const OPERADOR = {
   identityId: "00000000-0000-4000-8000-000000000031",
   organizationId: "00000000-0000-4000-8000-000000000002",
@@ -77,6 +81,29 @@ async function ocultarIndicadorN(page) {
   });
 }
 
+/** Simula el padding insuficiente previo (barra tapa el final). */
+async function paddingInsuficiente(page) {
+  await page.addStyleTag({
+    content: `
+      @media (max-width: 767px) {
+        main {
+          padding-bottom: 0.5rem !important;
+        }
+      }
+    `,
+  });
+}
+
+async function irAlFinal(page) {
+  await page.evaluate(async () => {
+    const main = document.querySelector("main");
+    const el = main ?? document.scrollingElement ?? document.documentElement;
+    el.scrollTop = el.scrollHeight;
+    window.scrollTo(0, document.body.scrollHeight);
+  });
+  await page.waitForTimeout(500);
+}
+
 async function shot(page, dir, name) {
   await ocultarIndicadorN(page);
   const dest = path.join(dir, `${name}.png`);
@@ -86,6 +113,13 @@ async function shot(page, dir, name) {
   console.log("ok", name);
 }
 
+const RUTAS = [
+  ["needs", "/needs"],
+  ["projects", "/projects"],
+  ["challenges", "/challenges"],
+  ["agreements", "/agreements"],
+];
+
 const browser = await chromium.launch({
   channel: "chrome",
   headless: true,
@@ -94,23 +128,54 @@ const browser = await chromium.launch({
 
 {
   const sid = acunarSid(MARIA);
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    baseURL: WEB,
-  });
-  await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
-  const page = await context.newPage();
-  for (const [name, ruta] of [
-    ["needs-390", "/needs"],
-    ["projects-390", "/projects"],
-    ["challenges-390", "/challenges"],
-    ["agreements-390", "/agreements"],
-  ]) {
-    await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    await page.waitForTimeout(900);
-    await shot(page, OUT_DESPUES, name);
+  // ANTES: padding insuficiente + final del scroll
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      baseURL: WEB,
+    });
+    await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
+    const page = await context.newPage();
+    for (const [name, ruta] of RUTAS) {
+      await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      await page.waitForTimeout(800);
+      await paddingInsuficiente(page);
+      await irAlFinal(page);
+      await shot(page, OUT_ANTES, `${name}-fin-scroll-390`);
+      // Conserva también la vista superior previa si no existía.
+      if (!existsSync(path.join(OUT_ANTES, `${name}-390.png`))) {
+        await page.evaluate(() => {
+          const main = document.querySelector("main");
+          (main ?? document.scrollingElement).scrollTop = 0;
+        });
+        await page.waitForTimeout(300);
+        await shot(page, OUT_ANTES, `${name}-390`);
+      }
+    }
+    await context.close();
   }
-  await context.close();
+  // DESPUÉS: CSS real del Shell + final del scroll
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      baseURL: WEB,
+    });
+    await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
+    const page = await context.newPage();
+    for (const [name, ruta] of RUTAS) {
+      await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      await page.waitForTimeout(800);
+      await irAlFinal(page);
+      await shot(page, OUT_DESPUES, `${name}-fin-scroll-390`);
+      await page.evaluate(() => {
+        const main = document.querySelector("main");
+        (main ?? document.scrollingElement).scrollTop = 0;
+      });
+      await page.waitForTimeout(300);
+      await shot(page, OUT_DESPUES, `${name}-390`);
+    }
+    await context.close();
+  }
 }
 
 {
@@ -146,8 +211,4 @@ const browser = await chromium.launch({
 }
 
 await browser.close();
-console.log(
-  "antes-compartido existe:",
-  existsSync(path.join(ROOT, "gobernanza/evidencia/m07-ux-integracion/antes-compartido/needs-390.png")),
-);
-console.log("listo capturas compartido/operador");
+console.log("listo capturas compartido fin-scroll / operador");

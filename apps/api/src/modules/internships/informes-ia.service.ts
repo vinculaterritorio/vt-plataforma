@@ -23,12 +23,30 @@ const noEncontrado = (q: string): never => {
 /**
  * Quita posibles nombres propios gruesos y deja sólo el texto operativo.
  * Sin cuantificadores anidados (security/detect-unsafe-regex).
+ *
+ * `orgsConocidas`: nombres legales a anonimizar enteros (acogida, tenant, etc.)
+ * ANTES de tokenizar personas — si no, «Las Vegas» de «Agrícola Las Vegas Ltda.»
+ * se convierte en [persona] y al rematerializar sale «Camila… Ltda.».
  */
 const esPalabraPropia = (t: string): boolean =>
   /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,40}$/.test(t);
 
-export const sinIdentidades = (texto: string): string => {
-  const tokens = texto.split(/(\s+)/);
+export const sinIdentidades = (
+  texto: string,
+  orgsConocidas: string[] = [],
+): string => {
+  let base = String(texto ?? "");
+  // Primero las orgs conocidas (más largas primero) → un solo [organización].
+  const conocidas = [...orgsConocidas]
+    .map((o) => String(o ?? "").trim())
+    .filter((o) => o.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  for (const org of conocidas) {
+    // Escape mínimo para uso en RegExp literal.
+    const esc = org.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    base = base.replace(new RegExp(esc, "gi"), "[organización]");
+  }
+  const tokens = base.split(/(\s+)/);
   const out: string[] = [];
   let i = 0;
   while (i < tokens.length) {
@@ -56,12 +74,14 @@ export const sinIdentidades = (texto: string): string => {
       i += 1;
     }
   }
-  // No colapsa nombres de organización a un solo [organización]: UnACh (universidad)
-  // y Agrícola (acogida) conviven en el mismo seguimiento. Un marcador único no se
-  // puede rematerializar con certeza (criterio: usar la org correcta o no sustituir).
-  // Las personas sí van a [persona]; el mock/modelo puede emitir [organización] para
-  // la acogida, que se rematerializa aparte con el publicador de la oportunidad.
-  return out.join("").trim();
+  // Abreviaturas / genéricos que queden sueltos.
+  // Justificación: el proveedor no debe recibir nombres de tenant; al volver,
+  // rematerializarMarcadores pone la org de acogida.
+  return out
+    .join("")
+    .replace(/\b(UnACh|UBB|Agricola|Agrícola|Universidad|Empresa)\b/gi, "[organización]")
+    .replace(/\[organización\](\s+\[organización\])+/gi, "[organización]")
+    .trim();
 };
 
 /** Última descripción enviada al modelo (sólo suites: VT_ARNES_DE_PRUEBAS). */
@@ -128,7 +148,14 @@ export const rematerializarMarcadores = (
   // Sólo sustituye lo que se conoce con certeza; si no hay nombre, deja el marcador
   // (esBorradorUsable lo rechazará o la persona redactará a mano).
   if (persona) out = out.replace(/\[persona\]/gi, persona);
-  if (organizacion) out = out.replace(/\[organizaci[oó]n\]/gi, organizacion);
+  if (organizacion) {
+    // «Ltda.» ya trae punto: al sustituir «[organización].» no debe quedar «Ltda..».
+    out = out.replace(/\[organizaci[oó]n\](\.?)/gi, (_m, puntoTras) => {
+      if (puntoTras && /\.$/.test(organizacion)) return organizacion;
+      return organizacion + (puntoTras || "");
+    });
+  }
+  out = out.replace(/\.{2,}/g, ".");
   return out;
 };
 
@@ -209,14 +236,16 @@ export const prepararContextoBorrador = async (
       await t.query(
         `SELECT asg.id, asg.status,
                 p.full_name AS applicant_name,
-                acogida.legal_name AS host_organization_name
+                acogida.legal_name AS host_organization_name,
+                pedidora.legal_name AS requester_organization_name
            FROM internship_assignment asg
            JOIN internship_application a ON a.id = asg.application_id
            JOIN internship_opportunity o ON o.id = a.opportunity_id
            JOIN person p ON p.id = a.applicant_person_id
            JOIN organization acogida ON acogida.id = o.organization_id
+           JOIN organization pedidora ON pedidora.id = $2
           WHERE asg.id = $1`,
-        [assignmentId],
+        [assignmentId, ctx.organizationId],
       ),
     )[0];
     if (!asg) return noEncontrado("Esa asignación");
@@ -231,6 +260,10 @@ export const prepararContextoBorrador = async (
       persona: String(asg.applicant_name ?? "").trim(),
       organizacion: String(asg.host_organization_name ?? "").trim(),
     };
+    const orgsParaAnon = [
+      nombres.organizacion,
+      String(asg.requester_organization_name ?? "").trim(),
+    ].filter(Boolean);
 
     const templateId = String(input.templateId ?? "");
     if (!ES_UUID.test(templateId)) {
@@ -278,7 +311,7 @@ export const prepararContextoBorrador = async (
           c.occurred_on instanceof Date
             ? c.occurred_on.toISOString().slice(0, 10)
             : String(c.occurred_on).slice(0, 10);
-        return `${dia} · ${c.kind}: ${sinIdentidades(String(c.summary ?? ""))}`;
+        return `${dia} · ${c.kind}: ${sinIdentidades(String(c.summary ?? ""), orgsParaAnon)}`;
       })
       .join("\n");
 

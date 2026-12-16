@@ -114,6 +114,20 @@ export const MENSAJE_POSTULACION_CERRADA =
   'La postulación todavía no está disponible en la plataforma. Si te interesa esta ' +
   'práctica, contacta directamente a la organización que la publica.';
 
+/**
+ * Fecha como átomo tipográfico: guiones no partibles (U+2011) para que no
+ * quede «31-01-» / «2027» en dos líneas. Misma forma legible que fechaDeCalendario.
+ */
+const fechaAtomica = (valor: string | null | undefined): string =>
+  fechaDeCalendario(valor).replace(/-/g, '\u2011');
+
+/** Evita que «Ltda.» / «SpA» queden solos en la línea siguiente. */
+const nombreOrganizacionSinPartir = (nombre: string | null | undefined): string =>
+  String(nombre ?? '').replace(
+    /\s+(Ltda\.?|SpA|S\.A\.?|Ltd\.?)\s*$/i,
+    '\u00A0$1',
+  );
+
 const plazoCerrado = (o: Opportunity): boolean =>
   o.applicationsCloseOn !== null &&
   o.applicationsCloseOn.slice(0, 10) < new Date().toISOString().slice(0, 10);
@@ -969,7 +983,7 @@ export function InternshipsList({
                       </Badge>
                     </td>
                     <td data-label="Organización" className={listStyles.organizacion}>
-                      {c.organizationName ?? '—'}
+                      {nombreOrganizacionSinPartir(c.organizationName) || '—'}
                     </td>
                     <td data-label="Acciones">
                       {esUniversidad &&
@@ -1460,13 +1474,16 @@ export function InternshipsList({
                         )}
                       {editandoInformeDe === a.id && plantillaDelInforme && (
                         <>
-                      {/* Nuevo borrador vs informes ya listados: deja claro que no se edita el firmado. */}
+                      {/* Nuevo borrador: menciona firmados de arriba sólo si existen. */}
                       {informeEnEdicion === null && (
                         <p className={styles.meta} data-testid="informe-nuevo-aviso">
                           Nuevo borrador de{' '}
-                          {esUniversidad ? 'la universidad' : 'la empresa'}. Los
-                          informes firmados de arriba son otros documentos de esta
-                          práctica.
+                          {esUniversidad ? 'la universidad' : 'la empresa'}.
+                          {(informes[a.id] ?? []).some(
+                            (r) => r.status === 'firmado' || r.status === 'recibido',
+                          )
+                            ? ' Los informes firmados de arriba son otros documentos de esta práctica.'
+                            : ''}
                         </p>
                       )}
                         <InternshipReportEditor
@@ -1864,14 +1881,14 @@ export function InternshipsList({
                     </span>
                   </td>
                   <td data-label="Organización" className={listStyles.organizacion}>
-                    {o.organizationName}
+                    {nombreOrganizacionSinPartir(o.organizationName)}
                   </td>
                   <td data-label="Tipo">{internshipKindLabel(o.kind)}</td>
                   <td data-label="Plazo" className={listStyles.date}>
                     {o.applicationsCloseOn
                       ? cerrada
-                        ? `Cerró ${fechaDeCalendario(o.applicationsCloseOn)}`
-                        : fechaDeCalendario(o.applicationsCloseOn)
+                        ? `Cerró ${fechaAtomica(o.applicationsCloseOn)}`
+                        : fechaAtomica(o.applicationsCloseOn)
                       : '—'}
                   </td>
                   <td data-label="Estado">

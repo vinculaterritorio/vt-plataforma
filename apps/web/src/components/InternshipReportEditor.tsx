@@ -450,6 +450,51 @@ export function InternshipReportEditor({
         </div>
       )}
 
+      {(aiAssisted || informe?.aiAssisted) && !esLectura && (
+        <div className={styles.revisado}>
+          <Checkbox
+            id={`informe-revisado-${assignment.id}`}
+            data-testid="informe-revisado"
+            label="Revisé y hago mío este contenido"
+            checked={revisado || informe?.humanReviewed === true}
+            onChange={(e) => setRevisado(e.target.checked)}
+          />
+        </div>
+      )}
+
+      {/* Acciones del formulario primero; la propuesta va junto a «Proponer». */}
+      <div className={styles.editorAcciones}>
+        <Button
+          type="button"
+          variant="primary"
+          data-testid="informe-guardar"
+          disabled={busy}
+          onClick={() => void guardar()}
+        >
+          Guardar
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          data-testid="informe-firmar"
+          disabled={busy || !puedeFirmar || !informe}
+          onClick={() => void firmar()}
+        >
+          Firmar
+        </Button>
+        <Button
+          type="button"
+          variant="tertiary"
+          disabled={busy || propuesta !== null}
+          onClick={() => void pedirPropuestaIa()}
+        >
+          Proponer borrador con IA
+        </Button>
+        <Button type="button" variant="tertiary" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+
       {propuesta && (
         <div className={styles.propuestaIa} data-testid="informe-ia-propuesta">
           <p className={styles.propuestaIaRotulo}>Propuesta del asistente</p>
@@ -488,50 +533,6 @@ export function InternshipReportEditor({
           </div>
         </div>
       )}
-
-      {(aiAssisted || informe?.aiAssisted) && !esLectura && (
-        <div className={styles.revisado}>
-          <Checkbox
-            id={`informe-revisado-${assignment.id}`}
-            data-testid="informe-revisado"
-            label="Revisé y hago mío este contenido"
-            checked={revisado || informe?.humanReviewed === true}
-            onChange={(e) => setRevisado(e.target.checked)}
-          />
-        </div>
-      )}
-
-      <div className={styles.editorAcciones}>
-        <Button
-          type="button"
-          variant="primary"
-          data-testid="informe-guardar"
-          disabled={busy}
-          onClick={() => void guardar()}
-        >
-          Guardar
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          data-testid="informe-firmar"
-          disabled={busy || !puedeFirmar || !informe}
-          onClick={() => void firmar()}
-        >
-          Firmar
-        </Button>
-        <Button
-          type="button"
-          variant="tertiary"
-          disabled={busy || propuesta !== null}
-          onClick={() => void pedirPropuestaIa()}
-        >
-          Proponer borrador con IA
-        </Button>
-        <Button type="button" variant="tertiary" onClick={onCancel}>
-          Cancelar
-        </Button>
-      </div>
     </div>
   );
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { sugerenciasBorradorInformeDesdePrompt } from "./borrador-informe-mock";
+import {
+  hechosDeSeguimientos,
+  sugerenciasBorradorInformeDesdePrompt,
+} from "./borrador-informe-mock";
 
 describe("arnés mock · borrador de informe", () => {
   const seguimientos =
@@ -18,6 +21,9 @@ describe("arnés mock · borrador de informe", () => {
       expect(s.text).not.toMatch(/sin datos personales/i);
       expect(s.text).not.toMatch(/\d{4}-\d{2}-\d{2}/);
       expect(s.text).not.toMatch(/\bseguimiento\s*:/i);
+      expect(s.text).not.toMatch(/concretó lo observado|queda sujeto a revisión humana/i);
+      expect(s.text).not.toMatch(/En Resumen,|Respecto a Asistencia/i);
+      expect(s.text).not.toMatch(/\.\./);
       expect(s.text.length).toBeGreaterThan(40);
     }
     expect(sugs![0]!.text).toMatch(/muestreo|plan/i);
@@ -37,13 +43,54 @@ describe("arnés mock · borrador de informe", () => {
     expect(sugs!).toHaveLength(3);
     const textos = sugs!.map((s) => s.text!.trim().toLowerCase());
     expect(new Set(textos).size).toBe(3);
-    expect(sugs![0]!.text).toMatch(/Actividades|muestreo|laboratorio/i);
-    expect(sugs![1]!.text).toMatch(/Aprendizajes|informe parcial|aprend/i);
-    expect(sugs![2]!.text).toMatch(/Evaluación|desempeño/i);
     for (const s of sugs!) {
+      expect(s.text).not.toMatch(/^En Actividades realizadas/i);
+      expect(s.text).not.toMatch(/^Respecto a Aprendizajes/i);
+      expect(s.text).not.toMatch(/^En Evaluación del desempeño/i);
+      expect(s.text).not.toMatch(/concretó lo observado|queda sujeto a revisión humana/i);
+      expect(s.text).not.toMatch(/\.\./);
       expect(s.text).toMatch(/\[persona\]/);
       expect(s.text).toMatch(/\[organización\]/);
     }
+  });
+
+  it("con dos seguimientos, ninguna frase de seguimiento aparece en todas las secciones", () => {
+    const dos =
+      "2026-03-01 · seguimiento: Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.\n" +
+      "2026-03-15 · seguimiento: [persona] presentó el informe parcial al equipo de [organización].";
+    const prompt =
+      "Secciones pedidas:\n" +
+      "- actividades: Actividades realizadas\n" +
+      "- aprendizajes: Aprendizajes\n" +
+      "- evaluacion: Evaluación del desempeño\n\n" +
+      `Seguimientos (sin nombres):\n${dos}`;
+    const hechos = hechosDeSeguimientos(dos);
+    expect(hechos.length).toBe(2);
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    expect(sugs).not.toBeNull();
+    expect(sugs!).toHaveLength(3);
+    for (const hecho of hechos) {
+      const nucleo = hecho
+        .replace(/\[persona\]/gi, "")
+        .replace(/\[organizaci[oó]n\]/gi, "")
+        .replace(/\.+$/, "")
+        .trim()
+        .toLowerCase();
+      // Toma un fragmento estable del seguimiento (≥20 chars) para detectar eco.
+      const fragmento = nucleo.slice(0, Math.min(40, nucleo.length));
+      if (fragmento.length < 12) continue;
+      const enTodas = sugs!.every((s) =>
+        s.text!.toLowerCase().includes(fragmento),
+      );
+      expect(
+        enTodas,
+        `el seguimiento «${fragmento}…» no debe aparecer en las ${sugs!.length} secciones`,
+      ).toBe(false);
+    }
+    // El segundo seguimiento debe alimentar al menos una sección.
+    expect(
+      sugs!.some((s) => /informe parcial/i.test(s.text!)),
+    ).toBe(true);
   });
 
   it("no intercepta descripciones de necesidad", () => {

@@ -117,15 +117,19 @@ describe("M07 B4: borrador de informe con IA", () => {
     await closePool();
   });
 
-  it("sinIdentidades quita persona y no colapsa organizaciones distintas", () => {
+  it("sinIdentidades quita persona y organización del texto hacia el modelo", () => {
     const limpio = sinIdentidades(
-      "María González de UnACh avanzó con Agrícola Las Vegas en el laboratorio.",
+      "María González de UnACh avanzó con Agrícola Las Vegas Ltda. en el laboratorio.",
+      ["Agrícola Las Vegas Ltda."],
     );
     expect(limpio).not.toMatch(/María González/i);
+    expect(limpio).not.toMatch(/UnACh/i);
+    expect(limpio).not.toMatch(/Las Vegas/i);
+    expect(limpio).not.toMatch(/Camila|María/i);
     expect(limpio).toMatch(/\[persona\]/);
-    // UnACh (universidad) y la acogida no se fuerzan a un solo [organización]:
-    // no hay certeza para rematerializar ambos con el mismo nombre.
-    expect(limpio).toMatch(/UnACh/i);
+    expect(limpio).toMatch(/\[organización\]/);
+    // No deja «[organización] [persona] Ltda.» por tokenizar el resto del nombre.
+    expect(limpio).not.toMatch(/\[organización\]\s*\[persona\]/i);
   });
 
   async function prepararAsignacionConSeguimiento(nombreEnSeguimiento: string) {
@@ -267,9 +271,8 @@ describe("M07 B4: borrador de informe con IA", () => {
     const ctxModelo = ultimoContextoAlModeloEnPrueba();
     expect(ctxModelo, "debe haberse capturado el contexto al modelo").toBeTruthy();
     expect(ctxModelo!).not.toMatch(/María González/i);
-    // Persona anonimizada; la universidad del seguimiento puede permanecer
-    // (no se sustituye a ciegas por la empresa de acogida).
-    expect(ctxModelo!).toMatch(/\[persona\]|Seguimientos \(sin nombres\)/);
+    expect(ctxModelo!).not.toMatch(/\bUnACh\b/i);
+    expect(ctxModelo!).toMatch(/\[persona\]|\[organización\]|Seguimientos \(sin nombres\)/);
 
     const draft = await pedir(
       `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,

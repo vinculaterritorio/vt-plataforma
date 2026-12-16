@@ -20,7 +20,7 @@ const parsearSecciones = (bloque: string): SeccionPedida[] => {
 };
 
 /** Líneas de seguimiento ya anonimizadas, sin fecha ISO ni tipo interno. */
-const hechosDeSeguimientos = (seguimientos: string): string[] => {
+export const hechosDeSeguimientos = (seguimientos: string): string[] => {
   const out: string[] = [];
   for (const linea of seguimientos.split("\n")) {
     let t = linea.trim();
@@ -32,70 +32,99 @@ const hechosDeSeguimientos = (seguimientos: string): string[] => {
   return out;
 };
 
+/** Quita puntos finales repetidos (evita «Ltda..» al cerrar la frase). */
+const sinPuntoFinal = (frase: string): string =>
+  String(frase ?? "")
+    .trim()
+    .replace(/\.+$/, "");
+
 const conMayuscula = (frase: string): string => {
-  const t = frase.trim();
+  const t = sinPuntoFinal(frase);
   if (!t) return t;
-  const cuerpo = /\.$/.test(t) ? t : `${t}.`;
-  return cuerpo.charAt(0).toUpperCase() + cuerpo.slice(1);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/** Cierra con un solo punto. */
+const cerrar = (frase: string): string => {
+  const t = sinPuntoFinal(frase);
+  return t ? `${t}.` : "";
 };
 
 /**
- * Prosa distinta por sección: parte de los seguimientos reales y cambia el
- * ángulo según el título/código y el índice (nunca reutiliza el mismo párrafo).
+ * Hecho asignado a la sección `indice`: reparte sin que el mismo seguimiento
+ * primario alimente todas las secciones cuando hay más de uno.
+ */
+const hechoDeSeccion = (hechos: string[], indice: number): string => {
+  if (!hechos.length) {
+    return "[persona] avanzó el plan acordado con [organización]";
+  }
+  return hechos[indice % hechos.length]!;
+};
+
+/**
+ * Prosa natural por sección: ancla al seguimiento asignado, sin repetir el
+ * rótulo de la sección ni frases de relleno del arnés.
  */
 const prosa = (
-  titulo: string,
+  _titulo: string,
   code: string,
   hechos: string[],
   indice: number,
 ): string => {
-  const hecho = hechos.length
-    ? conMayuscula(hechos[indice % hechos.length]!)
-    : "El avance de la práctica queda por precisar con el equipo.";
-  const otro =
+  const clave = `${code}`;
+  const primario = hechoDeSeccion(hechos, indice);
+  // Si hay otro seguimiento, la sección siguiente del ciclo lo usa de apoyo
+  // (no el mismo primario en todas).
+  const apoyo =
     hechos.length > 1
-      ? conMayuscula(hechos[(indice + 1) % hechos.length]!)
-      : hecho;
-  const rotulo = titulo.trim() || code;
+      ? hechos[(indice + 1) % hechos.length]!
+      : null;
+  const foco = conMayuscula(primario);
 
-  if (/asist/i.test(code) || /asist/i.test(titulo)) {
-    return (
-      `Se registraron las horas de asistencia del período. ` +
-      `En coherencia con el seguimiento («${hecho.replace(/\.$/, "")}»), ` +
-      `[persona] mantuvo continuidad en el centro de [organización].`
+  if (/asist/i.test(clave) || /asist/i.test(_titulo)) {
+    return cerrar(
+      `Se consignaron las horas de asistencia del período. ${foco}. Continuidad de [persona] en [organización]`,
     );
   }
-  if (/activ/i.test(code) || /activ/i.test(titulo)) {
-    return (
-      `En ${rotulo}, [persona] concretó lo observado en los seguimientos. ` +
-      `${hecho} Eso se realizó en el centro de [organización].`
+  if (/activ/i.test(clave) || /activ/i.test(_titulo)) {
+    return cerrar(`${foco}. Trabajo de [persona] en [organización]`);
+  }
+  if (/aprend/i.test(clave) || /aprend/i.test(_titulo)) {
+    // Aprendizajes: el 2.º seguimiento si existe; si no, reformula sin pegar el
+    // mismo párrafo de Actividades.
+    if (hechos.length > 1) {
+      return cerrar(
+        `${conMayuscula(hechos[1]!)}. [persona] consolidó ese aprendizaje con [organización]`,
+      );
+    }
+    return cerrar(
+      `A partir de lo registrado, [persona] consolidó el aprendizaje con [organización]`,
     );
   }
-  if (/aprend/i.test(code) || /aprend/i.test(titulo)) {
-    return (
-      `Respecto a ${rotulo}, lo aprendido se apoya en los hechos registrados. ` +
-      `${otro} [persona] consolidó ese aprendizaje con [organización].`
+  if (/evalu|desempeñ/i.test(clave) || /evalu|desempeñ/i.test(_titulo)) {
+    // Evaluación: con ≥3 hechos usa el último; con 2, no repite el mismo
+    // párrafo que Aprendizajes — valora el período sin pegar el hecho otra vez.
+    if (hechos.length >= 3) {
+      return cerrar(
+        `${conMayuscula(hechos[hechos.length - 1]!)}. El período de [persona] en [organización] queda registrado`,
+      );
+    }
+    return cerrar(
+      `El período de [persona] en [organización] se valora según el avance y los informes parciales registrados`,
     );
   }
-  if (/evalu|desempeñ/i.test(code) || /evalu|desempeñ/i.test(titulo)) {
-    return (
-      `En ${rotulo} se valora el avance del período. ` +
-      `${hecho} El desempeño de [persona] frente a [organización] queda sujeto a revisión humana.`
+  if (/resumen/i.test(clave) || /resumen/i.test(_titulo)) {
+    return cerrar(
+      `${foco}. [persona] avanzó el plan acordado con [organización]`,
     );
   }
-  if (/resumen/i.test(code) || /resumen/i.test(titulo)) {
-    return (
-      `Resumen del período: ${hecho} ` +
-      `[persona] avanzó el plan acordado con [organización].`
-    );
-  }
-  // Resto: ángulo por índice para no repetir entre secciones genéricas.
-  const enfoques = [
-    `Sobre ${rotulo}: ${hecho} [persona] lo abordó con [organización].`,
-    `Para ${rotulo}, el seguimiento indica: ${otro} Queda registrado el vínculo de [persona] con [organización].`,
-    `${rotulo}. ${hecho} [persona] sostuvo esas tareas en [organización].`,
-  ];
-  return enfoques[indice % enfoques.length]!;
+  const cierre =
+    apoyo && sinPuntoFinal(apoyo).toLowerCase() !== sinPuntoFinal(primario).toLowerCase()
+      ? ` También: ${sinPuntoFinal(apoyo).charAt(0).toLowerCase()}${sinPuntoFinal(apoyo).slice(1)}`
+      : "";
+  return cerrar(
+    `${foco}${cierre}. [persona] con [organización]`,
+  );
 };
 
 /**
