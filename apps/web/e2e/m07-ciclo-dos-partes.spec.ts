@@ -190,7 +190,8 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await pestana(page, /asignaciones/i);
     const asig = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(asig).toBeVisible();
-    await expect(asig.getByRole("button", { name: /^cerrar$/i })).toBeVisible();
+    await asig.getByRole("button", { name: /ver detalle/i }).click();
+    await expect(asig.getByRole("button", { name: /cerrar práctica/i })).toBeVisible();
 
     // Universidad registra seguimiento; no ve Cerrar (D7).
     await context.clearCookies();
@@ -199,7 +200,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await pestana(page, /asignaciones/i);
     const asigU = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(asigU).toBeVisible();
-    await expect(asigU.getByRole("button", { name: /^cerrar$/i })).toHaveCount(0);
+    await expect(asigU.getByRole("button", { name: /cerrar práctica/i })).toHaveCount(0);
     await asigU.getByRole("button", { name: /registrar seguimiento/i }).click();
     await asigU.getByLabel("Fecha del seguimiento").fill(hoy);
     await asigU.getByLabel("Qué se observó").fill("Buen avance en packing y cadena de frío.");
@@ -211,7 +212,8 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await abrirPracticas(page);
     await pestana(page, /asignaciones/i);
     const asigE = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
-    await asigE.getByRole("button", { name: /^cerrar$/i }).click();
+    await asigE.getByRole("button", { name: /ver detalle/i }).click();
+    await asigE.getByRole("button", { name: /cerrar práctica/i }).click();
     await asigE.getByLabel("Nota de cierre").fill("Completó las horas y entregó el informe.");
     await asigE.getByRole("button", { name: /cerrar práctica/i }).click();
     await expect(asigE.getByText(/completada/i)).toBeVisible();

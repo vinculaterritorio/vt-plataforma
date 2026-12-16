@@ -82,7 +82,7 @@ test.describe("M07 recorrido funcional", () => {
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
     await expect(
-      page.getByRole("list", { name: /carreras/i }).getByText(nombreCarrera),
+      page.getByRole("table", { name: /carreras/i }).getByText(nombreCarrera),
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "02-univ-carrera-creada");
 
@@ -100,12 +100,13 @@ test.describe("M07 recorrido funcional", () => {
     }
 
     await pestana(page, /^estudiantes$/i);
+    await page.getByRole("button", { name: /inscribir estudiante/i }).click();
     await page.getByLabel(/nombre de la estudiante/i).fill(nombreEst);
     await elegirOpcion(page, "#est-carrera", nombreCarrera);
     await page.getByLabel(/^per[ií]odo$/i).fill("2027-1");
     await page.getByRole("button", { name: /inscribir con consentimiento/i }).click();
     await expect(
-      page.getByRole("list", { name: /estudiantes/i }).getByText(nombreEst),
+      page.getByRole("table", { name: /estudiantes/i }).getByText(nombreEst),
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "04-univ-estudiante-inscrita");
 
@@ -321,7 +322,6 @@ test.describe("M07 recorrido funcional", () => {
     await asigEmp.getByLabel(/qu[eé] se observ[oó]/i).fill(resumen);
     await asigEmp.getByLabel(/fecha del seguimiento/i).fill("2027-03-15");
     await asigEmp.getByRole("button", { name: /guardar seguimiento/i }).click();
-    await asigEmp.getByRole("button", { name: /ver seguimiento/i }).click();
     await expect(asigEmp).toContainText(resumen.slice(0, 8), { timeout: 15_000 });
     await foto(page, "11-empresa-seguimiento");
 
@@ -352,6 +352,7 @@ test.describe("M07 recorrido funcional", () => {
     await pestana(page, /^asignaciones$/i);
     const asigUni = filaPorTexto(page, tituloOpp);
     await expect(asigUni).toBeVisible({ timeout: 20_000 });
+    await asigUni.getByRole("button", { name: /ver detalle/i }).click();
     await asigUni.getByRole("button", { name: /redactar informe/i }).click();
     const editorInf = page.getByTestId("informe-editor");
     await expect(editorInf).toBeVisible({ timeout: 10_000 });
@@ -392,6 +393,7 @@ test.describe("M07 recorrido funcional", () => {
     await expect(asigB4).toBeVisible({ timeout: 20_000 });
     await foto(page, "b4-asignacion");
 
+    await asigB4.getByRole("button", { name: /ver detalle/i }).click();
     await asigB4.getByRole("button", { name: /redactar informe|editar informe/i }).click();
     const editorB4 = page.getByTestId("informe-editor");
     await expect(editorB4).toBeVisible({ timeout: 10_000 });
@@ -449,7 +451,8 @@ test.describe("M07 recorrido funcional", () => {
     await pestana(page, /^asignaciones$/i);
     const asigCierre = filaPorTexto(page, tituloOpp);
     await expect(asigCierre).toBeVisible({ timeout: 20_000 });
-    await asigCierre.getByRole("button", { name: /^cerrar$/i }).click();
+    await asigCierre.getByRole("button", { name: /ver detalle/i }).click();
+    await asigCierre.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();
     const nota =
       "Práctica completada según el plan acordado con la tutora de la empresa.".padEnd(
         Math.max(MIN_NOTA_CIERRE_PRACTICA, 12),

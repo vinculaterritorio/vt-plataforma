@@ -41,7 +41,7 @@ test.describe("M07 · publicar exige un plazo, y la pantalla no lo esconde", () 
     const fila = await crearOportunidad(page, titulo);
 
     await expect(fila).toContainText("Borrador");
-    await expect(fila, "nació con un plazo que nadie puso").toContainText(/sin plazo definido/i);
+    await expect(fila, "nació con un plazo que nadie puso").toContainText(/—/i);
   });
 
   test("pulsar «Publicar» pide el plazo en vez de mandar una petición que fallaría", async ({

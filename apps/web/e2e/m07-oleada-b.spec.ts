@@ -44,7 +44,7 @@ test.describe("M07 Oleada B · B1 oferta", () => {
     await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
-    await expect(page.getByRole("list", { name: /carreras/i }).getByText(nombreCarrera)).toBeVisible({
+    await expect(page.getByRole("table", { name: /carreras/i }).getByText(nombreCarrera)).toBeVisible({
       timeout: 15_000,
     });
 
@@ -54,8 +54,8 @@ test.describe("M07 Oleada B · B1 oferta", () => {
     await page.getByLabel(/cupos m[ií]nimos/i).fill("2");
     await page.getByLabel(/cupos m[aá]ximos/i).fill("5");
     await page.getByRole("button", { name: /guardar y publicar cupo/i }).click();
-    await expect(page.getByRole("list", { name: /cupos/i })).toContainText(/2027-1/);
-    await expect(page.getByRole("list", { name: /cupos/i })).toContainText(/2–5|2-5/);
+    await expect(page.getByRole("table", { name: /cupos/i })).toContainText(/2027-1/);
+    await expect(page.getByRole("table", { name: /cupos/i })).toContainText(/2–5|2-5/);
 
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
@@ -99,16 +99,17 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
-    await expect(page.getByRole("list", { name: /carreras/i }).getByText(nombreCarrera)).toBeVisible({
+    await expect(page.getByRole("table", { name: /carreras/i }).getByText(nombreCarrera)).toBeVisible({
       timeout: 15_000,
     });
 
     await pestana(page, /^estudiantes$/i);
+    await page.getByRole("button", { name: /inscribir estudiante/i }).click();
     await page.getByLabel(/nombre de la estudiante/i).fill(nombreEst);
     await page.locator("#est-carrera").selectOption({ label: nombreCarrera });
     await page.getByLabel(/^per[ií]odo$/i).fill("2027-1");
     await page.getByRole("button", { name: /inscribir con consentimiento/i }).click();
-    await expect(page.getByRole("list", { name: /estudiantes/i }).getByText(nombreEst)).toBeVisible({
+    await expect(page.getByRole("table", { name: /estudiantes/i }).getByText(nombreEst)).toBeVisible({
       timeout: 15_000,
     });
 
@@ -188,10 +189,9 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await asig.getByLabel(/qu[eé] se observ[oó]|resumen/i).fill(resumen);
     await asig.getByLabel(/fecha del seguimiento/i).fill("2027-03-15");
     await asig.getByRole("button", { name: /guardar seguimiento/i }).click();
-    await asig.getByRole("button", { name: /ver seguimiento/i }).click();
     await expect(asig).toContainText(resumen.slice(0, 8), { timeout: 15_000 });
 
-    await asig.getByRole("button", { name: /^cerrar$/i }).click();
+    await asig.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();
     const nota =
       "Práctica completada según el plan acordado con la tutora.".padEnd(
         Math.max(MIN_NOTA_CIERRE_PRACTICA, 12),
