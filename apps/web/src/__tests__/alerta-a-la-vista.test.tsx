@@ -36,7 +36,6 @@ const internships = vi.hoisted(() => ({
   listApplications: vi.fn(),
   listAssignments: vi.fn(async () => []),
   discardApplication: vi.fn(),
-  listAssignments: vi.fn(async () => []),
   listPrograms: vi.fn(async () => []),
   listSupply: vi.fn(async () => []),
   listCheckpoints: vi.fn(async () => []),

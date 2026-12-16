@@ -1,8 +1,16 @@
 # M07 Oleada B · B1 — oferta universitaria (carreras, cupos, oportunidades dirigidas)
 
 **Rama:** `cursor/m07-oleada-b1-oferta-6511` → `main`  
-**Tip:** `6fe3ff2f` (Oleada A integrada + migraciones 0129–0130; 0128 libre para D13)  
+**Tip:** `5d0425c6` (incluye la *rama* de Oleada A por merge local; **#473 aún NO está en `main`**)  
 **Comparación:** https://github.com/vinculaterritorio/vt-plataforma/compare/main...cursor/m07-oleada-b1-oferta-6511
+
+## Orden de merge (obligatorio)
+
+1. **PR #473 (Oleada A)** → `main`
+2. **`cursor/m07-d13-rls-participante`** (migración **0128**) → `main`
+3. **Esta B1** → `main` (migraciones **0129–0130**)
+
+B1 trae un merge *preventivo* de la rama de Oleada A para anticipar conflictos; **eso no sustituye** mergear #473 ni D13 antes. No mergear B1 sobre un `main` que aún no tenga #473 + 0128.
 
 ## Qué cierra
 
