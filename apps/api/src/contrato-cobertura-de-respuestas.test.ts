@@ -144,11 +144,11 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *   219 · 15-12-2026 (M07 Oleada B1): se validan las operaciones de oferta
  *         universitaria que el contrato ya declaraba (programs, supply,
  *         areas) más las que pasaron de listado vacío a filas. 219 + 6 + 5 = 230.
- *   222 · 15-12-2026 (M07 Oleada B2): POST applications deja de ser
- *         «2xx-inalcanzable» (D14 A: la universidad postula); se validan
- *         GET /students y POST …/record-consent. 222 + 6 + 4 = 232.
+ *   224 · 15-12-2026 (M07 Oleada B2): POST applications deja de ser
+ *         «2xx-inalcanzable» (D14 A); se validan students (GET/POST/consent/
+ *         withdraw) con filas. 224 + 6 + 4 = 234.
  */
-const VALIDADAS = 222;
+const VALIDADAS = 224;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;
