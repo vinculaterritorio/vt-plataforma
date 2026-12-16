@@ -36,7 +36,7 @@ ROLLBACK TO s3;
 
 \echo ''
 \echo '=== (4) UnACh registra a una postulante (B2: con inscripción y consentimiento) ==='
--- 0131 exige student_enrollment disponible con consentimiento.
+-- 0132 exige student_enrollment disponible con consentimiento.
 RESET ROLE;
 INSERT INTO person (id, full_name)
 VALUES ('b1300000-0000-4000-8000-0000000000c9', 'Postulante suite quien-ve')

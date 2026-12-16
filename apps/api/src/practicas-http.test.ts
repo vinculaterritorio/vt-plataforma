@@ -88,7 +88,7 @@ describe("M07: prácticas por HTTP", () => {
 
   /*
    * B2 · D14: la postulación se siembra como lo hace el servicio —universidad
-   * postulante, persona con inscripción disponible y consentimiento (0131).
+   * postulante, persona con inscripción disponible y consentimiento (0132).
    */
   const sembrarPostulacion = async (oportunidadId: string, motivacion: string | null): Promise<string> => {
     const { asegurarInscripcionEstudiante } = await import("./pruebas/asegurar-inscripcion-estudiante");

@@ -9,14 +9,14 @@
 | `applicantPersonId` → 400 | CUMPLE | HTTP B2 + practicas-postulante |
 | Empresa no ve nombre antes de seleccionar (I-30) | CUMPLE | practicas-postulante RF-009 |
 | RLS FORCE + aislamiento | CUMPLE | `m07-estudiantes-postulacion-aislamiento.sql` 8/8 |
-| Cable 0111: sin columnas nuevas en application; un disparador; md5 actualizado en 0131 | CUMPLE | migración 0131 + SQL (8) |
+| Cable 0111: sin columnas nuevas en application; un disparador; md5 actualizado en 0132 | CUMPLE | migración 0132 + SQL (8) |
 | UI pestaña Estudiantes + postular en `/internships` | CUMPLE | InternshipsList |
 | Autor commits | CUMPLE | vinculaterritorio@gmail.com |
 
 ## Comandos
 
 ```
-node scripts/migrar.mjs --aplicar   # 0130, 0131
+node scripts/migrar.mjs --aplicar   # 0131, 0132
 psql … -f db/tests/m07-estudiantes-postulacion-aislamiento.sql   # 8/8
 cd apps/api && pnpm exec vitest run \
   src/practicas-postulacion-b2-http.test.ts \

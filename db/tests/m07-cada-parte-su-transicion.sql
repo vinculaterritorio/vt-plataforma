@@ -59,7 +59,7 @@
 \set O_AB   'c3140000-0000-4000-8000-0000000002a2'
 \set O_T    'c3140000-0000-4000-8000-0000000002c1'
 -- Postulaciones de U a O_A: P1 postulada, P2 seleccionada, P3 descartada,
--- P4 retirada. Desde 0131 (B2 · D14) la empresa ya no postula a su propia
+-- P4 retirada. Desde 0132 (B2 · D14) la empresa ya no postula a su propia
 -- oportunidad: PA dejó de existir; C19/C20 miden el rechazo de esa alta.
 \set P1     'c3140000-0000-4000-8000-0000000003b1'
 \set P2     'c3140000-0000-4000-8000-0000000003b2'

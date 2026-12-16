@@ -1,4 +1,4 @@
--- m07-oferta-universitaria-aislamiento.sql — RLS de 0128/0129 (Oleada B, B1).
+-- m07-oferta-universitaria-aislamiento.sql — RLS de 0129/0130 (Oleada B, B1).
 -- juez: al menos 6 PASA
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'

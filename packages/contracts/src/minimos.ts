@@ -107,7 +107,7 @@ export const MIN_NOMBRE_ESTUDIANTE = 2;
 
 /**
  * internship.service.ts · `crearOportunidad` (`host_area`). CHECK de
- * `0129_la_oferta_de_practicas_se_declara_por_carrera_y_periodo.sql`
+ * `0130_la_oferta_de_practicas_se_declara_por_carrera_y_periodo.sql`
  * (`BETWEEN 2 AND 120`). Pantalla: InternshipsList (B1 · D18).
  */
 export const MIN_AREA_EMPRESA_PRACTICA = 2;

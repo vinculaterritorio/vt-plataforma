@@ -1,4 +1,4 @@
--- m07-estudiantes-postulacion-aislamiento.sql — RLS 0130/0131 (Oleada B, B2).
+-- m07-estudiantes-postulacion-aislamiento.sql — RLS 0131/0132 (Oleada B, B2).
 -- Los DEBE FALLAR no emiten veredicto; hay 6 positivos.
 -- juez: al menos 6 PASA
 \set ON_ERROR_STOP off

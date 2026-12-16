@@ -1,5 +1,5 @@
 /**
- * B2 · D14: la 0131 exige inscripción 'disponible' con consentimiento para
+ * B2 · D14: la 0132 exige inscripción 'disponible' con consentimiento para
  * INSERT en internship_application. Las suites que siembran postulaciones
  * por SQL usan este helper antes del alta.
  */

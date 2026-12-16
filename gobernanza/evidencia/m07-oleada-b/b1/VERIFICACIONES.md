@@ -7,7 +7,7 @@
 | Empresa dirige a carreras; univ. filtra por programId | CUMPLE | HTTP |
 | Cambiar carreras de publicada → 409 | CUMPLE | HTTP |
 | FK cruzada supply/program ajeno → 23503 | CUMPLE | SQL |
-| RLS FORCE en tablas nuevas | CUMPLE | 0128/0129 |
+| RLS FORCE en tablas nuevas | CUMPLE | 0129/0130 |
 | UI pestañas en `/internships`, sin menú nuevo | CUMPLE | InternshipsList |
 | Cable 0111 / internship_application intacto | CUMPLE | sin cambios en 0111 ni columnas de application |
 | Autor commits desplegable | CUMPLE | vinculaterritorio@gmail.com |
@@ -15,7 +15,7 @@
 ## Comandos
 
 ```
-node scripts/migrar.mjs --aplicar   # 0128, 0129
+node scripts/migrar.mjs --aplicar   # 0129, 0130
 psql … -f db/tests/m07-oferta-universitaria-aislamiento.sql
 cd apps/api && pnpm exec vitest run src/practicas-oferta-b1-http.test.ts
 # → 4/4

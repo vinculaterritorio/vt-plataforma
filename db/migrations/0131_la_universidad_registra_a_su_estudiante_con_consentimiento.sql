@@ -1,6 +1,6 @@
 -- =============================================================================
--- 0130 — la universidad registra a su estudiante, con consentimiento (M07, B2).
--- Requisitos: D14 opción A, D19; cierra D1/D3/I-30 junto con 0131.
+-- 0131 — la universidad registra a su estudiante, con consentimiento (M07, B2).
+-- Requisitos: D14 opción A, D19; cierra D1/D3/I-30 junto con 0132.
 -- QUÉ HABÍA: postulación cerrada (I-30); sin inscripción ni consentimiento.
 -- CÓMO SE CIERRA: student_enrollment (persona + carrera + período + sello).
 -- LO QUE NO SE HACE: columnas en internship_application; menores; RUT; FK a

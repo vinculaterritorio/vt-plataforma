@@ -3326,7 +3326,7 @@ paths:
       tags: [internships]
       operationId: applyToInternshipOpportunity
       summary: "La universidad postula con enrollmentId (D14 A). Empresa y demás: 403"
-      description: "B2 · D14 (firma 15-12-2026): postula la universidad a nombre de su estudiante inscrita con consentimiento. Cuerpo `{ enrollmentId, motivation? }`. Un `applicantPersonId` es 400 (#364). Organizaciones que no son universidad reciben 403 con el mensaje de postulación institucional. La base (0131) exige inscripción disponible con consentimiento."
+      description: "B2 · D14 (firma 15-12-2026): postula la universidad a nombre de su estudiante inscrita con consentimiento. Cuerpo `{ enrollmentId, motivation? }`. Un `applicantPersonId` es 400 (#364). Organizaciones que no son universidad reciben 403 con el mensaje de postulación institucional. La base (0132) exige inscripción disponible con consentimiento."
       x-vt-policy: internship.apply
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:

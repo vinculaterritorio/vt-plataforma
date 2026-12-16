@@ -233,7 +233,7 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
               ($3, $4, 'practica', 'ZQ-323 cerrada', 'publicada', CURRENT_DATE - 1, $5)`,
       [OPORTUNIDAD_BORRADOR, OPORTUNIDAD_PUBLICADA, OPORTUNIDAD_CERRADA, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
     );
-    // B2 · D14 / 0131: postulan universidades con inscripción. UnACh en la
+    // B2 · D14 / 0132: postulan universidades con inscripción. UnACh en la
     // cerrada; la UBB en la publicada+asignación, para que UnACh NO sea parte
     // de la asignación (las pruebas de 404 ajeno de #323).
     await asegurarInscripcionEstudiante(

@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0131 — postula la universidad por su estudiante (M07, B2). Cierra D1 e I-30
+-- 0132 — postula la universidad por su estudiante (M07, B2). Cierra D1 e I-30
 --        con la opción A (D14).
 -- QUÉ HABÍA: alta permitida a la organización postulante (0111), sin exigir
 --   inscripción ni consentimiento. Por eso #364 ató la postulante a la sesión
@@ -85,12 +85,12 @@ $$;
 
 COMMENT ON FUNCTION vt_internship_application_cada_parte() IS
   'Una postulación a práctica no se reescribe y cada parte sólo hace su transición. '
-  'Desde 0131 (D14 A) el INSERT exige student_enrollment disponible con consentimiento '
-  'de la universidad postulante. De invocador; cable md5 actualizado en 0131.';
+  'Desde 0132 (D14 A) el INSERT exige student_enrollment disponible con consentimiento '
+  'de la universidad postulante. De invocador; cable md5 actualizado en 0132.';
 
 -- El disparador ya existe (0111): misma firma, misma función. No se recrea.
 -- Cable trampa: el md5 de 0111 era c54374474dd4822ba0365e3ccfdc9474; el de
--- este cuerpo (medido al escribir 0131) es 0ea84e1a5b2337593ecfa5370ce0d8b3.
+-- este cuerpo (medido al escribir 0132) es 0ea84e1a5b2337593ecfa5370ce0d8b3.
 DO $post$
 BEGIN
   IF NOT EXISTS (
@@ -101,7 +101,7 @@ BEGIN
        AND p.prolang = (SELECT oid FROM pg_language WHERE lanname = 'plpgsql')
        AND NOT p.prosecdef AND p.proconfig IS NULL
        AND md5(p.prosrc) = '0ea84e1a5b2337593ecfa5370ce0d8b3') THEN
-    RAISE EXCEPTION '0131: postcondición: vt_internship_application_cada_parte no es exactamente la escrita (md5 0ea84e1a5b2337593ecfa5370ce0d8b3).';
+    RAISE EXCEPTION '0132: postcondición: vt_internship_application_cada_parte no es exactamente la escrita (md5 0ea84e1a5b2337593ecfa5370ce0d8b3).';
   END IF;
   IF (SELECT count(*) FROM pg_trigger t
        WHERE t.tgrelid = 'public.internship_application'::regclass AND NOT t.tgisinternal) <> 1
@@ -111,7 +111,7 @@ BEGIN
           AND t.tgname = 'internship_application_cada_parte_su_transicion'
           AND NOT t.tgisinternal AND t.tgenabled = 'O'
           AND t.tgfoid = 'public.vt_internship_application_cada_parte()'::regprocedure) THEN
-    RAISE EXCEPTION '0131: postcondición: el disparador de 0111 no es el único o no apunta a la función.';
+    RAISE EXCEPTION '0132: postcondición: el disparador de 0111 no es el único o no apunta a la función.';
   END IF;
 END
 $post$;
