@@ -31,6 +31,7 @@ const CAP = path.join(
   __dirname,
   "../../../gobernanza/evidencia/m07-recorrido-funcional/capturas",
 );
+// eslint-disable-next-line security/detect-non-literal-fs-filename -- carpeta de evidencia versionada
 mkdirSync(CAP, { recursive: true });
 
 async function foto(page: Page, nombre: string) {
