@@ -489,18 +489,23 @@ export function listReportScores(reportId: string): Promise<ReportScore[]> {
   return apiClient.get<ReportScore[]>(`/internships/reports/${reportId}/scores`);
 }
 
-/** Borrador por sección con IA (revisión humana obligatoria antes de firmar). */
+/**
+ * Borrador por sección con IA.
+ * Sin `aceptar: true` → propuesta en memoria (`report: null`, `propuesta: true`); no persiste.
+ * Con `aceptar: true` → crea/actualiza el informe con `aiAssisted` y `humanReviewed: false`.
+ */
 export interface DraftReportAiResult {
-  report: InternshipReport;
+  report: InternshipReport | null;
   sections: { code: string; title: string; draft: string }[];
-  provider: string;
-  model: string;
-  aviso: string;
+  provider?: string;
+  model?: string;
+  aviso?: string;
+  propuesta?: boolean;
 }
 
 export function draftReportWithAi(
   assignmentId: string,
-  input: { templateId: string; periodLabel?: string },
+  input: { templateId: string; periodLabel?: string; aceptar?: boolean },
 ): Promise<DraftReportAiResult> {
   return apiClient.post<DraftReportAiResult>(
     `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
