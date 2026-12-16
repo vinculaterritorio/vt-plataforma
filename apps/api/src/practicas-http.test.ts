@@ -16,6 +16,7 @@ import {
 } from "./modules/internships/internship.service";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
@@ -208,27 +209,47 @@ describe("M07: prácticas por HTTP", () => {
     // verde y el archivo en rojo. Es exactamente el patrón que ya mordió a
     // documents.test.ts en este repositorio.
     // FORCE RLS: el informe lo escribe la universidad; con el tenant de
-    // Agrícola el DELETE no ve filas y el teardown revienta al borrar la
-    // asignación. Sin row_security el migrador limpia la cadena entera.
-    await migrador.sinTenant(
-      `SET LOCAL row_security = off;
-       DELETE FROM internship_checkpoint WHERE assignment_id IN (
-         SELECT s.id FROM internship_assignment s
-           JOIN internship_application a ON a.id = s.application_id
-           JOIN internship_opportunity o ON o.id = a.opportunity_id
-          WHERE o.organization_id = $1);
-       DELETE FROM internship_report WHERE assignment_id IN (
-         SELECT s.id FROM internship_assignment s
-           JOIN internship_application a ON a.id = s.application_id
-           JOIN internship_opportunity o ON o.id = a.opportunity_id
-          WHERE o.organization_id = $1);
-       DELETE FROM internship_assignment WHERE application_id IN (
-         SELECT a.id FROM internship_application a
-           JOIN internship_opportunity o ON o.id = a.opportunity_id
-          WHERE o.organization_id = $1);
-       DELETE FROM internship_opportunity WHERE organization_id = $1`,
-      [ORG_AGRICOLA_LAS_VEGAS],
-    );
+    // Agrícola el DELETE no ve filas. Una sola transacción con row_security
+    // off (pg no admite varios comandos en un prepared statement del migrador).
+    const limpia = new Pool({ connectionString: URL_MIGRADOR });
+    const c = await limpia.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query("SET LOCAL row_security = off");
+      await c.query(
+        `DELETE FROM internship_checkpoint WHERE assignment_id IN (
+           SELECT s.id FROM internship_assignment s
+             JOIN internship_application a ON a.id = s.application_id
+             JOIN internship_opportunity o ON o.id = a.opportunity_id
+            WHERE o.organization_id = $1)`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      );
+      await c.query(
+        `DELETE FROM internship_report WHERE assignment_id IN (
+           SELECT s.id FROM internship_assignment s
+             JOIN internship_application a ON a.id = s.application_id
+             JOIN internship_opportunity o ON o.id = a.opportunity_id
+            WHERE o.organization_id = $1)`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      );
+      await c.query(
+        `DELETE FROM internship_assignment WHERE application_id IN (
+           SELECT a.id FROM internship_application a
+             JOIN internship_opportunity o ON o.id = a.opportunity_id
+            WHERE o.organization_id = $1)`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      );
+      await c.query(`DELETE FROM internship_opportunity WHERE organization_id = $1`, [
+        ORG_AGRICOLA_LAS_VEGAS,
+      ]);
+      await c.query("COMMIT");
+    } catch (e) {
+      await c.query("ROLLBACK").catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+      await limpia.end();
+    }
     await migrador.end();
     await app.close();
     await closePool();
