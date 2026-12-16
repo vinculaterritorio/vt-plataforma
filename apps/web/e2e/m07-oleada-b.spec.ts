@@ -8,6 +8,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, acunarSid } from "./sesion";
 import {
+  abrirAltaOportunidad,
   abrirPracticas,
   filaPorTexto,
   marca,
@@ -60,6 +61,7 @@ test.describe("M07 Oleada B · B1 oferta", () => {
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
+    await abrirAltaOportunidad(page);
 
     await page.getByLabel(/nombre de la oportunidad/i).fill(tituloOpp);
     await page.getByLabel(/área de la empresa/i).fill("Packing frío");
@@ -107,7 +109,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await page.getByRole("button", { name: /inscribir estudiante/i }).click();
     await page.getByLabel(/nombre de la estudiante/i).fill(nombreEst);
     await page.locator("#est-carrera").selectOption({ label: nombreCarrera });
-    await page.getByLabel(/^per[ií]odo$/i).fill("2027-1");
+    await page.locator("#est-periodo").fill("2027-1");
     await page.getByRole("button", { name: /inscribir con consentimiento/i }).click();
     await expect(page.getByRole("table", { name: /estudiantes/i }).getByText(nombreEst)).toBeVisible({
       timeout: 15_000,
@@ -116,6 +118,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
+    await abrirAltaOportunidad(page);
     await page.getByLabel(/nombre de la oportunidad/i).fill(tituloOpp);
     await page.getByLabel(/área de la empresa/i).fill("Laboratorio");
     await elegirCarrera(page, "#op-carrera-dirigida", nombreCarrera);

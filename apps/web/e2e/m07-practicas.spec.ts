@@ -21,10 +21,11 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo } from "./sesion";
-import { abrirPracticas, marca } from "./m07-helpers";
+import { abrirAltaOportunidad, abrirPracticas, marca } from "./m07-helpers";
 
 /** Crea una oportunidad y devuelve su fila en la lista. */
 async function crearOportunidad(page: Page, titulo: string) {
+  await abrirAltaOportunidad(page);
   await page.getByRole("textbox", { name: "Nombre de la oportunidad" }).fill(titulo);
   await page.getByRole("button", { name: "Guardar oportunidad" }).click();
   const fila = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });

@@ -28,7 +28,7 @@ export function InternshipsDashboard({
         { valor: postulacionesPendientes, rotulo: 'Por revisar' },
         { valor: practicasEnCurso, rotulo: 'En curso' },
         { valor: informesPendientes, rotulo: 'Informes' },
-        { valor: ancladasADesafioOProyecto, rotulo: 'Ancladas' },
+        { valor: ancladasADesafioOProyecto, rotulo: 'Vinculadas' },
       ]}
     />
   );

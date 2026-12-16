@@ -351,6 +351,11 @@ describe("#223 — obligatorio en el alta de oportunidad", () => {
   it("el nombre sí (internship.service «La oportunidad necesita un título»), con la leyenda", async () => {
     oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
     render(<InternshipsList organizationId={MI_ORG} />);
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: /\+?\s*nueva oportunidad de pr[áa]ctica o tesis/i,
+      }),
+    );
     const nombre = await screen.findByLabelText("Nombre de la oportunidad");
     esperaObligatorio(nombre);
     expect(leyendaEn(nombre.closest("section")!)).not.toBeNull();

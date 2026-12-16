@@ -72,12 +72,26 @@ function InternshipsPageInner() {
     );
   }
 
+  const bajadaPorRol = (() => {
+    const kind = org.organizationKind;
+    if (kind === 'universidad') {
+      return 'Publica y sigue oportunidades, revisa postulaciones e informes. También administras carreras, cupos, estudiantes con consentimiento y plantillas de evaluación.';
+    }
+    if (kind === 'empresa') {
+      return 'Publica oportunidades de práctica, revisa postulaciones, registra a quien ya está en tu empresa y completa el seguimiento.';
+    }
+    if (kind === 'operador' || kind === 'estado') {
+      return 'Consulta las prácticas y tesis visibles en tu territorio. Esta vista es de lectura.';
+    }
+    return 'Publica y sigue oportunidades de práctica o tesis, revisa postulaciones y completa los informes.';
+  })();
+
   return (
     <div className={styles.page}>
       <PageHeader
         organizacion={org.organizationName}
         titulo="Prácticas y tesis"
-        bajada="Publica y sigue oportunidades de práctica o tesis, revisa postulaciones y completa los informes. Si eres universidad, también administras carreras, cupos, estudiantes con consentimiento y las plantillas de evaluación."
+        bajada={bajadaPorRol}
       />
       <InternshipsList
         organizationId={org.organizationId}

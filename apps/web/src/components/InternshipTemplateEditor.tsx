@@ -161,7 +161,13 @@ export function InternshipTemplateEditor({
     setGuardando(true);
     try {
       if (plantilla === null) {
-        const codigo = codigoDesdeTitulo(titulo, new Set());
+        // El código es interno y el slug se corta a 24 desde el inicio: la
+        // unicidad va al principio para no chocar cuando el título legible
+        // se repite (el código no se muestra en pantalla).
+        const codigo = codigoDesdeTitulo(
+          `${Date.now().toString(36)}-${titulo}`,
+          new Set(),
+        );
         const creada = await createTemplate({
           code: codigo,
           title: titulo.trim(),

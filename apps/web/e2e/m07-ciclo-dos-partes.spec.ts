@@ -12,13 +12,20 @@
  *
  * La sesión se acuña con `entrarComo` (sin AUTH_DEV_LOGIN).
  */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar } from "./oraculo";
-import { filaPorTexto, pestana } from "./m07-helpers";
+import {
+  abrirAltaOportunidad,
+  abrirPracticas,
+  filaPorTexto,
+  marca as marcaLegible,
+  pestana,
+} from "./m07-helpers";
 
-const PREFIJO = "VTQA-M07A-";
-const marca = (que: string) => `${PREFIJO}${que}-${Date.now().toString(36)}`;
+/** Prefijo legible para limpiar por LIKE tras la corrida (sin códigos VTQA). */
+const PREFIJO = "Corrida M07A · ";
+const marca = (que: string) => `${PREFIJO}${marcaLegible(que)}`;
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,13 +47,6 @@ const ORG_AGRI = SEMILLA.rodrigo.organizationId;
 const ORG_UNACH = SEMILLA.maria.organizationId;
 const ID_RODRIGO = SEMILLA.rodrigo.identityId;
 const ID_MARIA = SEMILLA.maria.identityId;
-
-async function abrirPracticas(page: Page) {
-  await page.goto("/internships", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: /pr[áa]cticas y tesis/i })).toBeVisible({
-    timeout: 15_000,
-  });
-}
 
 function limpiarPorPrefijo() {
   consultar(`
@@ -86,6 +86,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await abrirPracticas(page);
 
     const titulo = marca("alta");
+    await abrirAltaOportunidad(page);
     await page.getByRole("textbox", { name: "Nombre de la oportunidad" }).fill(titulo);
     await page.getByLabel("Descripción").fill("Empaque y cadena de frío en temporada.");
     await page.getByLabel("Vacantes").fill("2");
@@ -235,10 +236,11 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
 
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
+    await abrirAltaOportunidad(page);
 
-    const selectAncla = page.getByLabel(/anclar a/i);
+    const selectAncla = page.getByLabel(/vincular a un desaf[ií]o o proyecto/i);
     await expect(selectAncla).toBeVisible();
-    // Espera a que carguen las anclas (montaje async).
+    // Espera a que carguen los vínculos (montaje async).
     await expect
       .poll(async () => selectAncla.locator("option").count(), { timeout: 15_000 })
       .toBeGreaterThan(1);

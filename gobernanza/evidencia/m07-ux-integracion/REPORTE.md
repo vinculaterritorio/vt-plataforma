@@ -1,113 +1,82 @@
-# M07 UX e integración — reporte de entrega (criterio 13:40 / capturas)
+# M07 UX e integración — reporte (revisión punta 20d96bd)
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Criterios:** Cristóbal 11:31 + 11:37 + revisión de capturas 13:40 (no mergear / no desplegar)  
+**Alcance:** revisión Cristóbal (8 puntos). Sin merge / sin despliegue.  
 **Estándar:** `specs/001-vs01-ui/design/ESTANDAR_PRESENTACION.md`  
-**Capturas:** `gobernanza/evidencia/m07-ux-integracion/despues-estandar/` (univ + empresa, escritorio y 390)
+**Capturas lista:** `despues-estandar/` · **informe/plantilla:** `despues/b3-*`, `despues/b4-*` (+ `-390`)
 
 ---
 
-## 1. Pestañas (SegmentedFilter)
+## 1. Texto interno visible (empresa y editores)
 
-**Causa del aspecto «texto subrayado»:** el fondo del segmento activo lo pisaba `.variant-secondary` / `.variant-tertiary` del `Button` (especificidad empatada). Se leía como texto + barra inset.
+- Bloque de registro empresarial: «Registrar a un estudiante que ya realiza su práctica aquí» + bajada «Queda asignado a una oportunidad tuya y pasa a seguimiento, sin pasar por la publicación abierta.»
+- Sin «canal C», «marketplace», `allow_company_register`, campos/códigos VTQA ni «Código» en el editor de plantillas (sólo título/etiqueta).
+- Columna/rótulos: «Vínculo» / «Vinculadas»; selector «Vincular a un desafío o proyecto».
+- Captura: `despues-estandar/empresa-oportunidades-escritorio.png`.
 
-**Corrección:** `packages/ui/.../segmented-filter.module.css` usa `.grupo .segmento.segmento` / `[aria-pressed="true"]` (gana al Button). En ≤47.9375rem el grupo es `display:flex; width:100%` y los segmentos se reparten (misma hoja que Necesidades; con 5 pestañas en univ envuelven a 2 filas).
+## 2. Bajada del encabezado por rol
 
-**Medición en runtime (390, Chrome):** estilos computados idénticos entre Necesidades e Internships — `background: rgb(243, 248, 255)`, `box-shadow` inset azul, mismas clases CSS Modules. Las capturas lado a lado (`needs-390` vs `univ-oportunidades-390` / `internships-oportunidades-390`) muestran la misma caja con borde y activo con fondo seleccionado + barra inferior. Lo que a ojo parece «solo subrayado» es ese inset; no es un estilo distinto.
+- Universidad: publica/sigue, carreras, cupos, estudiantes, plantillas.
+- Empresa: publica, revisa, registra a quien ya está, seguimiento.
+- Operador/estado: consulta de lectura en el territorio.
+- Código: `apps/web/src/app/(protected)/internships/page.tsx` → `bajadaPorRol`.
 
----
+## 3. Altas detrás de botón (lista primero)
 
-## 2. Resumen en 390 px
+Misma pauta en Oportunidades (nueva oportunidad, registro alumno, proyecto colaborativo), Plantillas («+ Nueva plantilla» bajo la tabla), Oferta, Estudiantes y cupos/marcos. El formulario sólo al pulsar.
 
-**Problema:** cinco tarjetas altas empujaban la lista fuera del primer viewport (`internships-oportunidades-390` viejo).
+## 4. Filtro de período (antes «cohorte»)
 
-**Corrección:**
-- `ResumenCifras` ≤640: franja `flex` de una sola fila, padding mínimo, tipografía `ui`/`micro`, aviso small-N oculto.
-- Rótulos cortos: Publicadas / Por revisar / En curso / Informes / Ancladas.
-- `PageHeader` ≤767: bajada a 2 renglones (`-webkit-line-clamp: 2`) y menos margen.
+Select «Período» con «Todos los períodos» + valores existentes (p. ej. `2027-1`), estilo filtros de plataforma. Captura: `univ-estudiantes-escritorio.png`.
 
-**Qué muestran las capturas nuevas:** en `univ-oportunidades-390` / `internships-oportunidades-390` se ven título (bajada a 2 renglones), franja de cifras en **una** fila, SegmentedFilter, filtro, chips de orden y la primera fila de la lista (**«Práctica B4 IA»** + etiqueta ORGANIZACIÓN) dentro del primer viewport. El resumen ya no empuja toda la lista fuera de pantalla.
+## 5. Pestañas en móvil = Necesidades
 
----
+`segmented-filter.module.css` ≤47.9375rem: cada segmento con caja (borde + fondo); al envolver a 2 filas no pierde el aspecto de segmento. Comparar `needs-390` vs `univ-oportunidades-390`.
 
-## 3. Tabla de oportunidades
+## 6. Recapturas informe / plantilla (sin códigos VTQA)
 
-Capturas escritorio (`univ-oportunidades-escritorio`, `empresa-oportunidades-escritorio`):
-
-- Plazo `15-01-2027` en una sola línea (`.date` nowrap).
-- Organización `Agrícola Las Vegas Ltda.` en una sola línea (`.organizacion` nowrap).
-- Acciones: primaria compacta «Postular» / «Publicar» + enlace «Ver detalle» (no «Postular estudiante» grande ni «Ver postulaciones» apilados).
-
----
-
-## 4. Orden en Estudiantes
-
-`univ-estudiantes-escritorio`: tabla de inscritas primero; botón «+ Inscribir estudiante»; el `BloqueAlta` solo aparece al abrir. Carreras legibles (Ingeniería Comercial, Pedagogía…).
-
----
-
-## 5. Oferta / Estudiantes / Asignaciones / Plantillas → tabla
-
-Capturas `univ-oferta-*`, `univ-estudiantes-*`, `univ-asignaciones-*`, `univ-plantillas-*`, `empresa-asignaciones-*`, `empresa-oferta-*`: todas usan `NeedsList.module.css` `.table`.
-
-Asignaciones: primaria «Registrar seguimiento» + enlace «Ver detalle»; «Redactar informe» y «Cerrar práctica» viven en el detalle. Cada asignación es un `<tbody data-testid="asig-…">` (fila + detalle) para accesibilidad y e2e.
-
-No hay pantalla de referencia de la plataforma que presente este tipo de datos como lista vertical; el estándar escrito manda tabla.
-
----
-
-## 6. Nombres legibles en capturas
-
-`capturar-estandar.mjs` renombra en BD (con `row_security = off` solo en la sesión de captura) nombres `Carrera B*` / sufijos de prueba a Ingeniería Comercial, Agronomía, Enfermería, Pedagogía en Educación Básica. Visible en Oferta y Estudiantes.
-
----
-
-## 7. Migración 0138
-
-**Revertido** a `origin/main`: sin `SET LOCAL row_security = off` en `0138_marco_de_practicas_univ_empresa.sql` ni sello propio en `SELLOS.txt`.
-
-**Propuesta (sin migración nueva ni reeditar 0138):** en un PR aparte de base, o bien el `SET LOCAL`, o bien comentario `-- rls-no-aplica: …` al estilo 0130/0119. `check-migraciones-rls` marca 0138 en falta también sobre `main` limpio.
-
----
-
-## 8. Puerta y e2e (punta medida)
-
-| Prueba | Resultado |
+| Captura | Viewport |
 |---|---|
-| `CI=1 pnpm e2e` M07 (chromium) — specs `m07-practicas`, `m07-oleada-b`, `m07-ciclo-dos-partes`, `m07-recorrido-funcional` | **11 passed** (55.8 s) · exit Playwright **0** · `/tmp/m07-e2e8.log` |
-| `pnpm gate` punta `56e44e11`+ (tokens `xs`/`hair`) | exit **2** · **2** fallos, ambos **0138** (guiones + migraciones a ciegas) · tokens **ok** · API **3321** (+11 skipped) · web **2606** · `@vt/ui` **524** · landing **14** · contraste AA ok · OpenAPI ok · build front ok · `/tmp/m07-gate2.log` |
+| `despues/b3-plantilla-borrador.png` (+ `-390`) | editor sin campo Código; título legible |
+| `despues/b3-formulario-informe.png` (+ `-390`) | plantilla por título, sin VTQA-REC-… |
+| `despues/b3-informe-borrador.png` (+ `-390`) | borrador |
+| `despues/b3-informe-firmado.png` (+ `-390`) | firmado |
+| `despues/b4-borrador-ia.png` (+ `-390`) | propuesta de IA |
 
-Specs e2e M07 en el árbol: solo esos cuatro ficheros.
+Confirmado: no aparece `VTQA-REC-tpl-…` ni campos «Código» en secciones/rúbrica. El e2e usa nombres legibles (`marca()` con hora, no hash).
 
-### 8b. `pnpm gate` — detalle 0138
+## 7. `origin/main` (9ffefca)
 
-Los dos fallos son el mismo hallazgo: `0138_marco_de_practicas_univ_empresa.sql` añade FK sin `SET LOCAL row_security = off` ni `-- rls-no-aplica`. **Idéntico en `origin/main`**. No se reedita 0138 aquí (rompe sello si ya se aplicó). Propuesta: PR aparte de base con comentario `-- rls-no-aplica: …` o `SET LOCAL` + re-sello coordinado.
+Integrado: merge `350fe94f` (L-262/L-263 docs). HEAD de la rama incluye esos asientos.
 
----
+## 8. Puerta rama vs main + e2e M07
 
-## 9. Tabla de comparación (fiel a capturas)
+### e2e M07 (`CI=1`, chromium) — 11/11
 
-| Elemento | Necesidades (captura) | /internships (captura) | ¿Iguales? |
+| Spec | Resultado |
+|---|---|
+| `m07-ciclo-dos-partes` (4) | passed |
+| `m07-oleada-b` (2) | passed |
+| `m07-practicas` (3) | passed |
+| `m07-recorrido-funcional` (2) | passed |
+
+Log: `/tmp/m07-e2e-final.log` · Playwright exit **0**.
+
+### Puerta (dual)
+
+| Árbol | Commit | Exit | Fallos |
 |---|---|---|---|
-| Pestañas | SegmentedFilter: caja, activo `rgb(243,248,255)` + inset | Idéntico (medido) | **Sí** |
-| Resumen 390 | No lleva ResumenCifras | Franja 1 fila de cifras | **Sí** al estándar escrito (compacto; lista/encabezado en 1.er viewport) |
-| Tabla | NeedsList `.table` | Misma hoja en Opp/Oferta/Estudiantes/Asignaciones/Plantillas | **Sí** |
-| Fechas / org | nowrap | nowrap en capturas escritorio | **Sí** |
-| Acciones | Densidad de fila | Primaria + enlace detalle | **Sí** |
-| Alta estudiantes | Debajo / plegada | Lista → botón → BloqueAlta | **Sí** |
-| Carreras en captura | — | Ingeniería Comercial, etc. | **Sí** legibles |
+| Rama `cursor/m07-ux-integracion-8dac` | `ce2e663c` | **2** | sólo **0138** (guiones + migraciones a ciegas) · `/tmp/gate-rama-m07-3.log` |
+| `origin/main` limpio | `9ffefcac` | **1** en `check-migraciones-rls` (mismo texto 0138) | salida idéntica a la rama · `/tmp/rls-main.txt` vs `/tmp/rls-rama.txt` (diff vacío) |
 
-### Deuda de uniformidad (sin rediseñar aquí)
-
-| Módulo | Hallazgo |
-|---|---|
-| Indicadores / Cifras | Tabla propia; no usan `ResumenCifras` |
-| Mi trabajo | Sin enlace a prácticas en curso |
-| Badge `@vt/ui` vs `components/Badge` | Dos implementaciones |
+En la rama: API **3321** (+11 skipped), web **2606**, `@vt/ui` **524**, landing **14**, contraste/OpenAPI/tokens/build ok. La rama no agrega fallos respecto a main.
 
 ---
 
-## Alcance
+## Artefactos
 
-Sin migraciones propias · 0138 igual a main · sin force-push · sin merge/despliegue · autor VinculaTerritorio · fuera: UI `/admin/practicas`.
+- `/opt/cursor/artifacts/m07-empresa-oportunidades-escritorio.png`
+- `/opt/cursor/artifacts/m07-univ-estudiantes-escritorio.png`
+- `/opt/cursor/artifacts/m07-univ-oportunidades-390.png`
+- `/opt/cursor/artifacts/m07-b3-*.png` / `m07-b4-*.png`

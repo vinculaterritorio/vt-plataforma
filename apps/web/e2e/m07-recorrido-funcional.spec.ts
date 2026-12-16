@@ -7,7 +7,7 @@
  * operador → 390px. Negativos aparte.
  */
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { entrarComo, acunarSid, SEMILLA } from "./sesion";
 import { URL_API } from "./entorno";
@@ -17,6 +17,7 @@ import {
 } from "@vt/contracts";
 import {
   marca,
+  abrirAltaOportunidad,
   abrirPracticas,
   pestana,
   elegirOpcion,
@@ -32,14 +33,34 @@ const CAP = path.join(
   __dirname,
   "../../../gobernanza/evidencia/m07-recorrido-funcional/capturas",
 );
-// eslint-disable-next-line security/detect-non-literal-fs-filename -- carpeta de evidencia versionada
+const DESPUES = path.join(
+  __dirname,
+  "../../../gobernanza/evidencia/m07-ux-integracion/despues",
+);
+const ART = "/opt/cursor/artifacts";
+/* eslint-disable security/detect-non-literal-fs-filename -- carpetas de evidencia versionada / artefactos */
 mkdirSync(CAP, { recursive: true });
+mkdirSync(DESPUES, { recursive: true });
+mkdirSync(ART, { recursive: true });
+/* eslint-enable security/detect-non-literal-fs-filename */
 
 async function foto(page: Page, nombre: string) {
-  await page.screenshot({
-    path: path.join(CAP, `${nombre}.png`),
-    fullPage: true,
-  });
+  const dest = path.join(CAP, `${nombre}.png`);
+  await page.screenshot({ path: dest, fullPage: true });
+  copyFileSync(dest, path.join(DESPUES, `${nombre}.png`));
+  copyFileSync(dest, path.join(ART, `m07-${nombre}.png`));
+}
+
+/** Captura escritorio + 390 px del mismo estado (informe/plantilla). */
+async function fotoEscritorioYMovil(page: Page, nombre: string) {
+  await foto(page, nombre);
+  const prev = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  await foto(page, `${nombre}-390`);
+  if (prev) await page.setViewportSize(prev);
+  else await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(200);
 }
 
 test.describe("M07 recorrido funcional", () => {
@@ -103,7 +124,7 @@ test.describe("M07 recorrido funcional", () => {
     await page.getByRole("button", { name: /inscribir estudiante/i }).click();
     await page.getByLabel(/nombre de la estudiante/i).fill(nombreEst);
     await elegirOpcion(page, "#est-carrera", nombreCarrera);
-    await page.getByLabel(/^per[ií]odo$/i).fill("2027-1");
+    await page.locator("#est-periodo").fill("2027-1");
     await page.getByRole("button", { name: /inscribir con consentimiento/i }).click();
     await expect(
       page.getByRole("table", { name: /estudiantes/i }).getByText(nombreEst),
@@ -137,6 +158,10 @@ test.describe("M07 recorrido funcional", () => {
     }
 
     await abrirPracticas(page);
+    await abrirAltaOportunidad(page);
+    await page
+      .getByRole("button", { name: /\+?\s*proponer proyecto colaborativo/i })
+      .click();
     await expect(
       page.getByRole("heading", { name: /proponer proyecto colaborativo/i }),
     ).toBeVisible({ timeout: 20_000 });
@@ -230,6 +255,7 @@ test.describe("M07 recorrido funcional", () => {
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
+    await abrirAltaOportunidad(page);
     await page.getByLabel(/nombre de la oportunidad/i).fill(tituloOpp);
     await page.getByLabel(/área de la empresa/i).fill("Packing frío");
     await elegirOpcion(page, "#op-carrera-dirigida", nombreCarrera);
@@ -342,7 +368,7 @@ test.describe("M07 recorrido funcional", () => {
     await expect(editorTpl.getByRole("button", { name: /^publicar$/i })).toBeVisible({
       timeout: 15_000,
     });
-    await foto(page, "b3-plantilla-borrador");
+    await fotoEscritorioYMovil(page, "b3-plantilla-borrador");
     await editorTpl.getByRole("button", { name: /^publicar$/i }).click();
     const filaTpl = filaPorTexto(page, tituloTpl);
     await expect(filaTpl).toBeVisible({ timeout: 15_000 });
@@ -356,34 +382,36 @@ test.describe("M07 recorrido funcional", () => {
     await asigUni.getByRole("button", { name: /redactar informe/i }).click();
     const editorInf = page.getByTestId("informe-editor");
     await expect(editorInf).toBeVisible({ timeout: 10_000 });
+    const resumenInforme =
+      "Resumen del período: avance constante y buen desempeño en el plan de trabajo.";
     await editorInf
       .getByTestId("informe-seccion-resumen")
       .getByRole("textbox")
-      .fill("Resumen revisado por la persona en e2e B3. Desempeño satisfactorio.");
+      .fill(resumenInforme);
     await editorInf.locator(`[id^="informe-horas-"]`).fill("140");
     await editorInf.locator(`[id^="informe-nota-"]`).fill("6.2");
     const criterio = editorInf.locator(`[data-testid^="informe-criterio-"] input`).first();
     if (await criterio.count()) {
       await criterio.fill("6.0");
     }
-    await foto(page, "b3-formulario-informe");
+    await fotoEscritorioYMovil(page, "b3-formulario-informe");
     await editorInf.getByTestId("informe-guardar").click();
     await expect(asigUni.getByText(/informe final|borrador/i).first()).toBeVisible({
       timeout: 15_000,
     });
-    await foto(page, "b3-informe-borrador");
+    await fotoEscritorioYMovil(page, "b3-informe-borrador");
     // El contenido guardado debe verse en el editor aún abierto.
     await expect(
       editorInf.getByTestId("informe-seccion-resumen").getByRole("textbox"),
-    ).toHaveValue(/Resumen revisado por la persona/);
+    ).toHaveValue(/avance constante y buen desempeño/);
     await editorInf.getByTestId("informe-firmar").click();
     await expect(asigUni).toContainText(/firmado/i, { timeout: 15_000 });
     // Firmar no sobrescribe el contenido: el editor queda en lectura.
     await expect(asigUni.getByTestId("informe-editor")).toContainText(
-      /Resumen revisado por la persona/i,
+      /avance constante y buen desempeño/i,
       { timeout: 10_000 },
     );
-    await foto(page, "b3-informe-firmado");
+    await fotoEscritorioYMovil(page, "b3-informe-firmado");
 
     // ——— B4: segunda asignación en curso + borrador IA por pantalla ———
     const b4 = await sembrarAsignacionEnCurso("b4");
@@ -417,7 +445,7 @@ test.describe("M07 recorrido funcional", () => {
     await expect(editorB4.getByTestId("informe-ia-propuesta")).toBeVisible({
       timeout: 20_000,
     });
-    await foto(page, "b4-borrador-ia");
+    await fotoEscritorioYMovil(page, "b4-borrador-ia");
 
     const acceptResp = page.waitForResponse(
       (r) =>

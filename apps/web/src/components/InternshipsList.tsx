@@ -178,6 +178,11 @@ export function InternshipsList({
   const [altaCarreraAbierta, setAltaCarreraAbierta] = useState(false);
   const [altaCupoAbierta, setAltaCupoAbierta] = useState(false);
   const [altaEstudianteAbierta, setAltaEstudianteAbierta] = useState(false);
+  const [altaOportunidadAbierta, setAltaOportunidadAbierta] = useState(false);
+  const [altaRegistroAlumnoAbierta, setAltaRegistroAlumnoAbierta] = useState(false);
+  const [altaSolicitudAbierta, setAltaSolicitudAbierta] = useState(false);
+  const [altaProyectoAbierta, setAltaProyectoAbierta] = useState(false);
+  const [altaMarcoAbierta, setAltaMarcoAbierta] = useState(false);
   const [detalleAsignacion, setDetalleAsignacion] = useState<string | null>(null);
   const [periodoCupo, setPeriodoCupo] = useState('2027-1');
   const [cupoMin, setCupoMin] = useState('2');
@@ -197,7 +202,8 @@ export function InternshipsList({
   const [cohorteEstudiante, setCohorteEstudiante] = useState('');
   const [anioCarreraEstudiante, setAnioCarreraEstudiante] = useState('');
   const [titulacionEstudiante, setTitulacionEstudiante] = useState('');
-  const [filtroCohorte, setFiltroCohorte] = useState('');
+  /** Filtro de la lista de estudiantes: período visible (p. ej. 2027-1), no cohorte numérica. */
+  const [filtroPeriodo, setFiltroPeriodo] = useState('');
   const [horasOportunidad, setHorasOportunidad] = useState('180');
   const [semanasOportunidad, setSemanasOportunidad] = useState('5');
   const [registroNombre, setRegistroNombre] = useState('');
@@ -369,6 +375,7 @@ export function InternshipsList({
   useEffect(() => {
     if (anclaInicial) {
       setAncla(`${anclaInicial.subjectType}:${anclaInicial.subjectId}`);
+      setAltaOportunidadAbierta(true);
     }
   }, [anclaInicial]);
 
@@ -607,29 +614,6 @@ export function InternshipsList({
             versión nueva. La universidad registra la nota oficial (1,0–7,0) y las horas de
             asistencia en el informe.
           </p>
-          {!soloLectura && editorPlantilla === null && (
-            <div className={styles.toolbar}>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => setEditorPlantilla('nueva')}
-              >
-                Nueva plantilla
-              </Button>
-            </div>
-          )}
-          {!soloLectura && editorPlantilla !== null && (
-            <InternshipTemplateEditor
-              plantilla={editorPlantilla === 'nueva' ? null : editorPlantilla}
-              organizationId={organizationId}
-              onSaved={(t) => {
-                void listTemplates().then(setPlantillas);
-                setEditorPlantilla(t.status === 'borrador' ? t : null);
-              }}
-              onCancel={() => setEditorPlantilla(null)}
-              onError={setError}
-            />
-          )}
           {plantillas.length === 0 && editorPlantilla === null ? (
             <EmptyState
               headingLevel={2}
@@ -690,6 +674,29 @@ export function InternshipsList({
               </tbody>
             </table>
           )}
+          {!soloLectura && editorPlantilla === null && (
+            <div className={styles.toolbar}>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => setEditorPlantilla('nueva')}
+              >
+                + Nueva plantilla
+              </Button>
+            </div>
+          )}
+          {!soloLectura && editorPlantilla !== null && (
+            <InternshipTemplateEditor
+              plantilla={editorPlantilla === 'nueva' ? null : editorPlantilla}
+              organizationId={organizationId}
+              onSaved={(t) => {
+                void listTemplates().then(setPlantillas);
+                setEditorPlantilla(t.status === 'borrador' ? t : null);
+              }}
+              onCancel={() => setEditorPlantilla(null)}
+              onError={setError}
+            />
+          )}
             </>
           )}
         </section>
@@ -706,22 +713,34 @@ export function InternshipsList({
 
       {pestana === 'estudiantes' && esGestorUniv && (
         <div>
-          <Input
-            id="filtro-cohorte"
-            label="Filtrar por cohorte"
-            type="number"
-            value={filtroCohorte}
-            onChange={(e) => {
-              const v = e.target.value;
-              setFiltroCohorte(v);
-              void listStudents(v ? { cohortYear: v } : undefined)
-                .then(setEstudiantes)
-                .catch((err) =>
-                  setError(err instanceof Error ? err.message : 'No se pudo filtrar.'),
-                );
-            }}
-          />
-          {estudiantes.length === 0 ? (
+          {(() => {
+            const periodos = Array.from(
+              new Set(
+                estudiantes
+                  .map((e) => e.period?.trim())
+                  .filter((p): p is string => Boolean(p)),
+              ),
+            ).sort();
+            const estudiantesVisibles = filtroPeriodo
+              ? estudiantes.filter((e) => e.period === filtroPeriodo)
+              : estudiantes;
+            return (
+              <>
+          {periodos.length > 0 && (
+            <div className={listStyles.filtros}>
+              <Select
+                id="filtro-periodo"
+                label="Período"
+                value={filtroPeriodo}
+                onChange={(e) => setFiltroPeriodo(e.target.value)}
+                options={[
+                  { value: '', label: 'Todos los períodos' },
+                  ...periodos.map((p) => ({ value: p, label: p })),
+                ]}
+              />
+            </div>
+          )}
+          {estudiantesVisibles.length === 0 ? (
             <EmptyState
               headingLevel={2}
               icon={<Briefcase aria-hidden="true" focusable="false" />}
@@ -740,7 +759,7 @@ export function InternshipsList({
                 </tr>
               </thead>
               <tbody>
-                {estudiantes.map((e) => (
+              {estudiantesVisibles.map((e) => (
                   <tr key={e.id}>
                     <td data-label="Nombre">
                       <span className={styles.tituloFila}>{e.fullName ?? 'Sin nombre'}</span>
@@ -756,7 +775,13 @@ export function InternshipsList({
                     </td>
                     <td data-label="Estado">
                       <Badge status={e.status === 'disponible' ? 'converted' : 'draft'}>
-                        {e.status}
+                        {e.status === 'disponible'
+                          ? 'Disponible'
+                          : e.status === 'en_practica'
+                            ? 'En práctica'
+                            : e.status === 'retirada'
+                              ? 'Retirada'
+                              : e.status}
                       </Badge>
                     </td>
                     <td data-label="Acciones">
@@ -823,11 +848,7 @@ export function InternshipsList({
                       });
                       setNombreEstudiante('');
                       setAltaEstudianteAbierta(false);
-                      setEstudiantes(
-                        await listStudents(
-                          filtroCohorte ? { cohortYear: filtroCohorte } : undefined,
-                        ),
-                      );
+                      setEstudiantes(await listStudents());
                     })
                   }
                 >
@@ -862,7 +883,7 @@ export function InternshipsList({
               />
               <Input
                 id="est-cohorte"
-                label="Año cohorte (ingreso)"
+                label="Año de ingreso (cohorte)"
                 type="number"
                 value={cohorteEstudiante}
                 onChange={(e) => setCohorteEstudiante(e.target.value)}
@@ -883,6 +904,9 @@ export function InternshipsList({
               />
             </BloqueAlta>
           )}
+              </>
+            );
+          })()}
         </div>
       )}
 
@@ -1076,7 +1100,7 @@ export function InternshipsList({
                 aria-expanded={altaCupoAbierta}
                 onClick={() => setAltaCupoAbierta((v) => !v)}
               >
-                {altaCupoAbierta ? 'Ocultar cupos' : '+ Publicar cupos del período'}
+                {altaCupoAbierta ? 'Ocultar formulario' : '+ Publicar cupos del período'}
               </Button>
             </div>
           )}
@@ -1172,35 +1196,6 @@ export function InternshipsList({
               />
             </BloqueAlta>
           )}
-          <BloqueAlta
-            titulo="Marco de prácticas con empresa"
-            acciones={
-              <Button
-                type="button"
-                disabled={!empresaMarco.trim()}
-                onClick={() =>
-                  void accion(async () => {
-                    await createFramework({ companyOrganizationId: empresaMarco.trim() });
-                    setEmpresaMarco('');
-                    setMarcos(await listFrameworks());
-                  })
-                }
-              >
-                Registrar marco
-              </Button>
-            }
-          >
-            <Input
-              id="marco-empresa"
-              label="Identificador de la empresa"
-              value={empresaMarco}
-              onChange={(e) => setEmpresaMarco(e.target.value)}
-            />
-            <p className={styles.meta}>
-              Con marco: cupos dirigidos. Sin marco: empresa abierta (si el mercado abierto
-              está activo en políticas).
-            </p>
-          </BloqueAlta>
           {marcos.length === 0 ? (
             <p className={styles.meta}>Todavía no hay marcos registrados.</p>
           ) : (
@@ -1222,7 +1217,7 @@ export function InternshipsList({
                     </td>
                     <td data-label="Estado">
                       <Badge status={m.status === 'vigente' ? 'converted' : 'draft'}>
-                        {m.status}
+                        {m.status === 'vigente' ? 'Vigente' : m.status}
                       </Badge>
                     </td>
                     <td data-label="Acciones">
@@ -1248,6 +1243,52 @@ export function InternshipsList({
                 ))}
               </tbody>
             </table>
+          )}
+          {esGestorUniv && (
+            <div className={styles.toolbar}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="compact"
+                aria-expanded={altaMarcoAbierta}
+                onClick={() => setAltaMarcoAbierta((v) => !v)}
+              >
+                {altaMarcoAbierta ? 'Ocultar formulario' : '+ Registrar marco con una empresa'}
+              </Button>
+            </div>
+          )}
+          {esGestorUniv && altaMarcoAbierta && (
+            <BloqueAlta
+              titulo="Marco de prácticas con una empresa"
+              descripcion="Vincula a una empresa para dirigir cupos a ella. Sin marco, las oportunidades siguen el alcance que tenga la plataforma."
+              acciones={
+                <Button
+                  type="button"
+                  disabled={!empresaMarco.trim()}
+                  onClick={() =>
+                    void accion(async () => {
+                      await createFramework({ companyOrganizationId: empresaMarco.trim() });
+                      setEmpresaMarco('');
+                      setAltaMarcoAbierta(false);
+                      setMarcos(await listFrameworks());
+                    })
+                  }
+                >
+                  Registrar marco
+                </Button>
+              }
+            >
+              <Input
+                id="marco-empresa"
+                label="Organización de la empresa"
+                value={empresaMarco}
+                onChange={(e) => setEmpresaMarco(e.target.value)}
+                aria-describedby="marco-empresa-ayuda"
+              />
+              <p id="marco-empresa-ayuda" className={styles.meta}>
+                Indica la organización empresa con la que tu universidad acuerda prácticas.
+              </p>
+            </BloqueAlta>
           )}
         </section>
       )}
@@ -1716,7 +1757,7 @@ export function InternshipsList({
                 <CabeceraOrdenable clave="status" orden={orden} alternar={alternar}>
                   Estado
                 </CabeceraOrdenable>
-                <th scope="col">Ancla</th>
+                <th scope="col">Vínculo</th>
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
@@ -1738,7 +1779,7 @@ export function InternshipsList({
                 o.subjectType && o.subjectId
                   ? anclas.find(
                       (a) => a.subjectType === o.subjectType && a.subjectId === o.subjectId,
-                    )?.label ?? `Anclada a ${etiquetaAncla(o.subjectType)}`
+                    )?.label ?? `Vinculada a ${etiquetaAncla(o.subjectType)}`
                   : null;
               const destacada = oportunidadDestacada === o.id;
 
@@ -1772,7 +1813,7 @@ export function InternshipsList({
                       {o.vacancies > 1 ? ` · ${o.vacancies}` : ''}
                     </Badge>
                   </td>
-                  <td data-label="Ancla">
+                  <td data-label="Vínculo">
                     {anclaHref && anclaTexto ? (
                       <Link href={anclaHref} className={listStyles.titleLink}>
                         {anclaTexto}
@@ -2090,108 +2131,157 @@ export function InternshipsList({
       )}
 
       {pestana === 'oportunidades' && esEmpresa && (
-        <BloqueAlta
-          titulo="Registrar alumno ya tomado (canal C)"
-          descripcion="Alta directa a asignación, sin marketplace. Respeta el interruptor allow_company_register."
-          acciones={
+        <>
+          <div className={styles.toolbar}>
             <Button
               type="button"
-              disabled={
-                !registroOpp ||
-                registroNombre.trim().length < MIN_NOMBRE_ESTUDIANTE ||
-                !registroInicio
-              }
-              onClick={() =>
-                void accion(async () => {
-                  await registerTakenStudent(registroOpp, {
-                    fullName: registroNombre.trim(),
-                    startsOn: registroInicio,
-                  });
-                  setRegistroNombre('');
-                  setRegistroInicio('');
-                  setPestana('asignaciones');
-                })
+              variant="secondary"
+              size="compact"
+              aria-expanded={altaRegistroAlumnoAbierta}
+              onClick={() => setAltaRegistroAlumnoAbierta((v) => !v)}
+            >
+              {altaRegistroAlumnoAbierta
+                ? 'Ocultar formulario'
+                : '+ Registrar a un estudiante que ya realiza su práctica aquí'}
+            </Button>
+          </div>
+          {altaRegistroAlumnoAbierta && (
+            <BloqueAlta
+              titulo="Registrar a un estudiante que ya realiza su práctica aquí"
+              descripcion="Queda asignado a una oportunidad tuya y pasa a seguimiento, sin pasar por la publicación abierta."
+              acciones={
+                <Button
+                  type="button"
+                  disabled={
+                    !registroOpp ||
+                    registroNombre.trim().length < MIN_NOMBRE_ESTUDIANTE ||
+                    !registroInicio
+                  }
+                  onClick={() =>
+                    void accion(async () => {
+                      await registerTakenStudent(registroOpp, {
+                        fullName: registroNombre.trim(),
+                        startsOn: registroInicio,
+                      });
+                      setRegistroNombre('');
+                      setRegistroInicio('');
+                      setAltaRegistroAlumnoAbierta(false);
+                      setPestana('asignaciones');
+                    })
+                  }
+                >
+                  Registrar y asignar
+                </Button>
               }
             >
-              Registrar y asignar
-            </Button>
-          }
-        >
-          <Select
-            id="reg-opp"
-            label="Oportunidad propia"
-            value={registroOpp}
-            onChange={(e) => setRegistroOpp(e.target.value)}
-            options={[
-              { value: '', label: 'Elige una oportunidad' },
-              ...oportunidades
-                .filter((o) => o.organizationId === organizationId)
-                .map((o) => ({ value: o.id, label: o.title })),
-            ]}
-          />
-          <Input
-            id="reg-nombre"
-            label="Nombre de la persona"
-            value={registroNombre}
-            onChange={(e) => setRegistroNombre(e.target.value)}
-          />
-          <Input
-            id="reg-inicio"
-            label="Fecha de inicio"
-            type="date"
-            value={registroInicio}
-            onChange={(e) => setRegistroInicio(e.target.value)}
-          />
-        </BloqueAlta>
+              <Select
+                id="reg-opp"
+                label="Oportunidad propia"
+                value={registroOpp}
+                onChange={(e) => setRegistroOpp(e.target.value)}
+                options={[
+                  { value: '', label: 'Elige una oportunidad' },
+                  ...oportunidades
+                    .filter((o) => o.organizationId === organizationId)
+                    .map((o) => ({ value: o.id, label: o.title })),
+                ]}
+              />
+              <Input
+                id="reg-nombre"
+                label="Nombre de la persona"
+                value={registroNombre}
+                onChange={(e) => setRegistroNombre(e.target.value)}
+              />
+              <Input
+                id="reg-inicio"
+                label="Fecha de inicio"
+                type="date"
+                value={registroInicio}
+                onChange={(e) => setRegistroInicio(e.target.value)}
+              />
+            </BloqueAlta>
+          )}
+        </>
       )}
 
       {pestana === 'oportunidades' && !esUniversidad && !esEmpresa && (
-        <BloqueAlta
-          titulo="Solicitar una práctica (canal A)"
-          descripcion="Disponible sólo si la plataforma activó allow_student_apply. Por defecto está apagado."
-          acciones={
+        <>
+          <div className={styles.toolbar}>
             <Button
               type="button"
-              disabled={!registroOpp}
-              onClick={() =>
-                void accion(async () => {
-                  await applyAsStudent(registroOpp, {
-                    motivation: 'Solicitud directa del estudiante (canal A).',
-                  });
-                  setRegistroOpp('');
-                })
+              variant="secondary"
+              size="compact"
+              aria-expanded={altaSolicitudAbierta}
+              onClick={() => setAltaSolicitudAbierta((v) => !v)}
+            >
+              {altaSolicitudAbierta ? 'Ocultar formulario' : '+ Solicitar una práctica'}
+            </Button>
+          </div>
+          {altaSolicitudAbierta && (
+            <BloqueAlta
+              titulo="Solicitar una práctica"
+              descripcion="Envía tu solicitud a una oportunidad publicada. Sólo está disponible si la plataforma lo habilita."
+              acciones={
+                <Button
+                  type="button"
+                  disabled={!registroOpp}
+                  onClick={() =>
+                    void accion(async () => {
+                      await applyAsStudent(registroOpp, {
+                        motivation: 'Solicitud directa de la persona interesada.',
+                      });
+                      setRegistroOpp('');
+                      setAltaSolicitudAbierta(false);
+                    })
+                  }
+                >
+                  Solicitar
+                </Button>
               }
             >
-              Solicitar
-            </Button>
-          }
-        >
-          <Select
-            id="sol-opp"
-            label="Oportunidad publicada"
-            value={registroOpp}
-            onChange={(e) => setRegistroOpp(e.target.value)}
-            options={[
-              { value: '', label: 'Elige una oportunidad' },
-              ...oportunidades
-                .filter((o) => o.status === 'publicada')
-                .map((o) => ({ value: o.id, label: o.title })),
-            ]}
-          />
-        </BloqueAlta>
+              <Select
+                id="sol-opp"
+                label="Oportunidad publicada"
+                value={registroOpp}
+                onChange={(e) => setRegistroOpp(e.target.value)}
+                options={[
+                  { value: '', label: 'Elige una oportunidad' },
+                  ...oportunidades
+                    .filter((o) => o.status === 'publicada')
+                    .map((o) => ({ value: o.id, label: o.title })),
+                ]}
+              />
+            </BloqueAlta>
+          )}
+        </>
       )}
 
       {pestana === 'oportunidades' && !soloLectura && (
+        <>
+          <div className={styles.toolbar}>
+            <Button
+              type="button"
+              variant="primary"
+              size="compact"
+              aria-expanded={altaOportunidadAbierta}
+              onClick={() => setAltaOportunidadAbierta((v) => !v)}
+            >
+              {altaOportunidadAbierta
+                ? 'Ocultar formulario'
+                : '+ Nueva oportunidad de práctica o tesis'}
+            </Button>
+          </div>
+          {altaOportunidadAbierta && (
         <BloqueAlta
           obligatorios
           titulo="Nueva oportunidad de práctica o tesis"
-          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío propio, a uno donde eres invitada (sólo tesis o memorias) o a un proyecto propio o donde participas."
+          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes vincularla a un desafío propio, a uno donde eres invitada (sólo tesis o memorias) o a un proyecto propio o donde participas."
           onSubmit={(e) => {
             e.preventDefault();
             void accion(async () => {
               if (ancla && !anclaElegida) {
                 throw new Error(
-                  'El ancla aún no está lista. Espera a que cargue la lista o elige otra opción.',
+                  'El vínculo aún no está listo. Espera a que cargue la lista o elige otra opción.',
                 );
               }
               const vac = Number(vacantes);
@@ -2220,6 +2310,7 @@ export function InternshipsList({
               setFin('');
               setAreaEmpresa('');
               setCarrerasDirigidas([]);
+              setAltaOportunidadAbierta(false);
               if (!anclaInicial) setAncla('');
             });
           }}
@@ -2337,18 +2428,35 @@ export function InternshipsList({
           />
           <Select
             id="op-ancla"
-            label="Anclar a (opcional)"
+            label="Vincular a un desafío o proyecto (opcional)"
             value={ancla}
             onChange={(e) => setAncla(e.target.value)}
             options={[
-              { value: '', label: 'Sin ancla' },
+              { value: '', label: 'Sin vínculo' },
               ...anclas.map((a) => ({ value: a.value, label: a.label })),
             ]}
           />
         </BloqueAlta>
+          )}
+        </>
       )}
 
       {pestana === 'oportunidades' && !soloLectura && (
+        <>
+          <div className={styles.toolbar}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="compact"
+              aria-expanded={altaProyectoAbierta}
+              onClick={() => setAltaProyectoAbierta((v) => !v)}
+            >
+              {altaProyectoAbierta
+                ? 'Ocultar formulario'
+                : '+ Proponer proyecto colaborativo'}
+            </Button>
+          </div>
+          {altaProyectoAbierta && (
         <BloqueAlta
           titulo="Proponer proyecto colaborativo"
           descripcion="Crea un proyecto y suma a otra organización como colaboradora. Reutiliza desafíos, invitaciones y proyectos existentes."
@@ -2374,6 +2482,7 @@ export function InternshipsList({
               setTituloProyecto('');
               setDesafioProyecto('');
               setContraParte('');
+              setAltaProyectoAbierta(false);
               setError(out.aviso);
               // Refresca anclas para poder colgar una tesis del proyecto nuevo.
               const { proyectos } = await listProjects();
@@ -2434,6 +2543,8 @@ export function InternshipsList({
             ]}
           />
         </BloqueAlta>
+          )}
+        </>
       )}
     </div>
   );

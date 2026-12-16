@@ -37,7 +37,14 @@ export const marca = (que: string) => {
           : que.startsWith("tpl")
             ? "Plantilla de informe"
             : que.replace(/-/g, " "));
-  return `${base} · ${Date.now().toString(36).slice(-5)}`;
+  // Sufijo legible (hora), no un hash tipo «f0w82» ni VTQA-…
+  const hora = new Date().toLocaleTimeString("es-CL", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+  return `${base} (${hora})`;
 };
 
 export async function abrirPracticas(page: Page) {
@@ -45,6 +52,19 @@ export async function abrirPracticas(page: Page) {
   await expect(
     page.getByRole("heading", { name: /pr[áa]cticas y tesis/i }),
   ).toBeVisible({ timeout: 20_000 });
+}
+
+/** Abre el BloqueAlta plegado de nueva oportunidad (mismo patrón que Estudiantes). */
+export async function abrirAltaOportunidad(page: Page) {
+  const btn = page.getByRole("button", {
+    name: /\+?\s*nueva oportunidad de pr[áa]ctica o tesis/i,
+  });
+  if (await btn.isVisible().catch(() => false)) {
+    await btn.click();
+  }
+  await expect(page.getByLabel(/nombre de la oportunidad/i)).toBeVisible({
+    timeout: 10_000,
+  });
 }
 
 export async function pestana(page: Page, nombre: RegExp | string) {

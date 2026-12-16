@@ -133,7 +133,12 @@ async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas
     const grupo = page.getByRole("group", { name: /secciones de pr[áa]cticas/i });
     await grupo.getByRole("button", { name: re }).click();
     await page.waitForTimeout(800);
-    await shot(page, `${prefijo}-${name}-escritorio`);
+    // Incluye el botón de alta bajo la tabla (mismo patrón que Estudiantes).
+    const dest = path.join(OUT, `${prefijo}-${name}-escritorio.png`);
+    const art = path.join(ART, `m07-${prefijo}-${name}-escritorio.png`);
+    await page.screenshot({ path: dest, fullPage: true });
+    copyFileSync(dest, art);
+    console.log("ok", `${prefijo}-${name}-escritorio`);
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
