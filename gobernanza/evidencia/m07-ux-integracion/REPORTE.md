@@ -2,7 +2,7 @@
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Hash publicado:** `9f487e27` (fix en `6fa8994e`)  
+**Hash publicado:** `aecaf077` (fix en `6fa8994e`)  
 **Alcance:** 5 defectos. Sin merge / sin despliegue / sin migraciones (0138 espera decisión).
 
 ---
