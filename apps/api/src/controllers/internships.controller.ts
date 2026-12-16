@@ -28,6 +28,7 @@ import * as oferta from "../modules/internships/oferta.service";
 import * as estudiantes from "../modules/internships/estudiantes.service";
 import * as informes from "../modules/internships/informes.service";
 import * as informesIa from "../modules/internships/informes-ia.service";
+import * as puente from "../modules/internships/puente.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
@@ -137,6 +138,32 @@ export class InternshipsController {
     return comoOportunidad(
       await enTransaccion((tx) => practicas.crearOportunidad(tx, ctx, body ?? {})),
     );
+  }
+
+  /** B5 · D24-b: proyecto colaborativo reutilizando project + PO. */
+  @Post("actions/propose-collaborative-project")
+  @HttpCode(201)
+  @RequirePolicy("internship.manage")
+  async proponerProyectoColaborativo(
+    @Body() body: puente.PropuestaColaborativaInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const out = await enTransaccion((tx) =>
+      puente.proponerProyectoColaborativo(tx, ctx, body ?? {}),
+    );
+    return {
+      id: out.project.id,
+      title: out.project.title,
+      summary: out.project.summary ?? null,
+      challengeId: out.project.challenge_id ?? null,
+      status: out.project.status,
+      partnerOrganizationId: out.partnerOrganizationId,
+      partnerRole: out.partnerRole,
+      aviso:
+        "Proyecto creado y la organización contraparte quedó sumada. Puedes anclar una práctica o tesis a este proyecto desde Oportunidades.",
+    };
   }
 
   /** Las propias y las publicadas de las demás: lo que la política deja ver. */

@@ -906,21 +906,21 @@ export default function ChallengeDetailPage() {
       </section>
       )}
 
-      {/* Oleada A / D13: prácticas ancladas. Las ve quien lee el desafío
-          (incluida la universidad colaboradora); crear sólo quien puede anclar
-          (organización dueña). */}
+      {/* Oleada A / D13 / D24-a: prácticas ancladas. Las ve quien lee el
+          desafío; crear: dueña (cualquier kind) o invitada (tesis/memorias). */}
       <section className={ficha.section} aria-labelledby="practicas-titulo">
         <h2 id="practicas-titulo" className={ficha.sectionTitle}>
           Prácticas y tesis asociadas
         </h2>
         <p className={ficha.caption}>
           Oportunidades de práctica o tesis ancladas a este desafío. Crear una
-          desde aquí deja el ancla prellenada.
+          desde aquí deja el ancla prellenada. Si eres organización invitada,
+          sólo puedes anclar tesis o memorias.
         </p>
         <SubjectInternships
           subjectType="challenge"
           subjectId={params.id}
-          puedeCrear={!ajeno}
+          puedeCrear={!ajeno || invitada}
         />
       </section>
 

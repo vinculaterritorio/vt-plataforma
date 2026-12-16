@@ -59,6 +59,7 @@ import {
   signReport,
   receiveReport,
   draftReportWithAi,
+  proposeCollaborativeProject,
   listTemplateCriteria,
   type Opportunity,
   type Application,
@@ -73,7 +74,7 @@ import {
 } from '@/services/internships';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
-import { listChallenges } from '@/services/challenges';
+import { listChallenges, listInvitedChallenges } from '@/services/challenges';
 import { listProjects } from '@/services/projects';
 import { listMemberships, type AdminMembership } from '@/services/memberships';
 import {
@@ -181,6 +182,9 @@ export function InternshipsList({
     anclaInicial ? `${anclaInicial.subjectType}:${anclaInicial.subjectId}` : '',
   );
   const [anclas, setAnclas] = useState<AnclaOpcion[]>([]);
+  const [tituloProyecto, setTituloProyecto] = useState('');
+  const [desafioProyecto, setDesafioProyecto] = useState('');
+  const [contraParte, setContraParte] = useState('');
   const [tutores, setTutores] = useState<AdminMembership[]>([]);
   const [publicando, setPublicando] = useState<string | null>(null);
   const [descartando, setDescartando] = useState<string | null>(null);
@@ -242,16 +246,30 @@ export function InternshipsList({
   useEffect(() => {
     void (async () => {
       try {
-        const [desafios, { proyectos }] = await Promise.all([
+        const [desafios, invitados, { proyectos }] = await Promise.all([
           listChallenges(),
+          listInvitedChallenges().catch(() => [] as Awaited<ReturnType<typeof listInvitedChallenges>>),
           listProjects(),
         ]);
         const opciones: AnclaOpcion[] = [];
+        const vistos = new Set<string>();
         for (const d of desafios) {
           if (d.ownedByActiveOrganization === false) continue;
+          vistos.add(d.id);
           opciones.push({
             value: `challenge:${d.id}`,
             label: `Desafío: ${d.title}`,
+            subjectType: 'challenge',
+            subjectId: d.id,
+          });
+        }
+        // D24-a: desafíos con invitación vigente (tesis/memorias).
+        for (const d of invitados) {
+          if (vistos.has(d.id)) continue;
+          vistos.add(d.id);
+          opciones.push({
+            value: `challenge:${d.id}`,
+            label: `Desafío (invitada): ${d.title}`,
             subjectType: 'challenge',
             subjectId: d.id,
           });
@@ -1633,7 +1651,7 @@ export function InternshipsList({
         <BloqueAlta
           obligatorios
           titulo="Nueva oportunidad de práctica o tesis"
-          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío o proyecto de tu organización. El ancla a un proyecto donde sólo participas queda en el servicio (D13); hoy la RLS de proyecto no lo deja ver al colaborador."
+          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío propio, a uno donde eres invitada (sólo tesis o memorias, D24-a) o a un proyecto propio o donde participas (D13)."
           onSubmit={(e) => {
             e.preventDefault();
             void accion(async () => {
@@ -1761,6 +1779,86 @@ export function InternshipsList({
             options={[
               { value: '', label: 'Sin ancla' },
               ...anclas.map((a) => ({ value: a.value, label: a.label })),
+            ]}
+          />
+        </BloqueAlta>
+      )}
+
+      {pestana === 'oportunidades' && (
+        <BloqueAlta
+          titulo="Proponer proyecto colaborativo"
+          descripcion="Crea un proyecto y suma a otra organización como colaboradora (D24-b). Reutiliza desafíos, invitaciones y proyectos existentes; no abre un menú nuevo."
+          onSubmit={(e) => {
+            e.preventDefault();
+            void accion(async () => {
+              if (!contraParte) {
+                throw new Error('Elige la organización con la que vas a colaborar.');
+              }
+              const out = await proposeCollaborativeProject({
+                title: tituloProyecto.trim(),
+                challengeId: desafioProyecto || undefined,
+                partnerOrganizationId: contraParte,
+              });
+              setTituloProyecto('');
+              setDesafioProyecto('');
+              setContraParte('');
+              setError(out.aviso);
+              // Refresca anclas para poder colgar una tesis del proyecto nuevo.
+              const { proyectos } = await listProjects();
+              setAnclas((prev) => {
+                const sinProyectos = prev.filter((a) => a.subjectType !== 'project');
+                return [
+                  ...sinProyectos,
+                  ...proyectos.map((p) => ({
+                    value: `project:${p.id}`,
+                    label: `Proyecto: ${p.title}`,
+                    subjectType: 'project' as const,
+                    subjectId: p.id,
+                  })),
+                ];
+              });
+            });
+          }}
+        >
+          <Input
+            id="proj-colab-titulo"
+            label="Título del proyecto"
+            value={tituloProyecto}
+            onChange={(e) => setTituloProyecto(e.target.value)}
+            required
+          />
+          <Select
+            id="proj-colab-desafio"
+            label="Desafío de referencia (opcional)"
+            value={desafioProyecto}
+            onChange={(e) => setDesafioProyecto(e.target.value)}
+            options={[
+              { value: '', label: 'Sin desafío' },
+              ...anclas
+                .filter((a) => a.subjectType === 'challenge')
+                .map((a) => ({ value: a.subjectId, label: a.label })),
+            ]}
+          />
+          <Select
+            id="proj-colab-contra"
+            label="Organización contraparte"
+            value={contraParte}
+            onChange={(e) => setContraParte(e.target.value)}
+            options={[
+              { value: '', label: 'Elige una organización' },
+              ...Array.from(
+                new Map(
+                  oportunidades
+                    .filter((o) => o.organizationId && o.organizationId !== organizationId)
+                    .map((o) => [
+                      o.organizationId,
+                      {
+                        value: o.organizationId,
+                        label: o.organizationName ?? o.organizationId,
+                      },
+                    ]),
+                ).values(),
+              ),
             ]}
           />
         </BloqueAlta>

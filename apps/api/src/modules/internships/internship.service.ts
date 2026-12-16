@@ -149,18 +149,21 @@ export const MENSAJE_TUTOR_AJENO =
   "La persona tutora no es válida: elígela de la lista de tu organización.";
 
 /**
- * D13 / RF-003 · Oleada A + B2. El ancla tiene que existir y estar disponible:
- *  - desafío: de la organización activa;
+ * D13 / RF-003 · Oleada A + B2 + B5 (D24-a). El ancla tiene que existir y estar
+ * disponible:
+ *  - desafío: de la organización activa O con invitación de colaboración
+ *    vigente (0136 / `vt_puede_anclar_oportunidad_a_desafio`). Como invitada
+ *    sólo tesis o memorias.
  *  - proyecto: de la organización activa O con fila en `project_organization`
- *    (participa). Requiere la RLS 0128 (`owner_organization_id` + SELECT dueña
- *    o participante). Mismo 400 si es ajeno o inexistente (#323).
- * ADR-001: lectura SQL directa.
+ *    (participa). Requiere la RLS 0128.
+ * Mismo 400 si es ajeno o inexistente (#323). ADR-001: lectura SQL directa.
  */
 const exigirAnclaPropiaOParticipada = async (
   t: Tx,
   ctx: RequestContext,
   subjectType: string | undefined | null,
   subjectId: string | undefined | null,
+  kind?: string | undefined | null,
 ): Promise<{ subjectType: string | null; subjectId: string | null }> => {
   const tipo = subjectType == null || subjectType === "" ? null : String(subjectType);
   const id = subjectId == null || subjectId === "" ? null : String(subjectId);
@@ -176,14 +179,38 @@ const exigirAnclaPropiaOParticipada = async (
   }
 
   if (tipo === "challenge") {
-    const fila = rows(
+    // Dueña sin alcance especial. Invitada: vt_desafios_con_invitacion_vigente
+    // exige vt.alcance='invitacion' (0089 / LEARN-040: sin SECURITY DEFINER).
+    const propia = rows(
       await t.query(
-        `SELECT 1 FROM challenge
-          WHERE id = $1 AND organization_id = $2`,
+        `SELECT 1 FROM challenge WHERE id = $1 AND organization_id = $2`,
         [id, ctx.organizationId],
       ),
     );
-    if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+    if (propia.length === 0) {
+      await t.query("SELECT set_config('vt.alcance', 'invitacion', true)");
+      let permitido: Row | undefined;
+      try {
+        permitido = rows(
+          await t.query(`SELECT vt_puede_anclar_oportunidad_a_desafio($1) AS ok`, [id]),
+        )[0];
+      } finally {
+        await t.query("SELECT set_config('vt.alcance', '', true)");
+      }
+      if (!permitido?.ok) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+      // D24-a: como invitada sólo tesis o memorias.
+      const k = String(kind ?? "");
+      if (k !== "tesis" && k !== "memoria") {
+        validacion(
+          "Como organización invitada sólo puedes anclar una tesis o una memoria a este desafío.",
+        );
+      }
+    } else {
+      const permitido = rows(
+        await t.query(`SELECT vt_puede_anclar_oportunidad_a_desafio($1) AS ok`, [id]),
+      )[0];
+      if (!permitido?.ok) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+    }
   } else {
     // Dueña O participa (D13). Con 0128 el participante lee `project` y su fila PO.
     const fila = rows(
@@ -284,6 +311,7 @@ export const crearOportunidad = async (
       ctx,
       input.subjectType,
       input.subjectId,
+      input.kind,
     );
 
     const hostArea = input.hostArea?.trim() || null;

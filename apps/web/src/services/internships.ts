@@ -477,3 +477,21 @@ export function draftReportWithAi(
     input,
   );
 }
+
+/** B5 · D24-b: proyecto colaborativo (project + project_organization). */
+export function proposeCollaborativeProject(input: {
+  title: string;
+  summary?: string;
+  challengeId?: string;
+  partnerOrganizationId: string;
+  partnerRole?: string;
+}): Promise<{
+  id: string;
+  title: string;
+  challengeId: string | null;
+  partnerOrganizationId: string;
+  partnerRole: string;
+  aviso: string;
+}> {
+  return apiClient.post("/internships/actions/propose-collaborative-project", input);
+}

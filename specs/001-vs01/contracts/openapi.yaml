@@ -3213,6 +3213,51 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden.internship.students.manage"}
         "404": {description: No visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/actions/propose-collaborative-project:
+    post:
+      tags: [internships]
+      operationId: proposeCollaborativeProject
+      summary: "Proponer proyecto colaborativo (D24-b: reutiliza project + project_organization)"
+      x-vt-policy: internship.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, partnerOrganizationId]
+              properties:
+                title: {type: string, minLength: 1}
+                summary: {type: string}
+                challengeId: {type: string, format: uuid, description: "Desafío propio o con invitación vigente"}
+                partnerOrganizationId: {type: string, format: uuid}
+                partnerRole:
+                  type: string
+                  enum: [coejecutora, beneficiaria, financiadora, colaboradora]
+                  default: colaboradora
+      responses:
+        "201":
+          description: Proyecto creado y contraparte sumada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, title, partnerOrganizationId, partnerRole, aviso]
+                properties:
+                  id: {type: string, format: uuid}
+                  title: {type: string}
+                  summary: {type: string, nullable: true}
+                  challengeId: {type: string, format: uuid, nullable: true}
+                  status: {type: string}
+                  partnerOrganizationId: {type: string, format: uuid}
+                  partnerRole: {type: string}
+                  aviso: {type: string}
+        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
+        "404": {description: Desafío u organización no disponible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Contraparte ya es dueña — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /internships/opportunities:
     post:
       tags: [internships]
@@ -3238,7 +3283,7 @@ paths:
                 subjectId:
                   type: string
                   format: uuid
-                  description: "Ancla opcional (D13 / Oleada A). Debe existir bajo la RLS de quien pide y ser un desafío de la organización activa o un proyecto propio o donde participa (project_organization). Lo ajeno y lo inexistente responden el mismo 400; no se escribe fila ni auditoría."
+                  description: "Ancla opcional (D13 / D24-a). Desafío propio, o con invitación de colaboración vigente (invitada: sólo kind tesis|memoria); o proyecto propio o donde participa (project_organization, 0128). Lo ajeno y lo inexistente responden el mismo 400."
                 hostArea: {type: string, description: "Área de la empresa donde se hace la práctica (B1 · D18)", minLength: 2, maxLength: 120}
                 unitId: {type: string, format: uuid, description: "Unidad propia opcional (B1)"}
       responses:
