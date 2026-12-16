@@ -851,6 +851,32 @@ de anclaje D13 asumen columnas y políticas nuevas (carreras, oferta, inscripci�
 informe, ancla de tesis) y AI-06 `enabled` en el catálogo. El orden del paso 5
 no cambia: migraciones, y el API en el acto.
 
+## De la 0137 a la 0141: M07 orden completo (políticas, marco, canales C/A)
+
+> Añadido el 16-12-2026 tras el plan «M07 orden completo» en producción
+> (`76ccbebd`, 128 recibos). Respaldos:
+> `vt-prod-antes-de-0137-20261216.dump`,
+> `vt-prod-antes-de-0138-20261216.dump`,
+> `vt-prod-antes-de-0139-0140-20261216.dump` en
+> `~/.vinculaterritorio/respaldos/`.
+
+| Migración | Qué hace |
+|---|---|
+| 0137 | Políticas M07 (`internship_policy`): flags A/B/C y mercado/marco; escritura `platform_admin` |
+| 0138 | Marco univ↔empresa (`internship_framework`) + `framework_id` opcional en oportunidad |
+| 0139 | `hours_required` / `duration_weeks` en `internship_opportunity` (empresa) |
+| 0140 | Trayectoria en `student_enrollment`: `cohort_year`, `program_year`, `expected_graduation_year` |
+| 0141 | Disparador de postulación: inscripción univ sólo si postula universidad; canal C empresa en su opp |
+
+**Candados.** 0137–0140 crean tabla/columnas con RLS FORCE; 0141 sustituye
+`vt_internship_application_cada_parte` (mismo patrón que 0132). Fuera de horas
+de uso; reintento sólo vía `migrar.mjs` entero.
+
+**API en la misma ventana.** Sin 0137 el apply/listados fallan al leer políticas;
+sin 0141 el canal C (empresa registra) y el A con inscripción no cuadran con el
+disparador D14. Orden: migraciones → `desplegar-api.sh` → health + humo
+(`gobernanza/evidencia/m07-conexion-b/`).
+
 ### Paso 0, en sólo lectura y en producción, antes de aplicar
 
 Lo exige el acta (I-25): las cinco abortan y NOMBRAN las filas que violan, y no

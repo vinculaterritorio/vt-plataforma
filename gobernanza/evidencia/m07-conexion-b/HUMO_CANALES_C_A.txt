@@ -1,0 +1,24 @@
+Humo autenticado M07 canales C y A — producción
+Fecha: 2026-12-16
+API health.commit: 76ccbebd
+Script: gobernanza/evidencia/m07-conexion-b/humo-canales-c-a.mjs
+Migraciones aplicadas en prod: hasta 0141 (128 recibos)
+
+Modo C (#479)
+  allow_company_register ON  → POST …/register-taken-student → 201 assignment
+  allow_company_register OFF → 403 (mensaje de políticas)
+
+Modo A (#480)
+  allow_student_apply OFF → POST …/applications channel=student → 403
+  allow_student_apply ON  → 201 (con inscripción disponible de la persona de la sesión)
+  Flag restaurado a OFF tras el humo
+
+Políticas #477 (humo-politicas-477.mjs, health 7aefa091 en su corrida)
+  GET/PATCH /admin/practicas/politicas 200
+  allow_university_apply OFF → apply univ 403; ON restaurado
+
+Marco #478
+  GET /internships/frameworks 200 (gestor univ); health fd885962 en su corrida
+
+Fuera de alcance código de esta oleada (plan): paywall empresas, NNA, rol estudiante
+como membresía genérica sin flag A, ampliar D25 a más roles universitarios.
