@@ -5,9 +5,10 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { InternshipsList } from "./InternshipsList";
 import { esperaObligatorio, leyendaEn } from "@/__tests__/obligatorio";
-import { listOpportunities, listApplications } from "@/services/internships";
+import { listOpportunities, listApplications, listAssignments } from "@/services/internships";
 
 vi.mock("@/services/internships", () => ({
   listOpportunities: vi.fn(),
@@ -19,10 +20,29 @@ vi.mock("@/services/internships", () => ({
   discardApplication: vi.fn(),
   createAssignment: vi.fn(),
   listAssignments: vi.fn(),
+  listCheckpoints: vi.fn(),
+  addCheckpoint: vi.fn(),
+  closeAssignment: vi.fn(),
+  MENSAJE_POSTULACION_CERRADA:
+    "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
+    "práctica, contacta directamente a la organización que la publica.",
+}));
+
+vi.mock("@/services/challenges", () => ({
+  listChallenges: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock("@/services/projects", () => ({
+  listProjects: vi.fn().mockResolvedValue({ proyectos: [], total: 0 }),
+}));
+
+vi.mock("@/services/memberships", () => ({
+  listMemberships: vi.fn().mockResolvedValue([]),
 }));
 
 const oportunidades = vi.mocked(listOpportunities);
 const postulaciones = vi.mocked(listApplications);
+const asignaciones = vi.mocked(listAssignments);
 
 const MI_ORG = "org-A";
 
@@ -56,18 +76,20 @@ const post = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+async function verPostulaciones(fila: HTMLElement) {
+  await userEvent.click(within(fila).getByRole("button", { name: /ver postulaciones/i }));
+}
+
 beforeEach(() => {
   oportunidades.mockReset();
   postulaciones.mockReset();
+  asignaciones.mockReset();
   postulaciones.mockResolvedValue([]);
+  asignaciones.mockResolvedValue([]);
 });
 
 describe("InternshipsList", () => {
   it("la oportunidad de otra institución dice de quién es y no ofrece gobernarla", async () => {
-    // En BORRADOR a proposito. Con la ajena ya publicada este test pasaba solo
-    // porque `status === borrador` bloqueaba el boton, y el gate `esMia` nunca
-    // se evaluaba: verde por la razon equivocada. Hoy la politica no deja ver
-    // un borrador ajeno, pero la pantalla no debe depender de eso.
     oportunidades.mockResolvedValue({ oportunidades: [
       op({
         id: "ajena",
@@ -88,8 +110,6 @@ describe("InternshipsList", () => {
   });
 
   it("y la propia sí ofrece publicarla cuando es borrador", async () => {
-    // El lado que debe pasar: sin él, lo anterior se cumpliría no ofreciendo
-    // nunca publicar.
     oportunidades.mockResolvedValue({ oportunidades: [
       op({ status: "borrador", applicationsCloseOn: null }) as never,
     ], total: 1 });
@@ -100,8 +120,6 @@ describe("InternshipsList", () => {
   });
 
   it("una oportunidad con el plazo vencido se ve cerrada y no ofrece postular", async () => {
-    // Aceptar tarde crea una expectativa que nadie va a cumplir; ofrecerlo y
-    // luego rechazarlo es la peor de las dos opciones.
     oportunidades.mockResolvedValue({ oportunidades: [
       op({ id: "vieja", organizationId: "org-Z", applicationsCloseOn: "2020-01-01" }) as never,
     ], total: 1 });
@@ -113,8 +131,6 @@ describe("InternshipsList", () => {
   });
 
   it("el plazo se pinta como el día guardado, también al oeste de UTC (#285)", async () => {
-    // El API manda `applicationsCloseOn: "2020-01-01"` desde #285; `new Date`
-    // lo pintaba «31-12-2019» en Chile. El huso se fija para no depender de la máquina.
     const antes = process.env.TZ;
     process.env.TZ = "America/Santiago";
     try {
@@ -131,8 +147,6 @@ describe("InternshipsList", () => {
   });
 
   it("seleccionar sólo se ofrece a quien publicó (RF-006)", async () => {
-    // Quien acompaña a la postulante la VE —eso es RF-009— y no elige por la
-    // empresa. Ofrecer el botón enseñaría lo contrario.
     oportunidades.mockResolvedValue({ oportunidades: [
       op({ id: "ajena", organizationId: "org-Z" }) as never,
     ], total: 1 });
@@ -140,6 +154,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-ajena");
+    await verPostulaciones(fila);
     await waitFor(() => expect(within(fila).getByText(/Ana Soto/)).toBeDefined());
     expect(within(fila).queryByRole("button", { name: /seleccionar/i })).toBeNull();
   });
@@ -150,13 +165,13 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await waitFor(() =>
       expect(within(fila).getByRole("button", { name: /seleccionar/i })).toBeDefined(),
     );
   });
 
   it("una postulación descartada muestra su motivo", async () => {
-    // Sin él, quien postuló no sabe qué mejorar.
     oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
     postulaciones.mockResolvedValue([
       post({ status: "descartada", rejectedReason: "Sin cursos de refrigeración aprobados." }) as never,
@@ -164,18 +179,19 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await waitFor(() =>
       expect(within(fila).getByText(/Sin cursos de refrigeración/)).toBeDefined(),
     );
   });
 
   it("dice de qué institución viene quien postula", async () => {
-    // Una práctica multiinstitucional sin eso no se puede coordinar.
     oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
     postulaciones.mockResolvedValue([post() as never]);
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await waitFor(() => expect(within(fila).getByText(/Universidad del Biobío/)).toBeDefined());
   });
 
@@ -185,6 +201,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     const linea = await within(fila).findByText(/El nombre se muestra al seleccionar/);
     expect(linea.textContent).toMatch(/^El nombre se muestra al seleccionar · Universidad del Biobío/);
     expect(within(fila).queryByText(/^\s*·/)).toBeNull();
@@ -196,6 +213,7 @@ describe("InternshipsList", () => {
     render(<InternshipsList organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     await waitFor(() => expect(within(fila).getByText(/Ana Soto · Universidad del Biobío/)).toBeDefined());
     expect(within(fila).queryByText(/El nombre se muestra al seleccionar/)).toBeNull();
   });
@@ -212,22 +230,32 @@ describe("InternshipsList", () => {
     const aviso = await screen.findByRole("alert");
     expect(aviso.textContent).toContain("No se pudo cargar.");
   });
+
+  it("Oleada A: no pide postulaciones al montar (B-8)", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never, op({ id: "op-2", title: "Otra" }) as never], total: 2 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+    await screen.findByTestId("op-op-1");
+    expect(postulaciones, "cargó postulaciones sin expandir").not.toHaveBeenCalled();
+  });
+
+  it("Oleada A / D7: la pestaña Asignaciones existe y el vacío cita la postulación cerrada", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+    await userEvent.click(await screen.findByRole("tab", { name: /asignaciones/i }));
+    expect(
+      await screen.findByText(/La postulación todavía no está disponible en la plataforma/),
+    ).toBeDefined();
+  });
 });
 
-/**
- * Las postulaciones que no se pudieron leer, por sus dos lados.
- *
- * El primero es el que faltaba: hasta el 08-09-2026, si fallaba la consulta de
- * postulaciones de una oportunidad se guardaba un array VACÍO y esa oportunidad
- * se veía exactamente igual que una a la que no postuló nadie. Quien la publicó
- * podía cerrarla creyendo que no interesó.
- */
 describe("InternshipsList — las postulaciones no se callan al fallar", () => {
   it("si no se pudieron leer, LO DICE en esa oportunidad", async () => {
     oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
     postulaciones.mockRejectedValue(new Error("se cayó la red"));
     render(<InternshipsList organizationId={MI_ORG} />);
 
+    const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
     expect(
       await screen.findByTestId("post-fallo-op-1"),
       "un fallo al leer postulaciones se veía como «no postuló nadie»",
@@ -239,7 +267,9 @@ describe("InternshipsList — las postulaciones no se callan al fallar", () => {
     postulaciones.mockResolvedValue([]);
     render(<InternshipsList organizationId={MI_ORG} />);
 
-    await screen.findByText(/Práctica en packing/i);
+    const fila = await screen.findByTestId("op-op-1");
+    await verPostulaciones(fila);
+    await waitFor(() => expect(postulaciones).toHaveBeenCalled());
     expect(
       screen.queryByTestId("post-fallo-op-1"),
       "avisa de un fallo que no hubo",

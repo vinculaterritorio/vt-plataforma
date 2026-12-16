@@ -23,6 +23,7 @@ import { useParams } from 'next/navigation';
 import { Button, Input, Select, Textarea } from '@vt/ui';
 import { AltaDesplegable, enfocarTrasError } from '@/components/AltaDesplegable';
 import { ConfirmarCierreDeProyecto } from '@/components/ConfirmarCierreDeProyecto';
+import { SubjectInternships } from '@/components/SubjectInternships';
 import { MIN_NOTA_CIERRE_PROYECTO } from '@vt/contracts';
 import {
   getProject,
@@ -57,7 +58,6 @@ import { getChallenge, type Challenge } from '@/services/challenges';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { ProjectMeetings } from '@/components/ProjectMeetings';
 import { ProjectFunding } from '@/components/ProjectFunding';
-import { InternshipsAsociadas } from '@/components/InternshipsAsociadas';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
 import { avisoDelMinimo, esCorto } from '@/components/NotaDelMinimo';
@@ -893,8 +893,16 @@ export default function ProjectDetailPage() {
           )}
         </section>
 
-        <section className={styles.section}>
-          <InternshipsAsociadas subjectType="project" subjectId={id} />
+        {/* Oleada A / D13: prácticas ancladas a este proyecto. */}
+        <section className={styles.section} aria-labelledby="practicas-titulo">
+          <h2 id="practicas-titulo" className={styles.sectionTitle}>
+            Prácticas y tesis asociadas
+          </h2>
+          <p className={styles.empty}>
+            Oportunidades ancladas a este proyecto. Crear desde aquí deja el
+            ancla prellenada.
+          </p>
+          <SubjectInternships subjectType="project" subjectId={id} puedeCrear />
         </section>
 
         {/* M13 dentro de M05 (RF-011). */}

@@ -1,0 +1,5 @@
+
+> vinculaterritorio@ boundaries /workspace
+> node scripts/check-boundaries.mjs
+
+ADR-001 verificado: 27 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).

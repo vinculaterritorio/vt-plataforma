@@ -2909,13 +2909,16 @@ paths:
                 startsOn: {type: string, format: date}
                 endsOn: {type: string, format: date}
                 subjectType: {type: string, enum: [challenge, project]}
-                subjectId: {type: string, format: uuid, description: "Debe existir y ser de la organización activa (desafío o proyecto propio). Mismo 400 si es ajeno o inexistente"}
+                subjectId:
+                  type: string
+                  format: uuid
+                  description: "Ancla opcional (D13 / Oleada A). Debe existir bajo la RLS de quien pide y ser un desafío de la organización activa o un proyecto propio o donde participa (project_organization). Lo ajeno y lo inexistente responden el mismo 400; no se escribe fila ni auditoría."
       responses:
         "201":
           description: Oportunidad en 'borrador'; audita InternshipOpportunityCreated
           content: {application/json: {schema: {$ref: "#/components/schemas/InternshipOpportunity"}}}
         "400":
-          description: "Sin título, tipo fuera del catálogo, subjectType inválido, o ancla ajena/inexistente — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Sin título, tipo fuera del catálogo, subjectType distinto de challenge/project, ancla incompleta, o subjectId ajeno/inexistente/no anclable (mismo mensaje, D13) — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
@@ -2937,12 +2940,12 @@ paths:
           in: query
           required: false
           schema: {type: string, enum: [challenge, project]}
-          description: Filtrar por tipo de ancla (junto con subjectId)
+          description: "Filtro de ancla (Oleada A). Va junto con subjectId."
         - name: subjectId
           in: query
           required: false
           schema: {type: string, format: uuid}
-          description: Filtrar por ancla (junto con subjectType)
+          description: "Filtro de ancla (Oleada A). Va junto con subjectType. X-Total-Count usa el mismo WHERE."
       responses:
         "200":
           description: Página de oportunidades
@@ -2952,7 +2955,7 @@ paths:
             X-Offset: {$ref: "#/components/headers/XOffset"}
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipOpportunity"}}}}
         "400":
-          description: Filtro de ancla incompleto o inválido — VT_VALIDATION_FAILED
+          description: "Filtro de ancla incompleto o inválido — VT_VALIDATION_FAILED"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
@@ -3119,7 +3122,7 @@ paths:
           description: Asignación en 'en_curso'; audita InternshipAssigned
           content: {application/json: {schema: {$ref: "#/components/schemas/InternshipAssignment"}}}
         "400":
-          description: "Falta startsOn, alguna fecha no es AAAA-MM-DD, o tutorMembershipId no es uuid — VT_VALIDATION_FAILED (#284). También: Idempotency-Key malformada"
+          description: "Falta startsOn, alguna fecha no es AAAA-MM-DD, tutorMembershipId no es uuid, o no es una membresía vigente de la organización que publica (Oleada A) — VT_VALIDATION_FAILED (#284). También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
@@ -3191,7 +3194,7 @@ paths:
           description: Asignación inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Asignación que ya no está en_curso, o Idempotency-Key en curso/reutilizada — VT_CONFLICT"
+          description: "La asignación no está en_curso (Oleada A: no se aceptan seguimientos después del cierre) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -7663,9 +7666,12 @@ components:
       properties:
         id: {type: string, format: uuid}
         applicationId: {type: string, format: uuid}
+        opportunityId: {type: string, format: uuid, description: "Sólo en el listado (Oleada A)", nullable: true}
         applicantName: {type: string, description: PII. Sólo en el listado, nullable: true}
         opportunityTitle: {type: string, description: Sólo en el listado, nullable: true}
-        publisherOrganizationId: {type: string, format: uuid, description: Organización que publicó la oportunidad; la UI usa esto para ofrecer el cierre (D7), nullable: true}
+        subjectType: {type: string, enum: [challenge, project], description: "Ancla de la oportunidad (Oleada A, listado)", nullable: true}
+        subjectId: {type: string, format: uuid, description: "Ancla de la oportunidad (Oleada A, listado)", nullable: true}
+        publisherOrganizationId: {type: string, format: uuid, description: "Quién publicó la oportunidad (Oleada A / D7 en UI)", nullable: true}
         startsOn:
           type: string
           format: date

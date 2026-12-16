@@ -38,3 +38,6 @@ yarn-error.log*
 .sublime-project
 .sublime-workspace
 .vercel
+
+# Dist aislado del arnés e2e (Playwright :3100)
+.next-e2e/

@@ -1,0 +1,243 @@
+
+ RUN  v3.2.7 /workspace/apps/api
+
+stdout | src/practicas-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:19119) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > #280: descartar con un motivo corto es 400 y dice el mínimo
+{"timestamp":"2026-12-15T19:13:33.180Z","correlationId":"588f3aab-96ae-45cf-8726-c45015d5a016","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":400,"latencyMs":9,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > una oportunidad nace en borrador y no se publica sin plazo (RF-001)
+{"timestamp":"2026-12-15T19:13:33.471Z","correlationId":"c17ffa29-b64e-4889-96b6-f9565d2c767f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":12,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > una oportunidad nace en borrador y no se publica sin plazo (RF-001)
+{"timestamp":"2026-12-15T19:13:33.493Z","correlationId":"63bd320d-279d-4f4a-90d8-524435d5d7e1","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":400,"latencyMs":5,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > una oportunidad nace en borrador y no se publica sin plazo (RF-001)
+{"timestamp":"2026-12-15T19:13:33.508Z","correlationId":"235e4625-28be-48ff-8ded-ddf116300033","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":5,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > la publicada la ve otra organización, pero no la edita
+{"timestamp":"2026-12-15T19:13:33.528Z","correlationId":"79b9a744-624a-4360-b811-c98d9ad59ce0","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > la publicada la ve otra organización, pero no la edita
+{"timestamp":"2026-12-15T19:13:33.547Z","correlationId":"d8bc8e2c-fbaf-42bb-a133-abbf40ae5065","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":404,"latencyMs":2,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > #314 g2 (I-30): postular responde 403 diciendo qué pasa y qué hacer, y no escribe nada
+{"timestamp":"2026-12-15T19:13:33.559Z","correlationId":"7fb0ff5b-2309-4a88-923c-df3c1951e3bd","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > RF-009: la postulación la ven las DOS partes y NADIE más; quien publica no recibe el NOMBRE antes de seleccionar (I-30)
+{"timestamp":"2026-12-15T19:13:33.575Z","correlationId":"35dd6d51-c512-4f45-9b95-4064e49e6d63","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > RF-009: la postulación la ven las DOS partes y NADIE más; quien publica no recibe el NOMBRE antes de seleccionar (I-30)
+{"timestamp":"2026-12-15T19:13:33.591Z","correlationId":"4f04c58f-b56b-456d-a468-314b155e2b7d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > RF-009: la postulación la ven las DOS partes y NADIE más; quien publica no recibe el NOMBRE antes de seleccionar (I-30)
+{"timestamp":"2026-12-15T19:13:33.600Z","correlationId":"20940675-60ba-42ba-ab98-18aff93fd490","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T19:13:33.607Z","correlationId":"7b47ebfe-2861-4948-91e0-e1f86d506add","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T19:13:33.614Z","correlationId":"91808ac0-1365-4130-95b9-04e08f94ed78","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":404,"latencyMs":2,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T19:13:33.629Z","correlationId":"e8856852-0eaf-4cd2-bdd3-f396600cbfec","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T19:13:33.641Z","correlationId":"f50ffde8-e580-4309-a3e4-19c03bd24bca","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":1,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T19:13:33.648Z","correlationId":"f94b33ac-7989-44ba-97ad-640778b06f76","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":1,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T19:13:33.656Z","correlationId":"7a8292b5-7484-4f6d-8a78-7b4f4e8effae","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T19:13:33.665Z","correlationId":"cac10d9c-1326-4d6d-9b54-3064dbe2b978","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":5,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T19:13:33.680Z","correlationId":"70ef3a4d-6d86-4fd0-b6ff-d3764fbafe79","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":201,"latencyMs":5,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T19:13:33.689Z","correlationId":"0efd473e-6381-40f8-87e5-813a7fa64487","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":400,"latencyMs":1,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T19:13:33.697Z","correlationId":"e08eb7c4-890d-45af-bfce-a5d845234a53","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":400,"latencyMs":1,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T19:13:33.703Z","correlationId":"6f83462a-2cee-4771-9215-2748a018b8b8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":400,"latencyMs":1,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T19:13:33.713Z","correlationId":"6de561a6-ebd0-4738-ad47-22cb132c7277","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T19:13:33.725Z","correlationId":"a990641a-c25b-4a40-a35f-72c68e20b24d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":409,"latencyMs":2,"errorCode":"VT_CONFLICT"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > Oleada A / B-4: tutor de otra organización → 400
+{"timestamp":"2026-12-15T19:13:33.739Z","correlationId":"15528011-620c-47ca-ba0b-1762f9c5cc63","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > Oleada A / B-4: tutor de otra organización → 400
+{"timestamp":"2026-12-15T19:13:33.747Z","correlationId":"9fe6b3e1-f30c-476b-b053-b033c28ed1a6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > Oleada A / B-4: tutor de otra organización → 400
+{"timestamp":"2026-12-15T19:13:33.756Z","correlationId":"ab7f4c03-0cba-4fb8-986b-06626751a1fb","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > Oleada A / B-4: tutor de otra organización → 400
+{"timestamp":"2026-12-15T19:13:33.764Z","correlationId":"ba1d4f21-752e-4e41-880f-43404c3246ac","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":400,"latencyMs":3,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)
+{"timestamp":"2026-12-15T19:13:33.775Z","correlationId":"931211bc-d9aa-4e64-964f-db3624dfaa62","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)
+{"timestamp":"2026-12-15T19:13:33.782Z","correlationId":"e30ced7d-c289-4147-8070-becfa58d40a5","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":1,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)
+{"timestamp":"2026-12-15T19:13:33.787Z","correlationId":"d21664be-20b4-4213-93d3-77958a6e39c8","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)
+{"timestamp":"2026-12-15T19:13:33.793Z","correlationId":"9e993a1f-8618-4d77-8507-3af633c0f4e7","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)
+{"timestamp":"2026-12-15T19:13:33.800Z","correlationId":"dcd59a7b-e4d7-4a9a-88fd-d722bc881acf","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)
+{"timestamp":"2026-12-15T19:13:33.808Z","correlationId":"0d7e2005-9977-472e-b793-89842f085e27","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":404,"latencyMs":2,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)
+{"timestamp":"2026-12-15T19:13:33.819Z","correlationId":"8e2f70d8-3582-4b92-801b-9462f7d7c0b6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)
+{"timestamp":"2026-12-15T19:13:33.831Z","correlationId":"7f93a0fc-e675-4953-9518-8b7edac028d5","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":409,"latencyMs":3,"errorCode":"VT_CONFLICT"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > H2 del CONTRA de la 0111: seleccionar → asignar → descartar es 409 que dice qué hacer, no 500
+{"timestamp":"2026-12-15T19:13:33.846Z","correlationId":"f1cf3967-543d-485d-ada8-a22d1bdb2484","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > H2 del CONTRA de la 0111: seleccionar → asignar → descartar es 409 que dice qué hacer, no 500
+{"timestamp":"2026-12-15T19:13:33.858Z","correlationId":"bb302e61-3b17-40de-bd93-230563802a87","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":5,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > H2 del CONTRA de la 0111: seleccionar → asignar → descartar es 409 que dice qué hacer, no 500
+{"timestamp":"2026-12-15T19:13:33.867Z","correlationId":"c2b72d75-376d-451d-85f6-aa6ff1059314","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > H2 del CONTRA de la 0111: seleccionar → asignar → descartar es 409 que dice qué hacer, no 500
+{"timestamp":"2026-12-15T19:13:33.874Z","correlationId":"e5349556-1b6b-44ee-9192-9137e4f0d565","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":409,"latencyMs":3,"errorCode":"VT_CONFLICT"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > el listado de oportunidades dice CUANTAS hay, no solo las que caben
+{"timestamp":"2026-12-15T19:13:33.885Z","correlationId":"e7ee340a-99fd-4175-8868-bb2799aacaf9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities","status":200,"latencyMs":3,"errorCode":null}
+
+ ✓ src/practicas-http.test.ts (12 tests) 873ms
+   ✓ M07: prácticas por HTTP > #280: descartar con un motivo corto es 400 y dice el mínimo  320ms
+stdout | src/practicas-oleada-a-baseline.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:19137) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-1: POST oportunidad con subjectId de desafío ajeno
+{"timestamp":"2026-12-15T19:13:34.609Z","correlationId":"df82a08b-060c-4661-b988-f2923ff23fd4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":400,"latencyMs":12,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-1: POST oportunidad con subjectId de desafío ajeno
+B-1 status=400
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+{"timestamp":"2026-12-15T19:13:34.900Z","correlationId":"7df765f9-5d46-4c91-8e66-e82630eb1ed7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+{"timestamp":"2026-12-15T19:13:34.921Z","correlationId":"f6518fb2-52c1-489e-93a3-b272ee57248f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":5,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+{"timestamp":"2026-12-15T19:13:34.946Z","correlationId":"6d2e59cc-b9c5-44ee-b55a-a03d2f6bec21","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+{"timestamp":"2026-12-15T19:13:34.961Z","correlationId":"66b5a12a-0f40-4f12-a04d-add8a4a789ef","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":400,"latencyMs":4,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+B-4 status=400
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T19:13:34.974Z","correlationId":"381cd61e-97bf-41c0-bb8f-661683971ce7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T19:13:34.982Z","correlationId":"a960a847-0580-49db-9aaf-6539f395f5dd","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T19:13:34.992Z","correlationId":"8702150c-c38e-4553-9f99-9aa5b129b7c4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T19:13:35.006Z","correlationId":"5844cd4c-c741-48f3-a992-80012e759e52","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":8,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T19:13:35.022Z","correlationId":"e5f552dc-aba0-48cd-960b-6586128cd88c","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T19:13:35.035Z","correlationId":"c179a093-1b24-460c-a0ad-0dfe2ec98658","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":409,"latencyMs":2,"errorCode":"VT_CONFLICT"}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+B-2 status=409
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T19:13:35.045Z","correlationId":"2e31a5eb-6ad4-4ec1-b1af-c63c2fe3a6f6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T19:13:35.052Z","correlationId":"6b412802-3885-4661-bc23-1b47da24a2bb","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T19:13:35.062Z","correlationId":"d6b5f705-ef01-42ae-a98d-9d5a7be78587","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T19:13:35.069Z","correlationId":"e7c9f94f-95b5-45f3-bc08-9d404a242701","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T19:13:35.076Z","correlationId":"c4d933d5-9a5f-468e-a1fd-13b739fe843d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+B-3 status=200 (D7: UI restringe; API se mantiene)
+
+ ✓ src/practicas-oleada-a-baseline.test.ts (4 tests) 612ms
+   ✓ M07 Oleada A · medición B-1..B-4 (baseline) > B-1: POST oportunidad con subjectId de desafío ajeno  322ms
+stdout | src/practicas-puente-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:19153) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-1: anclar a desafío propio → 201 con subjectType/subjectId
+{"timestamp":"2026-12-15T19:13:35.825Z","correlationId":"36d451f0-b192-4991-a338-0777acdb062e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":16,"errorCode":null}
+
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-2 / B-1: desafío ajeno e inexistente → el MISMO 400, sin fila
+{"timestamp":"2026-12-15T19:13:36.120Z","correlationId":"3b4060e0-ace2-4997-9454-5c198d55c216","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":400,"latencyMs":5,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-2 / B-1: desafío ajeno e inexistente → el MISMO 400, sin fila
+{"timestamp":"2026-12-15T19:13:36.133Z","correlationId":"375d80b5-dad3-4313-9e5c-7a3a20f068e8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":400,"latencyMs":2,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-9: proyecto propio → 201; ajeno con y sin participación → 400 idéntico (RLS)
+{"timestamp":"2026-12-15T19:13:36.148Z","correlationId":"e3e67e0a-30a6-4586-b8d0-46efd8ce5d51","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":7,"errorCode":null}
+
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-9: proyecto propio → 201; ajeno con y sin participación → 400 idéntico (RLS)
+{"timestamp":"2026-12-15T19:13:36.156Z","correlationId":"1ef02322-752d-4c0d-be4e-9fd9262699a9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":400,"latencyMs":2,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-9: proyecto propio → 201; ajeno con y sin participación → 400 idéntico (RLS)
+{"timestamp":"2026-12-15T19:13:36.164Z","correlationId":"3c5b761e-2c29-4da0-afa9-2b213a3ff019","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":400,"latencyMs":2,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-3: GET ?subjectType=&subjectId= filtra y el conteo coincide
+{"timestamp":"2026-12-15T19:13:36.180Z","correlationId":"3184e6bb-43c8-4583-92a2-e17e25061ec0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-3: GET ?subjectType=&subjectId= filtra y el conteo coincide
+{"timestamp":"2026-12-15T19:13:36.189Z","correlationId":"2e218843-b42e-4434-885c-8a0782d9e1ea","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-puente-http.test.ts > M07 Oleada A · puente desafío/proyecto (D13) > I-3: GET ?subjectType=&subjectId= filtra y el conteo coincide
+{"timestamp":"2026-12-15T19:13:36.208Z","correlationId":"1eaceeda-5cbd-4f94-9957-b082e6aa2b6b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities","status":200,"latencyMs":4,"errorCode":null}
+
+ ✓ src/practicas-puente-http.test.ts (5 tests) 563ms
+   ✓ M07 Oleada A · puente desafío/proyecto (D13) > I-1: anclar a desafío propio → 201 con subjectType/subjectId  334ms
+
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+   Start at  19:13:31
+   Duration  4.70s (transform 769ms, setup 265ms, collect 1.96s, tests 2.05s, environment 0ms, prepare 138ms)
+

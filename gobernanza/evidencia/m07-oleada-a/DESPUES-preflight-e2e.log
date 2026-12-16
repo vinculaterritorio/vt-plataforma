@@ -1,0 +1,13 @@
+
+> vinculaterritorio@ preflight /workspace
+> node scripts/preflight-entorno.mjs "--" "--e2e"
+
+! arbol-al-dia: aviso: HEAD va 1 commit(s) detrás de origin/main (470e6e15), sin ficheros de reglas cambiados
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 0% (tope 85%)
+
+entorno (e2e): LISTO
