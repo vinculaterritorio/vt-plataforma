@@ -745,17 +745,22 @@ export class InternshipsController {
     );
   }
 
-  /** B4 · D23: borrador por sección con IA (nunca nota ni firma). */
+  /**
+   * B4 · D23: propone borrador por sección con IA (nunca nota ni firma).
+   * Por defecto NO guarda: la propuesta vuelve a pantalla. Con `aceptar: true`
+   * persiste en el borrador (o crea uno) y exige revisión humana antes de firmar.
+   */
   @Post("assignments/:id/reports/actions/draft-with-ai")
   @HttpCode(200)
   @RequirePolicy("internship.reports.write")
   async borradorConIa(
     @Param("id", IdDeRuta) id: string,
-    @Body() body: { templateId?: string; periodLabel?: string },
+    @Body() body: { templateId?: string; periodLabel?: string; aceptar?: boolean },
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
+    const aceptar = body?.aceptar === true;
     const out = await enTransaccion(async (tx) => {
       const ctxBorrador = await informesIa.prepararContextoBorrador(
         tx,
@@ -858,7 +863,20 @@ export class InternshipsController {
       });
       const aiInteractionId = interaccion[0] ? String(interaccion[0].id) : null;
 
-      return informesIa.persistirBorradorAsistido(tx, ctx, {
+      if (!aceptar) {
+        return {
+          report: null as Record<string, unknown> | null,
+          sections: drafts,
+          provider: resultado.provider,
+          model: resultado.model,
+          content,
+          aiInteractionId,
+          templateId: ctxBorrador.templateId,
+          periodLabel: ctxBorrador.periodLabel,
+        };
+      }
+
+      const persistido = await informesIa.persistirBorradorAsistido(tx, ctx, {
         assignmentId: ctxBorrador.assignmentId,
         templateId: ctxBorrador.templateId,
         periodLabel: ctxBorrador.periodLabel,
@@ -868,14 +886,23 @@ export class InternshipsController {
         provider: resultado.provider,
         model: resultado.model,
       });
+      return {
+        ...persistido,
+        content,
+        aiInteractionId,
+        templateId: ctxBorrador.templateId,
+        periodLabel: ctxBorrador.periodLabel,
+      };
     });
     return {
-      report: comoInforme(out.report),
+      report: out.report ? comoInforme(out.report) : null,
       sections: out.sections,
       provider: out.provider,
       model: out.model,
-      aviso:
-        "Esto es un borrador propuesto por IA. Revísalo y edítalo antes de firmar. La IA no pone nota ni firma.",
+      propuesta: !aceptar,
+      aviso: aceptar
+        ? "Borrador con asistencia de IA guardado. Revísalo y edítalo antes de firmar. La IA no pone nota ni firma."
+        : "Esto es una propuesta de IA. Acéptala o descártala; no se guarda hasta que la aceptes. La IA no pone nota ni firma.",
     };
   }
 

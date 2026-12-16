@@ -230,12 +230,41 @@ describe("M07 B4: borrador de informe con IA", () => {
       "María González de UnACh avanzó el plan de trabajo con Agrícola.",
     );
 
-    const draft = await pedir(
+    // D23: sin aceptar, la propuesta no se guarda.
+    const propuesta = await pedir(
       `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
       SID_UNACH,
       {
         method: "POST",
         body: JSON.stringify({ templateId }),
+      },
+    );
+    expect(propuesta.status, await propuesta.clone().text()).toBe(200);
+    const prop = (await propuesta.json()) as {
+      report: null;
+      sections: { code: string; draft: string }[];
+      propuesta: boolean;
+      aviso: string;
+      provider: string;
+    };
+    expect(prop.report).toBeNull();
+    expect(prop.propuesta).toBe(true);
+    expect(prop.sections.length).toBeGreaterThanOrEqual(1);
+    expect(prop.aviso.toLowerCase()).toMatch(/acept|descart/);
+    expect(prop.provider).toBe("mock");
+
+    const ctxModelo = ultimoContextoAlModeloEnPrueba();
+    expect(ctxModelo, "debe haberse capturado el contexto al modelo").toBeTruthy();
+    expect(ctxModelo!).not.toMatch(/María González/i);
+    expect(ctxModelo!).not.toMatch(/\bUnACh\b/i);
+    expect(ctxModelo!).toMatch(/\[persona\]|\[organización\]|Seguimientos \(sin nombres\)/);
+
+    const draft = await pedir(
+      `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
+      SID_UNACH,
+      {
+        method: "POST",
+        body: JSON.stringify({ templateId, aceptar: true }),
       },
     );
     expect(draft.status, await draft.clone().text()).toBe(200);
@@ -262,12 +291,6 @@ describe("M07 B4: borrador de informe con IA", () => {
     expect(body.sections.length).toBeGreaterThanOrEqual(1);
     expect(body.aviso.toLowerCase()).toMatch(/rev[ií]s/);
     expect(body.provider).toBe("mock");
-
-    const ctxModelo = ultimoContextoAlModeloEnPrueba();
-    expect(ctxModelo, "debe haberse capturado el contexto al modelo").toBeTruthy();
-    expect(ctxModelo!).not.toMatch(/María González/i);
-    expect(ctxModelo!).not.toMatch(/\bUnACh\b/i);
-    expect(ctxModelo!).toMatch(/\[persona\]|\[organización\]|Seguimientos \(sin nombres\)/);
 
     const firmaSinRevision = await pedir(
       `/internships/reports/${reportId}/actions/sign`,
