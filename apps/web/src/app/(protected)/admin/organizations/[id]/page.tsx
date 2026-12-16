@@ -24,6 +24,7 @@ import { getComunas, getRegiones } from '@/services/territorio';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import { ObservacionRegional } from '@/components/ObservacionRegional';
+import { PageHeader } from '@/components/PageHeader';
 import { organizationKindLabel } from '@/services/labels';
 import styles from './page.module.css';
 
@@ -127,10 +128,10 @@ export default function AdminOrganizationDetailPage() {
   if (!session?.platformAdmin) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Organización</h1>
-        <p className={styles.subtitle}>
-          Solo quien administra la plataforma puede editar una organización.
-        </p>
+        <PageHeader
+          titulo="Organización"
+          bajada="Solo quien administra la plataforma puede editar una organización."
+        />
       </div>
     );
   }
@@ -145,7 +146,7 @@ export default function AdminOrganizationDetailPage() {
         <p className={styles.breadcrumb}>
           <a href="/admin/organizations">Organizaciones</a>
         </p>
-        <h1 className={styles.title}>Organización</h1>
+        <PageHeader titulo="Organización" />
         <FalloDeCarga
           que="No se pudo cargar la ficha de esta organización."
           detalle={sinFicha.detalle}
@@ -158,10 +159,10 @@ export default function AdminOrganizationDetailPage() {
   if (!ficha) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Organización no encontrada</h1>
-        <p className={styles.subtitle}>
-          La organización que buscas no existe o no está disponible.
-        </p>
+        <PageHeader
+          titulo="Organización no encontrada"
+          bajada="La organización que buscas no existe o no está disponible."
+        />
       </div>
     );
   }
@@ -171,14 +172,16 @@ export default function AdminOrganizationDetailPage() {
       <p className={styles.breadcrumb}>
         <a href="/admin/organizations">Organizaciones</a>
       </p>
-      <h1 className={styles.title}>{ficha.legalName}</h1>
-      <p className={styles.caption}>
-        {ficha.comuna
-          ? `${ficha.comuna}, ${ficha.region ?? ''} · ${organizationKindLabel(ficha.kind)}`
-          : ficha.region
-            ? `${ficha.region} · ${organizationKindLabel(ficha.kind)}`
-            : `Sin territorio · ${organizationKindLabel(ficha.kind)}`}
-      </p>
+      <PageHeader
+        titulo={ficha.legalName}
+        bajada={
+          ficha.comuna
+            ? `${ficha.comuna}, ${ficha.region ?? ''} · ${organizationKindLabel(ficha.kind)}`
+            : ficha.region
+              ? `${ficha.region} · ${organizationKindLabel(ficha.kind)}`
+              : `Sin territorio · ${organizationKindLabel(ficha.kind)}`
+        }
+      />
 
       {error && (
         <div className={styles.error} role="alert">

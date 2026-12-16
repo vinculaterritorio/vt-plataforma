@@ -53,6 +53,7 @@ import {
 import styles from './page.module.css';
 import { Cargando } from '@/components/Cargando';
 import { IncidentsPanel } from '@/components/IncidentsPanel';
+import { PageHeader } from '@/components/PageHeader';
 
 type Tono = 'info' | 'aviso' | 'peligro' | 'neutro';
 
@@ -241,28 +242,28 @@ export default function SeguridadPage() {
   if (!session?.platformAdmin) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Seguridad</h1>
-        <p className={styles.caption}>
-          Esta pantalla es de quien administra la plataforma: informa de cómo se
-          autentica el despliegue entero, no de tu organización. Si buscabas tu
-          propia sesión, está en{' '}
-          <Link href="/cuenta">Cuenta y sesión</Link>. Si necesitas este
-          acceso, pídeselo a quien administra la plataforma.
-        </p>
+        <PageHeader
+          titulo="Seguridad"
+          bajada={
+            <>
+              Esta pantalla es de quien administra la plataforma: informa de cómo se
+              autentica el despliegue entero, no de tu organización. Si buscabas tu
+              propia sesión, está en{' '}
+              <Link href="/cuenta">Cuenta y sesión</Link>. Si necesitas este
+              acceso, pídeselo a quien administra la plataforma.
+            </>
+          }
+        />
       </div>
     );
   }
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Seguridad</h1>
-        <p className={styles.caption}>
-          Postura de acceso de la plataforma: cómo se autentica, cuánto dura una
-          sesión y qué NO puede afirmar este panel. Aquí no se configura el
-          proveedor de identidad; se informa de él.
-        </p>
-      </div>
+      <PageHeader
+        titulo="Seguridad"
+        bajada="Postura de acceso de la plataforma: cómo se autentica, cuánto dura una sesión y qué NO puede afirmar este panel. Aquí no se configura el proveedor de identidad; se informa de él."
+      />
 
       {consultando ? (
         <Cargando variante="linea">Consultando la postura de seguridad…</Cargando>

@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Combobox, Input, RequiredLegend, Select, EmptyState } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
+import { PageHeader } from '@/components/PageHeader';
 import { organizationKindLabel } from '@/services/labels';
 import { TIPOS_DE_ORGANIZACION, type TipoDeOrganizacion } from '@vt/contracts';
 import {
@@ -170,24 +171,20 @@ export default function PlatformOrganizationsPage() {
   if (!session?.platformAdmin) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Organizaciones</h1>
-        <p className={styles.subtitle}>
-          Solo quien administra la plataforma crea y mantiene organizaciones.
-        </p>
+        <PageHeader
+          titulo="Organizaciones"
+          bajada="Solo quien administra la plataforma crea y mantiene organizaciones."
+        />
       </div>
     );
   }
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Organizaciones</h1>
-        <p className={formStyles.caption}>
-          Tenants del SaaS (universidades, empresas, operadores). Una organización que
-          se crea aquí no es miembro de ninguna otra. El alta manual y la importación
-          conviven: elige cada vez cuál usar.
-        </p>
-      </div>
+      <PageHeader
+        titulo="Organizaciones"
+        bajada="Tenants del SaaS (universidades, empresas, operadores). Una organización que se crea aquí no es miembro de ninguna otra. El alta manual y la importación conviven: elige cada vez cuál usar."
+      />
 
       {error && (
         <div className={listStyles.error} role="alert">

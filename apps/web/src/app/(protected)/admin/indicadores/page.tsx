@@ -48,6 +48,7 @@ import Link from 'next/link';
 import { CircleCheck, CircleDashed } from 'lucide-react';
 import { Alert, Button } from '@vt/ui';
 import { Badge } from '@/components/Badge';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import {
@@ -105,14 +106,18 @@ export default function FirmaDeIndicadoresPage() {
     // qué hacer y sin pedir nada al servidor.
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>{TITULO}</h1>
-        <p className={styles.subtitle}>
-          No tienes permiso para firmar indicadores. Firmar una fórmula es de quien
-          administra la plataforma, porque queda acordada para todo el ecosistema.
-          Si necesitas ese acceso, pídeselo a quien la administra. El catálogo y el
-          estado de cada fórmula se pueden consultar en{' '}
-          <Link href="/indicators">Cifras de operación</Link>.
-        </p>
+        <PageHeader
+          titulo={TITULO}
+          bajada={
+            <>
+              No tienes permiso para firmar indicadores. Firmar una fórmula es de quien
+              administra la plataforma, porque queda acordada para todo el ecosistema.
+              Si necesitas ese acceso, pídeselo a quien la administra. El catálogo y el
+              estado de cada fórmula se pueden consultar en{' '}
+              <Link href="/indicators">Cifras de operación</Link>.
+            </>
+          }
+        />
       </div>
     );
   }
@@ -121,12 +126,10 @@ export default function FirmaDeIndicadoresPage() {
   if (!org) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>{TITULO}</h1>
-        <p className={styles.subtitle}>
-          Para ver el catálogo de indicadores necesitas un contexto de trabajo: el
-          servidor sólo entrega la lista dentro de una organización. Firmar no
-          depende de ella; la firma lleva tu identidad, no la de la organización.
-        </p>
+        <PageHeader
+          titulo={TITULO}
+          bajada="Para ver el catálogo de indicadores necesitas un contexto de trabajo: el servidor sólo entrega la lista dentro de una organización. Firmar no depende de ella; la firma lleva tu identidad, no la de la organización."
+        />
         <p className={styles.subtitle}>
           <Link href="/contexto">Elegir contexto</Link>
         </p>
@@ -316,16 +319,10 @@ function CatalogoParaFirmar({
 function Marco({ children }: { children: ReactNode }) {
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>{TITULO}</h1>
-        <p className={formStyles.caption}>
-          Firmar fija la fórmula de un indicador para todo el ecosistema: sólo quien
-          administra la plataforma lo hace, y la firma lleva su identidad, no la de una
-          organización. Quién lo ve: el estado «firmada» y su fecha aparecen en el
-          catálogo de indicadores de todas las organizaciones; el nombre de quien firmó
-          no se muestra ahí.
-        </p>
-      </div>
+      <PageHeader
+        titulo={TITULO}
+        bajada="Firmar fija la fórmula de un indicador para todo el ecosistema: sólo quien administra la plataforma lo hace, y la firma lleva su identidad, no la de una organización. Quién lo ve: el estado «firmada» y su fecha aparecen en el catálogo de indicadores de todas las organizaciones; el nombre de quien firmó no se muestra ahí."
+      />
       {children}
     </div>
   );

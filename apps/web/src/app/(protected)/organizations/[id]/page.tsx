@@ -58,6 +58,7 @@ import { FichaDeMiOrganizacion } from '@/components/FichaDeMiOrganizacion';
 import { CoberturaTerritorial } from '@/components/CoberturaTerritorial';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
@@ -139,7 +140,10 @@ export default function OrganizationDetailPage() {
         <p className={styles.breadcrumb}>
           <Link href="/organizations">Organizaciones</Link>
         </p>
-        <h1 className={styles.title}>Organización no encontrada</h1>
+        <PageHeader
+          organizacion={contexto?.organizationName}
+          titulo="Organización no encontrada"
+        />
         <div className={styles.error} role="alert">
           Esta organización no existe en el directorio del ecosistema. Vuelve al
           directorio y búscala por su nombre.
@@ -153,7 +157,25 @@ export default function OrganizationDetailPage() {
       <p className={styles.breadcrumb}>
         <Link href="/organizations">Organizaciones</Link>
       </p>
-      <h1 className={styles.title}>{ficha?.legalName ?? 'Organización del ecosistema'}</h1>
+      <PageHeader
+        organizacion={contexto?.organizationName}
+        titulo={ficha?.legalName ?? 'Organización del ecosistema'}
+        bajada={
+          estado.tipo === 'fallo'
+            ? undefined
+            : ficha?.comuna
+              ? `${ficha.comuna}, ${ficha.region ?? ''} · ${ficha.kind}`
+              : ficha?.region
+                ? `${ficha.region} · ${ficha.kind}`
+                : /*
+                   * Se DICE que no declara territorio en vez de callar. Con el
+                   * catálogo de la migración 0057 puesto, una organización sin comuna
+                   * es una que no aparece en el mapa, y eso es información: quien lea
+                   * esta ficha puede ir a ponérsela.
+                   */
+                  'Sin territorio declarado: no aparece en el mapa.'
+        }
+      />
       {estado.tipo === 'fallo' ? (
         // Nada sobre su territorio: no se sabe. Se dice qué pasó y cómo salir.
         <FalloDeCarga
@@ -161,21 +183,7 @@ export default function OrganizationDetailPage() {
           detalle={estado.detalle}
           onReintentar={() => setRecarga((n) => n + 1)}
         />
-      ) : (
-      <p className={styles.caption}>
-        {ficha?.comuna
-          ? `${ficha.comuna}, ${ficha.region ?? ''} · ${ficha.kind}`
-          : ficha?.region
-            ? `${ficha.region} · ${ficha.kind}`
-            : /*
-               * Se DICE que no declara territorio en vez de callar. Con el
-               * catálogo de la migración 0057 puesto, una organización sin comuna
-               * es una que no aparece en el mapa, y eso es información: quien lea
-               * esta ficha puede ir a ponérsela.
-               */
-              'Sin territorio declarado: no aparece en el mapa.'}
-      </p>
-      )}
+      ) : null}
       <p className={styles.caption}>
         Directorio del ecosistema. Lo que cada organización tiene dentro no se ve
         desde aquí.

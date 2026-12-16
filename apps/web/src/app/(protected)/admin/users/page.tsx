@@ -49,6 +49,7 @@ import {
 } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
+import { PageHeader } from '@/components/PageHeader';
 import { getRoleLabel, rolesQueSePuedenDar } from '@/services/roles';
 import { conPunto } from '@/services/labels';
 import { COLUMNA_MEMBRESIAS, MembresiasDePersona } from '@/components/MembresiasDePersona';
@@ -223,10 +224,10 @@ export default function PlatformUsersPage() {
   if (!session?.platformAdmin) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Personas</h1>
-        <p className={styles.subtitle}>
-          Solo quien administra la plataforma habilita o deshabilita una cuenta.
-        </p>
+        <PageHeader
+          titulo="Personas"
+          bajada="Solo quien administra la plataforma habilita o deshabilita una cuenta."
+        />
       </div>
     );
   }
@@ -237,14 +238,10 @@ export default function PlatformUsersPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Personas</h1>
-        <p className={formStyles.caption}>
-          Quién ha entrado a la plataforma y dónde está colocada. Una persona
-          deshabilitada no inicia sesión, y no puedes deshabilitarte a ti mismo.
-          El nombre y el correo son visibles solo aquí.
-        </p>
-      </div>
+      <PageHeader
+        titulo="Personas"
+        bajada="Quién ha entrado a la plataforma y dónde está colocada. Una persona deshabilitada no inicia sesión, y no puedes deshabilitarte a ti mismo. El nombre y el correo son visibles solo aquí."
+      />
 
       {error && (
         <div className={listStyles.error} role="alert">
