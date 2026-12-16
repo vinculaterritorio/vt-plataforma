@@ -2,6 +2,7 @@
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
+**Hash publicado:** `268b7a61`  
 **Alcance:** 5 defectos de Cristóbal. Sin merge / sin despliegue / sin migraciones (0138 espera decisión).
 
 ---
