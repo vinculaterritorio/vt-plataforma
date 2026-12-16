@@ -3792,6 +3792,54 @@ paths:
         "404": {description: Asignación o plantilla no visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: Asignación cerrada o informe duplicado — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/assignments/{id}/reports/actions/draft-with-ai:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: draftInternshipReportWithAi
+      summary: "Borrador por sección con IA (D23: nunca nota ni firma; exige revisión humana)"
+      x-vt-policy: internship.reports.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [templateId]
+              properties:
+                templateId: {type: string, format: uuid}
+                periodLabel: {type: string, default: final}
+      responses:
+        "200":
+          description: Borrador propuesto (aiAssisted=true, humanReviewed=false)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [report, sections, provider, model, aviso]
+                properties:
+                  report: {$ref: "#/components/schemas/InternshipReport"}
+                  sections:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, title, draft]
+                      properties:
+                        code: {type: string}
+                        title: {type: string}
+                        draft: {type: string}
+                  provider: {type: string}
+                  model: {type: string}
+                  aviso: {type: string}
+        "400": {description: Sin seguimientos o plantilla — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.reports.write"}
+        "404": {description: Asignación o plantilla no visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Asignación cerrada — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: IA no disponible — VT_AI_PROVIDER_UNAVAILABLE
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /internships/reports/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:

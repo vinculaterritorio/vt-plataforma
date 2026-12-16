@@ -74,6 +74,10 @@ export default defineConfig({
     env: {
       VT_LIMITE_PETICIONES_POR_MINUTO: "1000000",
       VT_LIMITE_AUTH_POR_MINUTO: "1000000",
+      // Si el shell exportó NODE_ENV=development desde el `.env` (trampa
+      // documentada en CLAUDE.md), el mock de IA se niega. El arnés de
+      // pruebas es la otra puerta que `adaptadorDePruebasPermitido` acepta.
+      VT_ARNES_DE_PRUEBAS: "true",
     },
     // PG compartido: deshabilitar/habilitar persona en C-16 no puede correr
     // en paralelo con búsquedas R-2 de la misma fila.

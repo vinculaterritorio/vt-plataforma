@@ -460,3 +460,20 @@ export function receiveReport(reportId: string): Promise<InternshipReport> {
     {},
   );
 }
+
+/** B4 · D23: borrador por sección con IA (revisión humana obligatoria). */
+export function draftReportWithAi(
+  assignmentId: string,
+  input: { templateId: string; periodLabel?: string },
+): Promise<{
+  report: InternshipReport;
+  sections: { code: string; title: string; draft: string }[];
+  provider: string;
+  model: string;
+  aviso: string;
+}> {
+  return apiClient.post(
+    `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
+    input,
+  );
+}

@@ -65,7 +65,7 @@ describe("RF-003 · el catálogo de agentes vive en la base", () => {
     expect(enElMotor).toEqual([...CODIGOS_DE_AGENTE]);
   });
 
-  it("AI-01 está sembrado desde ANX-09 y es el único habilitado", async () => {
+  it("AI-01 y AI-06 (borrador M07) están habilitados; el resto del catálogo no", async () => {
     const { rows } = await migrador.sinTenant<Record<string, unknown>>(
       "SELECT code, name, enabled, hitl_level, prompt_version FROM ai_agent ORDER BY code",
     );
@@ -77,10 +77,13 @@ describe("RF-003 · el catálogo de agentes vive en la base", () => {
     expect(ai01.enabled).toBe(true);
     expect(ai01.prompt_version).toBe("v2");
 
-    // Los otros diez son catálogo sin implementación. Habilitados serían una
-    // promesa: el catálogo diría que se pueden invocar y no hay nada detrás.
+    // B4 · D23: AI-06 interino para borrador de informe de práctica.
+    const ai06 = rows.find((r) => r.code === "AI-06")!;
+    expect(ai06.enabled).toBe(true);
+
+    // El resto sigue siendo catálogo sin implementación.
     const habilitados = rows.filter((r) => r.enabled === true).map((r) => r.code);
-    expect(habilitados).toEqual(["AI-01"]);
+    expect(habilitados).toEqual(["AI-01", "AI-06"]);
   });
 
   it("un código fuera de ANX-09 no entra, y 'ai-01' tampoco", async () => {

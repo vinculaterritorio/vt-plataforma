@@ -58,6 +58,7 @@ import {
   updateReport,
   signReport,
   receiveReport,
+  draftReportWithAi,
   listTemplateCriteria,
   type Opportunity,
   type Application,
@@ -1208,6 +1209,40 @@ export function InternshipsList({
                           }}
                         >
                           Redactar informe
+                        </Button>
+                      )}
+                      {enCurso && (
+                        <Button
+                          variant="tertiary"
+                          onClick={() =>
+                            void accion(async () => {
+                              const vigentes =
+                                plantillas.length > 0
+                                  ? plantillas
+                                  : await listTemplates({ status: 'vigente' });
+                              if (plantillas.length === 0) setPlantillas(vigentes);
+                              const audiencia = esUniversidad ? 'universidad' : 'empresa';
+                              const tpl = vigentes.find(
+                                (t) => t.status === 'vigente' && t.audience === audiencia,
+                              );
+                              if (!tpl) {
+                                setError(
+                                  'Publica una plantilla vigente (pestaña Plantillas) antes de pedir un borrador a la IA.',
+                                );
+                                return;
+                              }
+                              const out = await draftReportWithAi(a.id, {
+                                templateId: tpl.id,
+                              });
+                              setInformes((prev) => ({
+                                ...prev,
+                                [a.id]: await listReports(a.id),
+                              }));
+                              setError(out.aviso);
+                            })
+                          }
+                        >
+                          Borrador con IA
                         </Button>
                       )}
                       {/* D7: sólo quien publicó. */}

@@ -27,6 +27,7 @@ import * as practicas from "../modules/internships/internship.service";
 import * as oferta from "../modules/internships/oferta.service";
 import * as estudiantes from "../modules/internships/estudiantes.service";
 import * as informes from "../modules/internships/informes.service";
+import * as informesIa from "../modules/internships/informes-ia.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
@@ -676,6 +677,30 @@ export class InternshipsController {
     return comoInforme(
       await enTransaccion((tx) => informes.crearInforme(tx, ctx, id, body ?? {})),
     );
+  }
+
+  /** B4 · D23: borrador por sección con IA (nunca nota ni firma). */
+  @Post("assignments/:id/reports/actions/draft-with-ai")
+  @HttpCode(200)
+  @RequirePolicy("internship.reports.write")
+  async borradorConIa(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: { templateId?: string; periodLabel?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const out = await enTransaccion((tx) =>
+      informesIa.proponerBorradorInforme(tx, ctx, id, body ?? {}),
+    );
+    return {
+      report: comoInforme(out.report),
+      sections: out.sections,
+      provider: out.provider,
+      model: out.model,
+      aviso:
+        "Esto es un borrador propuesto por IA. Revísalo y edítalo antes de firmar. La IA no pone nota ni firma.",
+    };
   }
 
   @Patch("reports/:id")
