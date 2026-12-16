@@ -134,28 +134,28 @@ const conOrganizacion = async (t: Tx, fila: Row): Promise<Row> => {
 };
 
 /**
- * D13 / Oleada A — anclar a desafío o proyecto.
- *
- * El mismo mensaje para lo ajeno y lo inexistente (patrón #323): no se distingue
- * y no se escribe fila ni auditoría si falla. Bajo `withTenantContext` la RLS
- * ya oculta lo que no se puede ver; además se exige:
+ * Ancla a desafío/proyecto (RF-003). Mismo texto si el id no existe, es ajeno
+ * o no es visible bajo la RLS de quien pide (#323): no se distingue.
+ */
+export const MENSAJE_ANCLA_NO_DISPONIBLE =
+  "Ese desafío o proyecto no existe o no está disponible para anclar esta oportunidad.";
+
+/** Seguimiento sólo sobre una práctica en curso (Oleada A). */
+export const MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO =
+  "Esa práctica ya no está en curso: el seguimiento se registra antes de cerrarla.";
+
+/** Tutor: membresía vigente de quien publica, no de otra organización. */
+export const MENSAJE_TUTOR_AJENO =
+  "La persona tutora no es válida: elígela de la lista de tu organización.";
+
+/**
+ * D13 / RF-003 · Oleada A + B2. El ancla tiene que existir y estar disponible:
  *  - desafío: de la organización activa;
- *  - proyecto: de la organización activa o con fila en `project_organization`
- *    visible bajo la RLS de quien pide.
- *
- * Bloqueo medido (2026-12-15, sin migración): `project_tenant_isolation` deja
- * ver `project` sólo a la dueña; `project_organization_se_lee_con_su_proyecto`
- * exige ver ese `project`. El participante no lee ni el proyecto ni su fila
- * en `project_organization`, así que el EXISTS de abajo nunca encuentra fila
- * en la sesión HTTP (participa → 400, mismo mensaje que fantasma). El predicado
- * D13 queda escrito; I-9b lo acredita con el proyecto visible a la dueña.
- * Abrir participa→201 exige cambiar RLS o una función SECURITY DEFINER.
+ *  - proyecto: de la organización activa O con fila en `project_organization`
+ *    (participa). Requiere la RLS 0128 (`owner_organization_id` + SELECT dueña
+ *    o participante). Mismo 400 si es ajeno o inexistente (#323).
  * ADR-001: lectura SQL directa.
  */
-const MENSAJE_ANCLA_NO_DISPONIBLE =
-  "Ese desafío o proyecto no existe o no está disponible para anclar. " +
-  "Elige uno de tu organización o un proyecto en el que participes.";
-
 const exigirAnclaPropiaOParticipada = async (
   t: Tx,
   ctx: RequestContext,
@@ -185,8 +185,7 @@ const exigirAnclaPropiaOParticipada = async (
     );
     if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
   } else {
-    // Dueña O participa (D13). Con RLS vigente el EXISTS no ayuda al
-    // colaborador: no ve `project` ni `project_organization` (ver bloqueo arriba).
+    // Dueña O participa (D13). Con 0128 el participante lee `project` y su fila PO.
     const fila = rows(
       await t.query(
         `SELECT 1 FROM project p
@@ -770,7 +769,7 @@ export const crearAsignacion = async (
     let tutorId: string | null = null;
     if (input.tutorMembershipId != null && String(input.tutorMembershipId).trim() !== "") {
       if (!ES_UUID.test(String(input.tutorMembershipId))) {
-        validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+        validacion(MENSAJE_TUTOR_AJENO);
       }
       // Oleada A: el tutor debe ser membresía vigente de quien PUBLICA (ctx).
       const tutor = rows(
@@ -788,7 +787,7 @@ export const crearAsignacion = async (
         ),
       );
       if (tutor.length === 0) {
-        validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+        validacion(MENSAJE_TUTOR_AJENO);
       }
       tutorId = String(input.tutorMembershipId);
     }
@@ -874,10 +873,7 @@ export const registrarSeguimiento = async (
     const actual = await leerAsignacion(t, assignmentId);
     // Oleada A: no se aceptan seguimientos después del cierre.
     if (actual.status !== "en_curso") {
-      throw new DomainError(
-        ErrorCodes.CONFLICT,
-        "Esa práctica ya está cerrada: el seguimiento sólo se registra mientras está en curso.",
-      );
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO);
     }
 
     return rows(

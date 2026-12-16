@@ -8,7 +8,12 @@
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { MIN_MOTIVO_DESCARTE_POSTULACION, MIN_NOTA_CIERRE_PRACTICA, MIN_RESUMEN_SEGUIMIENTO } from "@vt/contracts";
-import { MENSAJE_POSTULACION_ASIGNADA, MENSAJE_POSTULACION_CERRADA } from "./modules/internships/internship.service";
+import {
+  MENSAJE_ANCLA_NO_DISPONIBLE,
+  MENSAJE_POSTULACION_ASIGNADA,
+  MENSAJE_POSTULACION_CERRADA,
+  MENSAJE_TUTOR_AJENO,
+} from "./modules/internships/internship.service";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -663,5 +668,171 @@ describe("M07: prácticas por HTTP", () => {
     expect(Number.isFinite(total), "falta X-Total-Count: la lista corta en silencio").toBe(true);
     expect(total, "el total dice menos de lo que devuelve").toBeGreaterThanOrEqual(cuerpo.length);
     expect(res.headers.get("X-Limit")).toBe("1");
+  });
+
+  /*
+   * Oleada A · puente RF-003. Antes el servicio guardaba subjectId «tal cual»
+   * (OpenAPI lo decía). Ahora el mismo 400 cubre ajeno e inexistente (#323).
+   * Ciclo con postulación sembrada por SQL: no alcanzable en producción hasta
+   * la decisión D1 / I-30.
+   */
+  it("Oleada A: ancla inexistente o ajena da el mismo 400 al crear (RF-003)", async () => {
+    const cuerpo = async (res: Response) => {
+      const { error } = (await res.json()) as { error: { code: string; message: string } };
+      return { status: res.status, code: error.code, message: error.message };
+    };
+    const inexistente = await pedir("/internships/opportunities", SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        kind: "practica",
+        title: "Ancla inexistente",
+        subjectType: "challenge",
+        subjectId: "00000000-0000-4000-8000-000000099999",
+      }),
+    });
+    expect(await cuerpo(inexistente)).toEqual({
+      status: 400,
+      code: "VT_VALIDATION_FAILED",
+      message: MENSAJE_ANCLA_NO_DISPONIBLE,
+    });
+
+    // Desafío de UnACh: Agrícola no puede anclarlo. Mismo mensaje que inexistente.
+    const desafioAjeno = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `INSERT INTO challenge (organization_id, created_by, title, status, visibility)
+         VALUES ($1, $2, 'Desafío ajeno para ancla', 'draft', 'private')
+         RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY],
+      )
+    ).rows[0]!.id;
+    const ajeno = await pedir("/internships/opportunities", SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        kind: "practica",
+        title: "Ancla ajena",
+        subjectType: "challenge",
+        subjectId: desafioAjeno,
+      }),
+    });
+    expect(await cuerpo(ajeno)).toEqual({
+      status: 400,
+      code: "VT_VALIDATION_FAILED",
+      message: MENSAJE_ANCLA_NO_DISPONIBLE,
+    });
+  });
+
+  it("D13: propio→201, participa→201, no-participa→400, desafío ajeno→400", async () => {
+    // Requiere migración 0128 (participante lee project + su fila PO).
+    const propio = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_AGRICOLA_LAS_VEGAS,
+        RODRIGO_VT_IDENTITY,
+        `INSERT INTO project (organization_id, created_by, title, status)
+         VALUES ($1, $2, $3, 'formulacion') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY, `VT-D13-HTTP-propio-${Date.now()}`],
+      )
+    ).rows[0]!.id;
+
+    const participado = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `INSERT INTO project (organization_id, created_by, title, status)
+         VALUES ($1, $2, $3, 'formulacion') RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, `VT-D13-HTTP-participa-${Date.now()}`],
+      )
+    ).rows[0]!.id;
+    await migrador.comoOrgEIdentidad(
+      ORG_UNACH,
+      MARIA_VT_IDENTITY,
+      `INSERT INTO project_organization (project_id, organization_id, role)
+       VALUES ($1, $2, 'coejecutora')
+       ON CONFLICT (project_id, organization_id) DO NOTHING`,
+      [participado, ORG_AGRICOLA_LAS_VEGAS],
+    );
+
+    const ajenoSinPo = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `INSERT INTO project (organization_id, created_by, title, status)
+         VALUES ($1, $2, $3, 'formulacion') RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, `VT-D13-HTTP-nopart-${Date.now()}`],
+      )
+    ).rows[0]!.id;
+
+    const desafioAjeno = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `INSERT INTO challenge (organization_id, created_by, title, status, visibility)
+         VALUES ($1, $2, $3, 'draft', 'private') RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, `VT-D13-HTTP-desafio-${Date.now()}`],
+      )
+    ).rows[0]!.id;
+
+    const post = (subjectType: string, subjectId: string, title: string) =>
+      pedir("/internships/opportunities", SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ kind: "tesis", title, subjectType, subjectId }),
+      });
+
+    expect(
+      (await post("project", propio, `VT-D13-ok-propio-${Date.now()}`)).status,
+    ).toBe(201);
+    expect(
+      (await post("project", participado, `VT-D13-ok-participa-${Date.now()}`)).status,
+    ).toBe(201);
+
+    const noPart = await post("project", ajenoSinPo, `VT-D13-neg-nopart-${Date.now()}`);
+    const desaf = await post("challenge", desafioAjeno, `VT-D13-neg-desafio-${Date.now()}`);
+    expect(noPart.status).toBe(400);
+    expect(desaf.status).toBe(400);
+    const msgN = ((await noPart.json()) as { error: { message: string } }).error.message;
+    const msgD = ((await desaf.json()) as { error: { message: string } }).error.message;
+    expect(msgN).toBe(MENSAJE_ANCLA_NO_DISPONIBLE);
+    expect(msgD).toBe(MENSAJE_ANCLA_NO_DISPONIBLE);
+
+    await migrador.query(`DELETE FROM internship_opportunity WHERE title LIKE 'VT-D13-%'`);
+    await migrador.query(`DELETE FROM project_organization WHERE project_id = ANY($1::uuid[])`, [
+      [propio, participado, ajenoSinPo],
+    ]);
+    await migrador.query(`DELETE FROM project WHERE title LIKE 'VT-D13-HTTP-%'`);
+    await migrador.query(`DELETE FROM challenge WHERE title LIKE 'VT-D13-HTTP-%'`);
+  });
+
+  it("Oleada A: tutor de otra organización es 400 al asignar", async () => {
+    // Fixture SQL: ciclo no alcanzable en producción hasta D1 / I-30.
+    const o = (await (
+      await pedir("/internships/opportunities", SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ kind: "practica", title: "Práctica con tutor ajeno" }),
+      })
+    ).json()) as Oportunidad;
+    await migrador.query(
+      `UPDATE internship_opportunity SET status = 'publicada', applications_close_on = $2 WHERE id = $1`,
+      [o.id, enDias(30)],
+    );
+    const id = await sembrarPostulacion(o.id, null);
+    expect(
+      (await pedir(`/internships/applications/${id}/actions/select`, SID_AGRICOLA, {
+        method: "POST",
+        body: "{}",
+      })).status,
+    ).toBe(200);
+
+    const res = await pedir(`/internships/applications/${id}/assignment`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        startsOn: enDias(1),
+        tutorMembershipId: MEMBERSHIP_MARIA_UNACH,
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toBe(
+      MENSAJE_TUTOR_AJENO,
+    );
   });
 });

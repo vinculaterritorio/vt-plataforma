@@ -1,0 +1,30 @@
+
+ RUN  v3.2.7 /workspace/apps/api
+
+stdout | src/practicas-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:254485) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > D13: propio→201, participa→201, no-participa→400, desafío ajeno→400
+{"timestamp":"2026-12-16T00:03:39.792Z","correlationId":"504fdaea-3d9c-4ad9-afff-8040affab7e9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":16,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > D13: propio→201, participa→201, no-participa→400, desafío ajeno→400
+{"timestamp":"2026-12-16T00:03:40.071Z","correlationId":"6c8a5a2c-c568-41c4-b792-a4b90e624d37","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":5,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > D13: propio→201, participa→201, no-participa→400, desafío ajeno→400
+{"timestamp":"2026-12-16T00:03:40.080Z","correlationId":"f4025a14-52d9-4d98-a9fc-f7cdb4fcf3be","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":400,"latencyMs":2,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > D13: propio→201, participa→201, no-participa→400, desafío ajeno→400
+{"timestamp":"2026-12-16T00:03:40.097Z","correlationId":"4dab5d30-790d-4006-ad7d-500745437ac9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":400,"latencyMs":3,"errorCode":"VT_VALIDATION_FAILED"}
+
+ ✓ src/practicas-http.test.ts (14 tests | 13 skipped) 498ms
+   ✓ M07: prácticas por HTTP > D13: propio→201, participa→201, no-participa→400, desafío ajeno→400  384ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 13 skipped (14)
+   Start at  00:03:38
+   Duration  2.06s (transform 861ms, setup 175ms, collect 1.23s, tests 498ms, environment 0ms, prepare 48ms)
+

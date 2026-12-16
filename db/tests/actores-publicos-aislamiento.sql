@@ -19,8 +19,9 @@
 --
 -- Nombres neutros a propósito: tres organismos públicos, una empresa y una
 -- universidad. Cada una tiene UNA fila propia en cada tabla. Además cada
--- proyecto y cada postulación nombra como PARTE a otra organización: ser parte
--- no da lectura hoy, y eso también queda escrito.
+-- proyecto y cada postulación nombra como PARTE a otra organización. Hasta
+-- 0127 ser parte no daba lectura; desde 0128 (D13) sí abre `project` y las
+-- hijas `project_*` del anillo —ACT-02/03 lo dejan escrito.
 --
 -- `pg_temp.intento(sql)` ejecuta la sentencia en una subtransacción que SIEMPRE
 -- se deshace y dice qué hizo el motor: 'aceptado', 'cero' (RLS dejó la fila
@@ -194,37 +195,68 @@ SELECT CASE WHEN sum(propias) + sum(ajenas) = 0
   ELSE 'FALLA ACT-01 (sin inquilino se leen filas)' END AS resultado
   FROM pg_temp.vista(0);
 
-\echo 'ACT-02 — cada organismo público ve SU fila y ninguna ajena, tabla por tabla'
+\echo 'ACT-02 — cada organismo ve lo suyo; D13 (0128): también el proyecto donde es parte (1 ajena en project/PO/member)'
+-- Semilla: org n financia el proyecto (n-1) del anillo (1→5, 2→1, 3→2).
+-- Desde 0128 eso abre project + project_organization + project_member ajenos.
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 1)::text, true);
-SELECT CASE WHEN propias = 1 AND ajenas = 0
-  THEN 'PASA  ACT-02 estado-1 ' || tabla || ' (1 propia, 0 ajenas)'
-  ELSE 'FALLA ACT-02 estado-1 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
+SELECT CASE
+  WHEN tabla IN ('project', 'project_organization', 'project_member')
+       AND propias = 1 AND ajenas = 1
+    THEN 'PASA  ACT-02 estado-1 ' || tabla || ' (1 propia, 1 ajena por D13)'
+  WHEN tabla NOT IN ('project', 'project_organization', 'project_member')
+       AND propias = 1 AND ajenas = 0
+    THEN 'PASA  ACT-02 estado-1 ' || tabla || ' (1 propia, 0 ajenas)'
+  ELSE 'FALLA ACT-02 estado-1 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)'
+END AS resultado
   FROM pg_temp.vista(1);
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 2)::text, true);
-SELECT CASE WHEN propias = 1 AND ajenas = 0
-  THEN 'PASA  ACT-02 estado-2 ' || tabla || ' (1 propia, 0 ajenas)'
-  ELSE 'FALLA ACT-02 estado-2 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
+SELECT CASE
+  WHEN tabla IN ('project', 'project_organization', 'project_member')
+       AND propias = 1 AND ajenas = 1
+    THEN 'PASA  ACT-02 estado-2 ' || tabla || ' (1 propia, 1 ajena por D13)'
+  WHEN tabla NOT IN ('project', 'project_organization', 'project_member')
+       AND propias = 1 AND ajenas = 0
+    THEN 'PASA  ACT-02 estado-2 ' || tabla || ' (1 propia, 0 ajenas)'
+  ELSE 'FALLA ACT-02 estado-2 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)'
+END AS resultado
   FROM pg_temp.vista(2);
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 3)::text, true);
-SELECT CASE WHEN propias = 1 AND ajenas = 0
-  THEN 'PASA  ACT-02 estado-3 ' || tabla || ' (1 propia, 0 ajenas)'
-  ELSE 'FALLA ACT-02 estado-3 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
+SELECT CASE
+  WHEN tabla IN ('project', 'project_organization', 'project_member')
+       AND propias = 1 AND ajenas = 1
+    THEN 'PASA  ACT-02 estado-3 ' || tabla || ' (1 propia, 1 ajena por D13)'
+  WHEN tabla NOT IN ('project', 'project_organization', 'project_member')
+       AND propias = 1 AND ajenas = 0
+    THEN 'PASA  ACT-02 estado-3 ' || tabla || ' (1 propia, 0 ajenas)'
+  ELSE 'FALLA ACT-02 estado-3 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)'
+END AS resultado
   FROM pg_temp.vista(3);
 
-\echo 'ACT-03 — los tres organismos públicos están aislados ENTRE SÍ (los seis pares), aunque uno sea parte del proyecto del otro'
-SELECT CASE WHEN x.n = 0
-  THEN 'PASA  ACT-03 estado-' || x.yo || ' no ve nada de estado-' || x.otra
-  ELSE 'FALLA ACT-03 estado-' || x.yo || ' ve ' || x.n || ' filas de estado-' || x.otra END AS resultado
+\echo 'ACT-03 — aislados entre sí salvo el proyecto del anillo donde participan (D13 / 0128)'
+-- Cada org n financia el proyecto de (n-1). ve_de(otra) cuenta filas de esa
+-- otra: debe ser >0 sólo cuando otra = n-1 (mod 5), y 0 en el resto.
+SELECT CASE
+  WHEN x.otra = ((x.yo + 3) % 5) + 1 AND x.n > 0
+    THEN 'PASA  ACT-03 estado-' || x.yo || ' ve el proyecto de estado-' || x.otra || ' donde participa (' || x.n || ')'
+  WHEN x.otra <> ((x.yo + 3) % 5) + 1 AND x.n = 0
+    THEN 'PASA  ACT-03 estado-' || x.yo || ' no ve nada de estado-' || x.otra
+  ELSE 'FALLA ACT-03 estado-' || x.yo || ' ve ' || x.n || ' filas de estado-' || x.otra
+END AS resultado
   FROM (SELECT p.yo, p.otra,
                (SELECT pg_temp.ve_de(p.otra)
                   FROM set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true)) AS n
           FROM (VALUES (1, 2), (1, 3), (2, 1), (2, 3), (3, 1), (3, 2)) AS p(yo, otra)
          ORDER BY 1, 2) x;
 
-\echo 'ACT-04 — y tampoco ven a la empresa ni a la universidad; ni éstas a ellos'
-SELECT CASE WHEN x.n = 0
-  THEN 'PASA  ACT-04 organización-' || x.yo || ' no ve nada de organización-' || x.otra
-  ELSE 'FALLA ACT-04 organización-' || x.yo || ' ve ' || x.n || ' filas de organización-' || x.otra END AS resultado
+\echo 'ACT-04 — empresa/universidad aisladas salvo el anillo D13 (1→5, 4→3)'
+-- Org n financia el proyecto n-1: (1,5) y (4,3) ven 3 filas (project+PO+PM).
+SELECT CASE
+  WHEN x.otra = ((x.yo + 3) % 5) + 1 AND x.n > 0
+    THEN 'PASA  ACT-04 organización-' || x.yo || ' ve el proyecto de organización-' || x.otra || ' donde participa (' || x.n || ')'
+  WHEN x.otra <> ((x.yo + 3) % 5) + 1 AND x.n = 0
+    THEN 'PASA  ACT-04 organización-' || x.yo || ' no ve nada de organización-' || x.otra
+  ELSE 'FALLA ACT-04 organización-' || x.yo || ' ve ' || x.n || ' filas de organización-' || x.otra
+END AS resultado
   FROM (SELECT p.yo, p.otra,
                (SELECT pg_temp.ve_de(p.otra)
                   FROM set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true)) AS n
@@ -232,11 +264,11 @@ SELECT CASE WHEN x.n = 0
                        (4, 1), (4, 2), (4, 3), (5, 1), (5, 2), (5, 3)) AS p(yo, otra)
          ORDER BY 1, 2) x;
 
-\echo 'ACT-05 — declarar el alcance de admisibilidad no le abre nada a un organismo público (0081 a 0083 son de operador y universidad)'
+\echo 'ACT-05 — el alcance de admisibilidad no abre más que D13 (proyecto 5 donde org 1 participa)'
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 1)::text, true);
 SELECT set_config('vt.alcance', 'admisibilidad', true);
-SELECT CASE WHEN sum(ajenas) = 0 AND sum(propias) = 10
-  THEN 'PASA  ACT-05 (con el alcance declarado: 10 propias, 0 ajenas)'
+SELECT CASE WHEN sum(ajenas) = 3 AND sum(propias) = 10
+  THEN 'PASA  ACT-05 (con el alcance declarado: 10 propias, 3 ajenas D13 del anillo)'
   ELSE 'FALLA ACT-05 (con el alcance declarado un organismo público lee ' || sum(ajenas) || ' filas ajenas)' END AS resultado
   FROM pg_temp.vista(1);
 SELECT set_config('vt.alcance', '', true);

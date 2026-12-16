@@ -135,20 +135,26 @@ SET LOCAL ROLE vt_app_runtime;
 SELECT set_config('vt.identity_id', :'IDENT', true);
 
 -- ---------------------------------------------------------------------------
-\echo 'HIJ-01 — la simulación surte efecto: el observador LEE los padres ajenos y sus hijos; un organismo que no observa, no'
+\echo 'HIJ-01 — la simulación surte efecto: el observador LEE padres ajenos; PO ya no cuelga de EXISTS project (0128)'
+-- project_organization SELECT (0128): dueña vía owner_organization_id O
+-- participante vía organization_id. La simulación de observador abre `project`
+-- pero no las filas PO ajenas (evita recursión de políticas). Esperado PO=2:
+-- la del proyecto propio + la participación en el anillo (proyecto 5).
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 1)::text, true);
-SELECT pg_temp.veredicto('HIJ-01', 'el observador lee ' || t.tabla || ' de las cinco organizaciones', t.n::text, '5') AS resultado
-  FROM (SELECT 'project' AS tabla, count(*) AS n FROM project WHERE id IN (SELECT pg_temp.fila(5, n) FROM generate_series(1, 5) n)
-        UNION ALL SELECT 'funding_application', count(*) FROM funding_application WHERE id IN (SELECT pg_temp.fila(6, n) FROM generate_series(1, 5) n)
-        UNION ALL SELECT 'agreement', count(*) FROM agreement WHERE id IN (SELECT pg_temp.fila(7, n) FROM generate_series(1, 5) n)
-        UNION ALL SELECT 'project_organization', count(*) FROM project_organization WHERE project_id IN (SELECT pg_temp.fila(5, n) FROM generate_series(1, 5) n)
-        UNION ALL SELECT 'project_member', count(*) FROM project_member WHERE project_id IN (SELECT pg_temp.fila(5, n) FROM generate_series(1, 5) n)
-        UNION ALL SELECT 'funding_application_party', count(*) FROM funding_application_party WHERE application_id IN (SELECT pg_temp.fila(6, n) FROM generate_series(1, 5) n)
-        UNION ALL SELECT 'agreement_project', count(*) FROM agreement_project WHERE agreement_id IN (SELECT pg_temp.fila(7, n) FROM generate_series(1, 5) n)) t;
+SELECT pg_temp.veredicto('HIJ-01', 'el observador lee ' || t.tabla || ' de las cinco organizaciones',
+  t.n::text, t.esperado) AS resultado
+  FROM (SELECT 'project' AS tabla, count(*) AS n, '5' AS esperado FROM project WHERE id IN (SELECT pg_temp.fila(5, n) FROM generate_series(1, 5) n)
+        UNION ALL SELECT 'funding_application', count(*), '5' FROM funding_application WHERE id IN (SELECT pg_temp.fila(6, n) FROM generate_series(1, 5) n)
+        UNION ALL SELECT 'agreement', count(*), '5' FROM agreement WHERE id IN (SELECT pg_temp.fila(7, n) FROM generate_series(1, 5) n)
+        UNION ALL SELECT 'project_organization', count(*), '2' FROM project_organization WHERE project_id IN (SELECT pg_temp.fila(5, n) FROM generate_series(1, 5) n)
+        UNION ALL SELECT 'project_member', count(*), '5' FROM project_member WHERE project_id IN (SELECT pg_temp.fila(5, n) FROM generate_series(1, 5) n)
+        UNION ALL SELECT 'funding_application_party', count(*), '5' FROM funding_application_party WHERE application_id IN (SELECT pg_temp.fila(6, n) FROM generate_series(1, 5) n)
+        UNION ALL SELECT 'agreement_project', count(*), '5' FROM agreement_project WHERE agreement_id IN (SELECT pg_temp.fila(7, n) FROM generate_series(1, 5) n)) t;
+-- Org 2: propias (PO+PM+FAP+AP) + D13 sobre proyecto 1 (PO propia + PM del padre visible) = 6
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 2)::text, true);
-SELECT pg_temp.veredicto('HIJ-01h', 'el organismo 2, que no observa, sólo lee sus cuatro filas hijas',
+SELECT pg_temp.veredicto('HIJ-01h', 'el organismo 2, que no observa, lee propias + D13 del anillo',
   ((SELECT count(*) FROM project_organization) + (SELECT count(*) FROM project_member)
- + (SELECT count(*) FROM funding_application_party) + (SELECT count(*) FROM agreement_project))::text, '4') AS resultado;
+ + (SELECT count(*) FROM funding_application_party) + (SELECT count(*) FROM agreement_project))::text, '6') AS resultado;
 
 -- ---------------------------------------------------------------------------
 \echo 'HIJ-02 — con los privilegios REALES, el observador no escribe hijos de un padre ajeno (empresa = 4, otro organismo = 2)'
