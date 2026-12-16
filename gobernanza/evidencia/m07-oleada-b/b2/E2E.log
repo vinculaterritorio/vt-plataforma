@@ -1,0 +1,76 @@
+
+> vinculaterritorio@ e2e /agent/repos/vt-plataforma
+> node scripts/candado-suite.mjs e2e -- node scripts/e2e.mjs "--" "apps/web/e2e/m07-oleada-b.spec.ts"
+
+════ Suite de navegador (puertos y base propios) ════
+  web  : http://localhost:3100
+  API  : http://localhost:3101 · OIDC simulado en 9190
+  base : postgresql://vt_app:***@127.0.0.1:55432/vt_e2e
+  El stack de uso (vt_api, vt_web, 3000/3001) no se detiene ni se toca.
+
+✓ arbol-al-dia: HEAD al día con origin/main (470e6e15): 0 commits detrás
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 1% (tope 85%)
+
+entorno (e2e): LISTO
+
+▸ base vt_e2e: se borra y se reconstruye desde db/migrations
+    118 migraciones aplicadas, con recibo
+    sembrada: 84 tablas, 118 recibos
+
+[WebServer] (node:245992) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
+[WebServer] [build] esta imagen NO declara de qué commit salió. Se construyó sin `--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. Ver scripts/desplegar-api.sh.
+[WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+[WebServer] 
+[WebServer]   To migrate automatically, run:
+[WebServer]   npx @next/codemod@canary middleware-to-proxy .
+[WebServer] 
+[WebServer]   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+Running 346 tests using 1 worker
+
+(node:246167) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓    1 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /mi-trabajo no empeora (4.3s)
+  ✓    2 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /needs no empeora (2.0s)
+  ✓    3 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /needs/new no empeora (2.0s)
+  ✓    4 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /challenges no empeora (1.9s)
+  ✓    5 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /capabilities no empeora (1.9s)
+  ✓    6 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /capabilities/new no empeora (1.9s)
+  ✓    7 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /projects no empeora (1.9s)
+  ✓    8 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /projects/new no empeora (1.8s)
+  ✓    9 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /agreements no empeora (2.0s)
+  ✘   10 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /internships no empeora (2.1s)
+(node:246534) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   11 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /training no empeora (3.4s)
+  ✓   12 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /knowledge no empeora (1.9s)
+  ✓   13 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /funding no empeora (1.9s)
+  ✓   14 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /indicators no empeora (2.2s)
+  ✓   15 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /organizations no empeora (1.9s)
+  ✓   16 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /admin no empeora (1.8s)
+  ✓   17 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /memberships no empeora (2.0s)
+  ✓   18 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /units no empeora (1.8s)
+  ✓   19 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /cuenta no empeora (1.9s)
+  ✓   20 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /admin/seguridad no empeora (1.8s)
+  ✓   21 [chromium] › e2e/accesibilidad.spec.ts:175:7 › accesibilidad · WCAG 2.2 AA sobre la página armada › /capabilities/[id]/editar no empeora (2.5s)
+  ✓   22 [chromium] › e2e/accesibilidad.spec.ts:214:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /login?reason=cerrada no empeora (1.6s)
+  ✓   23 [chromium] › e2e/accesibilidad.spec.ts:214:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /login?reason=VT_AUTH_NO_MEMBERSHIP no empeora (1.2s)
+  ✓   24 [chromium] › e2e/accesibilidad.spec.ts:244:7 › accesibilidad · lo que axe no puede ver solo › cada pantalla tiene exactamente un h1 (9.9s)
+  ✓   25 [chromium] › e2e/accesibilidad.spec.ts:261:7 › accesibilidad · lo que axe no puede ver solo › se llega al contenido con el teclado, sin pasar por toda la navegación (1.4s)
+  ✓   26 [chromium] › e2e/accesibilidad.spec.ts:296:7 › accesibilidad · lo que axe no puede ver solo › el foco se ve dónde está (1.4s)
+  ✓   27 [chromium] › e2e/accesibilidad.spec.ts:322:7 › accesibilidad · lo que axe no puede ver solo › el filtro por estado se usa con teclado y dice cuál manda (SegmentedFilter, #126) (1.4s)
+  ✓   28 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /mi-trabajo cabe y se puede tocar (1.6s)
+  ✓   29 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /needs cabe y se puede tocar (1.6s)
+  ✓   30 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /needs/new cabe y se puede tocar (1.6s)
+  ✓   31 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /challenges cabe y se puede tocar (1.6s)
+  ✓   32 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /capabilities cabe y se puede tocar (1.6s)
+  ✓   33 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /capabilities/new cabe y se puede tocar (1.6s)
+  ✓   34 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /projects cabe y se puede tocar (1.6s)
+ ELIFECYCLE  Command failed with exit code 130.
+EXIT:130
