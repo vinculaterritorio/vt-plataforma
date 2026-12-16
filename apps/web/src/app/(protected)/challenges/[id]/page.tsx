@@ -914,8 +914,10 @@ export default function ChallengeDetailPage() {
         </h2>
         <p className={ficha.caption}>
           Oportunidades de práctica o tesis ancladas a este desafío. Crear una
-          desde aquí deja el ancla prellenada. Si eres organización invitada,
-          sólo puedes anclar tesis o memorias.
+          desde aquí deja el ancla prellenada.
+          {invitada
+            ? ' Con acceso por invitación, sólo puedes anclar tesis o memorias.'
+            : ''}
         </p>
         <SubjectInternships
           subjectType="challenge"

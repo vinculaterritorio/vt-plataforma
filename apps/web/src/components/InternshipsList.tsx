@@ -476,7 +476,8 @@ export function InternshipsList({
                 <Button
                   type="button"
                   disabled={
-                    tituloPlantilla.trim().length < 3 || codigoPlantilla.trim().length < 2
+                    esCorto(tituloPlantilla, MIN_NOMBRE_CARRERA) ||
+                    esCorto(codigoPlantilla, MIN_NOMBRE_ESTUDIANTE)
                   }
                   onClick={() =>
                     void accion(async () => {
@@ -541,7 +542,7 @@ export function InternshipsList({
           )}
           {plantillas.length === 0 ? (
             <EmptyState
-              headingLevel={3}
+              headingLevel={2}
               icon={<Briefcase aria-hidden="true" focusable="false" />}
               title="No hay plantillas todavía"
               description={
@@ -1795,7 +1796,7 @@ export function InternshipsList({
           acciones={
             <Button
               type="submit"
-              disabled={tituloProyecto.trim().length < 3 || !contraParte}
+              disabled={esCorto(tituloProyecto, MIN_NOMBRE_CARRERA) || !contraParte}
             >
               Proponer proyecto
             </Button>
