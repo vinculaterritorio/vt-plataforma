@@ -141,6 +141,29 @@ export const SIN_PANTALLA = new Map([
    */
   // M07 prácticas: Oleada A cableó asignación, checkpoints y cierre en
   // InternshipsList — ya no van en SIN_PANTALLA.
+  // Oleada B B1: edición/cierre de cupo y áreas disciplinares aún sin UI.
+  ["PATCH /internships/programs/:id", "Oleada B B1 · editar carrera: API lista; la pestaña Oferta aún no edita in-place"],
+  ["PATCH /internships/supply/:id", "Oleada B B1 · editar cupo en borrador: API lista; la UI publica al crear"],
+  [
+    "POST /internships/supply/:id/actions/close",
+    "Oleada B B1 · cerrar cupo: API lista; sin control en la pestaña Oferta todavía",
+  ],
+  [
+    "PUT /internships/opportunities/:id/areas",
+    "Oleada B B1 · áreas disciplinares N:M: setOpportunityAreas() existe; la UI dirige por carrera, no por taxonomía",
+  ],
+  [
+    "POST /internships/students/:id/actions/record-consent",
+    "Oleada B B2 · consentir después del alta: createStudentEnrollment ya sella al crear; recordStudentConsent() sin llamador en UI",
+  ],
+  [
+    "GET /internships/reports/:id/scores",
+    "Oleada B B3 · puntajes de rúbrica: API lista; la UI muestra nota oficial agregada, no el desglose por criterio",
+  ],
+  [
+    "PATCH /internships/templates/:id",
+    "Oleada B B3 · editar plantilla en borrador: API lista; la UI crea y publica, no edita in-place (D21: vigente → nueva versión)",
+  ],
   // M11 conocimiento
   ["GET /knowledge/assets/:id", "#314 · ficha de un activo de conocimiento: el front no la llama"],
   ["PATCH /knowledge/assets/:id", "#314 · editar un activo de conocimiento: el front no la llama"],

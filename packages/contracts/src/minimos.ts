@@ -94,6 +94,25 @@ export const MIN_APRENDIZAJE = 10;
 export const MIN_MOTIVO_TERMINO_CONVENIO = 10;
 
 /**
+ * oferta.service.ts · `crearCarrera` / `actualizarCarrera`. Pantalla:
+ * InternshipsList (pestaña Oferta universitaria, Oleada B1).
+ */
+export const MIN_NOMBRE_CARRERA = 3;
+
+/**
+ * estudiantes.service.ts · `inscribirEstudiante` (`fullName`). OpenAPI
+ * `minLength: 2`. Pantalla: InternshipsList (pestaña Estudiantes, B2 · D19).
+ */
+export const MIN_NOMBRE_ESTUDIANTE = 2;
+
+/**
+ * internship.service.ts · `crearOportunidad` (`host_area`). CHECK de
+ * `0130_la_oferta_de_practicas_se_declara_por_carrera_y_periodo.sql`
+ * (`BETWEEN 2 AND 120`). Pantalla: InternshipsList (B1 · D18).
+ */
+export const MIN_AREA_EMPRESA_PRACTICA = 2;
+
+/**
  * internship.service.ts · `descartarPostulacion`. Pantalla: InternshipsList,
  * que hasta el 29-09-2026 encendía «Descartar» desde el tercer carácter.
  */

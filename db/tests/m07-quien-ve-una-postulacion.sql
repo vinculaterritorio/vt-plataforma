@@ -35,10 +35,37 @@ UPDATE internship_opportunity SET title = 'Secuestrada' WHERE id = 'b1000000-000
 ROLLBACK TO s3;
 
 \echo ''
-\echo '=== (4) UnACh registra a una postulante ==='
+\echo '=== (4) UnACh registra a una postulante (B2: con inscripción y consentimiento) ==='
+-- 0132 exige student_enrollment disponible con consentimiento.
+RESET ROLE;
+INSERT INTO person (id, full_name)
+VALUES ('b1300000-0000-4000-8000-0000000000c9', 'Postulante suite quien-ve')
+ON CONFLICT (id) DO NOTHING;
+SET LOCAL ROLE vt_app_runtime;
+SELECT set_config('vt.identity_id', :'IDENT', true);
+SELECT set_config('vt.organization_id', :'UNACH', true);
+INSERT INTO academic_program (id, organization_id, name, level, status, created_by)
+VALUES ('b1300000-0000-4000-8000-000000000019', :'UNACH', 'Carrera quien-ve', 'profesional', 'activa', :'IDENT')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO student_enrollment (
+  id, organization_id, person_id, program_id, period, status,
+  consent_recorded_by, consent_recorded_at, created_by)
+VALUES (
+  'b1300000-0000-4000-8000-0000000000d9', :'UNACH',
+  'b1300000-0000-4000-8000-0000000000c9',
+  'b1300000-0000-4000-8000-000000000019', '2027-1', 'disponible',
+  :'IDENT', now(), :'IDENT')
+ON CONFLICT (organization_id, person_id, program_id, period) DO UPDATE
+  SET status = 'disponible',
+      consent_recorded_by = EXCLUDED.consent_recorded_by,
+      consent_recorded_at = now(),
+      withdrawn_at = NULL;
 INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
-SELECT 'b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000001', p.id, :'UNACH', :'IDENT', 'Quiere trabajar en cadena de frio.'
-  FROM person p LIMIT 1;
+VALUES (
+  'b2000000-0000-4000-8000-000000000001',
+  'b1000000-0000-4000-8000-000000000001',
+  'b1300000-0000-4000-8000-0000000000c9',
+  :'UNACH', :'IDENT', 'Quiere trabajar en cadena de frio.');
 SELECT status, assignable FROM internship_application;
 
 \echo ''

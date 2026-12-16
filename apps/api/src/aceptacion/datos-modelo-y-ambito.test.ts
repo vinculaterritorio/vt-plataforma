@@ -26,10 +26,9 @@
  *   (VT-TST-P0-048): un proyecto con tres organizaciones participantes existe
  *   UNA sola vez — la participación no duplica ni copia el objeto entre
  *   organizaciones — y cada participante queda registrado con su propio rol.
- *   DISCREPANCIA declarada: la visibilidad del objeto para el participante
- *   «según su rol» (VT-ES-0040) no está implementada — la RLS del proyecto
- *   acota al inquilino dueño y la organización participante recibe 404
- *   indistinguible. Se reporta; la relación nativa sí se demuestra.
+ *   Lectura del participante (VT-ES-0040): cerrada por la 0128 / D13 — quien
+ *   figura en `project_organization` lee el proyecto compartido (200) y lo
+ *   ve en su listado; un id inventado sigue siendo 404.
  *
  *   VT-DAT-011 · «mantener visibilidad separada de titularidad y
  *   responsabilidad» (VT-ES-0041): cada objeto distingue quién es titular
@@ -304,27 +303,22 @@ describe("Aceptación Datos — VT-DAT-003 · VT-DAT-005 · VT-DAT-008 · VT-DAT
     expect(eventos.rows.map((e) => e.detail.disposition).sort()).toEqual(["beneficiaria", "coejecutora"]);
   });
 
-  it("VT-DAT-008 · la participación no expone el resto del tenant ajeno (negativo + discrepancia declarada)", async () => {
-    // La dueña ve su proyecto; el participante NO lo ve: la RLS acota el
-    // proyecto a su organización titular. El 404 es indistinguible de uno
-    // inexistente — no se filtra nada del tenant de uniB.
+  it("VT-DAT-008 · el participante lee el proyecto compartido; un inventado sigue 404 (0128 / D13)", async () => {
+    // Desde la 0128 (D13) el participante SÍ lee el proyecto compartido vía
+    // `project_organization`. VT-ES-0040 (lectura) queda CERRADA; un id
+    // inventado sigue siendo 404 indistinguible — no se filtra existencia del
+    // tenant ajeno más allá de la participación.
     const porParticipante = await api.pedir(`/projects/${proyectoId}`, empD.sid);
     const inventado = await api.pedir(`/projects/${randomUUID()}`, empD.sid);
-    expect(porParticipante.status, "el participante no lee el proyecto compartido (hoy)").toBe(404);
-    expect(inventado.status, "un proyecto inventado responde igual").toBe(404);
+    expect(porParticipante.status, "el participante lee el proyecto compartido (0128)").toBe(200);
+    expect(inventado.status, "un proyecto inventado responde 404").toBe(404);
 
-    // Y el listado del participante no lo trae: su catálogo sigue siendo sólo
-    // el suyo.
+    // El listado del participante DEBE incluir el proyecto compartido.
     const listado = await api.ok<Array<{ id: string }>>(await api.pedir("/projects", empD.sid));
     expect(
       listado.some((p) => p.id === proyectoId),
-      "el proyecto ajeno ni siquiera aparece en el listado del participante",
-    ).toBe(false);
-
-    // DISCREPANCIA (se reporta, no se adapta): VT-ES-0040/VT-TST-P0-048 piden
-    // que «cada participante vea el objeto compartido según su rol». La
-    // relación multiinstitucional es nativa y sin duplicación, pero la
-    // visibilidad del participante sobre el objeto no está implementada.
+      "el proyecto compartido aparece en el listado del participante",
+    ).toBe(true);
   });
 
   it("VT-DAT-011 · titularidad y audiencia son atributos separados: visibilidad de ecosistema concede lectura, no edición (positivo + negativo)", async () => {

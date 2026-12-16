@@ -235,9 +235,15 @@ describe("#285: conformidad con el contrato de #71", () => {
     expect(publicada.status).toBe(200);
     expect(((await publicada.json()) as Fila).applicationsCloseOn).toBe("2099-12-01");
 
-    // #314 g2 (I-30): postular por HTTP está cerrado (403). La postulación se
-    // siembra como lo haría el servicio: la persona de la sesión de María, desde
-    // UnACh y en `postulada` (lo único que la 0111 deja dar de alta).
+    // B2 · D14: inscripción + alta como lo haría el servicio.
+    const { asegurarInscripcionEstudiante } = await import("./pruebas/asegurar-inscripcion-estudiante");
+    const personaMaria = (
+      await migrador.sinTenant<{ id: string }>(
+        `SELECT person_id AS id FROM vt_identity WHERE id = $1`,
+        [MARIA_VT_IDENTITY],
+      )
+    ).rows[0]!.id;
+    await asegurarInscripcionEstudiante(migrador, ORG_UNACH, personaMaria, MARIA_VT_IDENTITY);
     const sembrada = await migrador.comoOrgEIdentidad<{ id: string }>(
       ORG_UNACH,
       MARIA_VT_IDENTITY,

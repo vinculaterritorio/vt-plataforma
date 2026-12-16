@@ -100,6 +100,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         VT_VALIDATION_FAILED: 400,
         VT_CONFLICT: 409,
         VT_NEED_ALREADY_CONVERTED: 409,
+        // Misma degradación controlada que structure-with-ai (VT-AI-ARCH-003):
+        // la IA no está; se puede seguir trabajando a mano.
+        VT_AI_PROVIDER_UNAVAILABLE: 503,
       };
       status = POR_CODIGO[exception.code] ?? 403;
       code = exception.code;

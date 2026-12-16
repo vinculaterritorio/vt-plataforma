@@ -1,0 +1,15 @@
+
+> vinculaterritorio@ preflight /agent/repos/vt-plataforma
+> node scripts/preflight-entorno.mjs
+
+✓ arbol-al-dia: HEAD al día con origin/main (470e6e15): 0 commits detrás
+✓ base: vt_postgres healthy, select 1 → 1
+✓ api: /api/v1/health → 200, base ok
+✓ esquema: vt: 118 de 118 migraciones con recibo
+✓ paquetes-api: vt_api: 14 ficheros de packages/ iguales a los del árbol
+✓ web: / → 307
+✓ paquetes-web: vt_web: 110 ficheros de packages/ iguales a los del árbol
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 38% (tope 85%)
+
+entorno (stack): LISTO

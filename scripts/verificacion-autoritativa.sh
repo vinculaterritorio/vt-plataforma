@@ -195,10 +195,12 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # 74 desde el 15-10-2026 (eran 73): la migración 0112 añade `regional_observation`,
 # la relación de observación del gobierno regional (#355, interina I-29), con
 # RLS forzada (`db/huella-rls.txt`).
-# 79 desde el 22-10-2026 (eran 74): el canal territorial añade cinco tablas.
-# `canal_carga`, `canal_carga_fila` y `need_idempotencia` con RLS forzada.
-# `need_sector` y `canal_validador` son catálogo de plataforma, sin RLS (0|0).
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-79}"
+# 83 desde Oleada B B1 (eran 79): academic_program, internship_supply,
+# internship_opportunity_program e internship_opportunity_area (0129/0130).
+# 84 desde Oleada B B2 (0131): student_enrollment.
+# El canal territorial había dejado 79 el 22-10-2026.
+# 88 desde Oleada B B3 (0133–0134): plantillas, criterios, informes y puntajes.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-88}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-3}"
 
 fallos=0

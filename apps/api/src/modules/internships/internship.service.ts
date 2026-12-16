@@ -29,11 +29,17 @@ import type { RequestContext } from "@vt/contracts";
 import {
   DomainError,
   ErrorCodes,
+  MIN_AREA_EMPRESA_PRACTICA,
   MIN_MOTIVO_DESCARTE_POSTULACION,
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
 } from "@vt/contracts";
-import { withIdentityContext, withTenantContext, type Tx } from "@vt/auth";
+import {
+  withIdentityContext,
+  withInvitationContext,
+  withTenantContext,
+  type Tx,
+} from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { esFecha, esFechaOVacia } from "../../common/fecha";
 import { ES_UUID } from "../../common/uuid";
@@ -70,6 +76,9 @@ export interface OportunidadInput {
   endsOn?: string;
   subjectType?: string;
   subjectId?: string;
+  /** B1 · D18: área de la empresa donde se hace la práctica. */
+  hostArea?: string;
+  unitId?: string;
 }
 
 const validacion = (mensaje: string): never => {
@@ -130,33 +139,36 @@ const conOrganizacion = async (t: Tx, fila: Row): Promise<Row> => {
 };
 
 /**
- * D13 / Oleada A — anclar a desafío o proyecto.
- *
- * El mismo mensaje para lo ajeno y lo inexistente (patrón #323): no se distingue
- * y no se escribe fila ni auditoría si falla. Bajo `withTenantContext` la RLS
- * ya oculta lo que no se puede ver; además se exige:
- *  - desafío: de la organización activa;
- *  - proyecto: de la organización activa o con fila en `project_organization`
- *    visible bajo la RLS de quien pide.
- *
- * Bloqueo medido (2026-12-15, sin migración): `project_tenant_isolation` deja
- * ver `project` sólo a la dueña; `project_organization_se_lee_con_su_proyecto`
- * exige ver ese `project`. El participante no lee ni el proyecto ni su fila
- * en `project_organization`, así que el EXISTS de abajo nunca encuentra fila
- * en la sesión HTTP (participa → 400, mismo mensaje que fantasma). El predicado
- * D13 queda escrito; I-9b lo acredita con el proyecto visible a la dueña.
- * Abrir participa→201 exige cambiar RLS o una función SECURITY DEFINER.
- * ADR-001: lectura SQL directa.
+ * Ancla a desafío/proyecto (RF-003). Mismo texto si el id no existe, es ajeno
+ * o no es visible bajo la RLS de quien pide (#323): no se distingue.
  */
-const MENSAJE_ANCLA_NO_DISPONIBLE =
-  "Ese desafío o proyecto no existe o no está disponible para anclar. " +
-  "Elige uno de tu organización o un proyecto en el que participes.";
+export const MENSAJE_ANCLA_NO_DISPONIBLE =
+  "Ese desafío o proyecto no existe o no está disponible para anclar esta oportunidad.";
 
+/** Seguimiento sólo sobre una práctica en curso (Oleada A). */
+export const MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO =
+  "Esa práctica ya no está en curso: el seguimiento se registra antes de cerrarla.";
+
+/** Tutor: membresía vigente de quien publica, no de otra organización. */
+export const MENSAJE_TUTOR_AJENO =
+  "La persona tutora no es válida: elígela de la lista de tu organización.";
+
+/**
+ * D13 / RF-003 · Oleada A + B2 + B5 (D24-a). El ancla tiene que existir y estar
+ * disponible:
+ *  - desafío: de la organización activa O con invitación de colaboración
+ *    vigente (0136 / `vt_puede_anclar_oportunidad_a_desafio`). Como invitada
+ *    sólo tesis o memorias.
+ *  - proyecto: de la organización activa O con fila en `project_organization`
+ *    (participa). Requiere la RLS 0128.
+ * Mismo 400 si es ajeno o inexistente (#323). ADR-001: lectura SQL directa.
+ */
 const exigirAnclaPropiaOParticipada = async (
   t: Tx,
   ctx: RequestContext,
   subjectType: string | undefined | null,
   subjectId: string | undefined | null,
+  kind?: string | undefined | null,
 ): Promise<{ subjectType: string | null; subjectId: string | null }> => {
   const tipo = subjectType == null || subjectType === "" ? null : String(subjectType);
   const id = subjectId == null || subjectId === "" ? null : String(subjectId);
@@ -172,17 +184,36 @@ const exigirAnclaPropiaOParticipada = async (
   }
 
   if (tipo === "challenge") {
-    const fila = rows(
+    // Dueña sin alcance especial. Invitada: vt_desafios_con_invitacion_vigente
+    // exige vt.alcance='invitacion' (0089 / LEARN-040: sin SECURITY DEFINER).
+    const propia = rows(
       await t.query(
-        `SELECT 1 FROM challenge
-          WHERE id = $1 AND organization_id = $2`,
+        `SELECT 1 FROM challenge WHERE id = $1 AND organization_id = $2`,
         [id, ctx.organizationId],
       ),
     );
-    if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+    if (propia.length === 0) {
+      // vt.alcance='invitacion' vive en @vt/auth (withInvitationContext), no
+      // set_config suelto aquí: A5b exige un solo módulo del API fijando alcance.
+      const permitido = await withInvitationContext(t, ctx, async (ti) =>
+        rows(await ti.query(`SELECT vt_puede_anclar_oportunidad_a_desafio($1) AS ok`, [id]))[0],
+      );
+      if (!permitido?.ok) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+      // D24-a: como invitada sólo tesis o memorias.
+      const k = String(kind ?? "");
+      if (k !== "tesis" && k !== "memoria") {
+        validacion(
+          "Como organización invitada sólo puedes anclar una tesis o una memoria a este desafío.",
+        );
+      }
+    } else {
+      const permitido = rows(
+        await t.query(`SELECT vt_puede_anclar_oportunidad_a_desafio($1) AS ok`, [id]),
+      )[0];
+      if (!permitido?.ok) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+    }
   } else {
-    // Dueña O participa (D13). Con RLS vigente el EXISTS no ayuda al
-    // colaborador: no ve `project` ni `project_organization` (ver bloqueo arriba).
+    // Dueña O participa (D13). Con 0128 el participante lee `project` y su fila PO.
     const fila = rows(
       await t.query(
         `SELECT 1 FROM project p
@@ -202,12 +233,14 @@ const exigirAnclaPropiaOParticipada = async (
   return { subjectType: tipo, subjectId: id };
 };
 
-/** Filtro opcional de listado/conteo por ancla. Ambos o ninguno. */
+/** Filtro opcional de listado/conteo por ancla y/o carrera (B1). */
 export type FiltroAncla = {
   // `| undefined` explícito: con exactOptionalPropertyTypes, `?:` no admite
   // pasar la clave con valor undefined desde el controlador.
   subjectType?: string | undefined;
   subjectId?: string | undefined;
+  /** B1: oportunidades dirigidas a una carrera. */
+  programId?: string | undefined;
 };
 
 const normalizarFiltroAncla = (filtro?: FiltroAncla): { tipo: string; id: string } | null => {
@@ -227,6 +260,41 @@ const normalizarFiltroAncla = (filtro?: FiltroAncla): { tipo: string; id: string
   return { tipo, id };
 };
 
+/** Fragmento WHERE + params compartido por contar y listar (ancla A + programId B1). */
+const whereOportunidades = (
+  filtro?: FiltroAncla,
+): { sql: string; params: unknown[] } => {
+  const ancla = normalizarFiltroAncla(
+    filtro
+      ? { subjectType: filtro.subjectType, subjectId: filtro.subjectId }
+      : undefined,
+  );
+  const params: unknown[] = [];
+  const partes: string[] = [];
+  if (ancla) {
+    params.push(ancla.tipo);
+    const iTipo = params.length;
+    params.push(ancla.id);
+    const iId = params.length;
+    partes.push(`o.subject_type = $${iTipo} AND o.subject_id = $${iId}`);
+  }
+  const programId = filtro?.programId?.trim() || "";
+  if (programId) {
+    if (!ES_UUID.test(programId)) {
+      validacion("El filtro de carrera no es válido.");
+    }
+    params.push(programId);
+    partes.push(
+      `EXISTS (SELECT 1 FROM internship_opportunity_program op
+                WHERE op.opportunity_id = o.id AND op.program_id = $${params.length})`,
+    );
+  }
+  return {
+    sql: partes.length ? `WHERE ${partes.join(" AND ")}` : "",
+    params,
+  };
+};
+
 /** RF-001 a RF-003. Nace en borrador: publicar es otro acto. */
 export const crearOportunidad = async (
   tx: Tx,
@@ -244,14 +312,24 @@ export const crearOportunidad = async (
       ctx,
       input.subjectType,
       input.subjectId,
+      input.kind,
     );
 
+    const hostArea = input.hostArea?.trim() || null;
+    if (
+      hostArea &&
+      (hostArea.length < MIN_AREA_EMPRESA_PRACTICA || hostArea.length > 120)
+    ) {
+      validacion(
+        `El área de la empresa debe tener entre ${MIN_AREA_EMPRESA_PRACTICA} y 120 caracteres.`,
+      );
+    }
     const fila = rows(
       await t.query(
         `INSERT INTO internship_opportunity
            (organization_id, created_by, kind, title, description, vacancies,
-            starts_on, ends_on, subject_type, subject_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            starts_on, ends_on, subject_type, subject_id, host_area, unit_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`,
         [
           ctx.organizationId, // de ctx, nunca del input
@@ -264,6 +342,8 @@ export const crearOportunidad = async (
           input.endsOn ?? null,
           ancla.subjectType,
           ancla.subjectId,
+          hostArea,
+          input.unitId || null,
         ],
       ),
     )[0];
@@ -321,14 +401,11 @@ export const contarOportunidades = async (
   filtro?: FiltroAncla,
 ): Promise<number> =>
   withTenantContext(tx, ctx, async (t) => {
-    const ancla = normalizarFiltroAncla(filtro);
+    const w = whereOportunidades(filtro);
     const fila = rows(
       await t.query(
-        ancla
-          ? `SELECT count(*)::int AS n FROM internship_opportunity
-              WHERE subject_type = $1 AND subject_id = $2`
-          : `SELECT count(*)::int AS n FROM internship_opportunity`,
-        ancla ? [ancla.tipo, ancla.id] : [],
+        `SELECT count(*)::int AS n FROM internship_opportunity o ${w.sql}`,
+        w.params,
       ),
     )[0] as { n?: number } | undefined;
     return Number(fila?.n ?? 0);
@@ -349,31 +426,28 @@ export const listarOportunidades = async (
     desplazamiento: number;
     subjectType?: string | undefined;
     subjectId?: string | undefined;
+    programId?: string | undefined;
   } = { limite: 100, desplazamiento: 0 },
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
-    const ancla = normalizarFiltroAncla({
+    const w = whereOportunidades({
       subjectType: opciones.subjectType,
       subjectId: opciones.subjectId,
+      programId: opciones.programId,
     });
+    const params = [...w.params, opciones.limite, opciones.desplazamiento];
+    const lim = params.length - 1;
+    const off = params.length;
     return rows(
       await t.query(
-        ancla
-          ? `SELECT o.*, org.legal_name AS organization_name
-               FROM internship_opportunity o
-               JOIN organization org ON org.id = o.organization_id
-              WHERE o.subject_type = $3 AND o.subject_id = $4
-              ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
-              LIMIT $1 OFFSET $2`
-          : `SELECT o.*, org.legal_name AS organization_name
-               FROM internship_opportunity o
-               JOIN organization org ON org.id = o.organization_id
-              -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
-              ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
-              LIMIT $1 OFFSET $2`,
-        ancla
-          ? [opciones.limite, opciones.desplazamiento, ancla.tipo, ancla.id]
-          : [opciones.limite, opciones.desplazamiento],
+        `SELECT o.*, org.legal_name AS organization_name
+           FROM internship_opportunity o
+           JOIN organization org ON org.id = o.organization_id
+          ${w.sql}
+          -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
+          ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
+          LIMIT $${lim} OFFSET $${off}`,
+        params,
       ),
     );
   });
@@ -384,14 +458,22 @@ export const listarOportunidades = async (
  */
 export interface PostulacionInput {
   motivation?: string;
+  /** B2 · D14: inscripción de la estudiante (nunca applicantPersonId). */
+  enrollmentId?: string;
   applicantPersonId?: unknown;
 }
 
 /** #364. Qué pasó y qué hacer, sin nombrar el campo ni el identificador. */
 export const MENSAJE_POSTULANTE_EN_EL_CUERPO =
-  "La postulación se registra a nombre de quien tiene la sesión: no se puede indicar " +
-  "a otra persona. Envíala sin elegir a la persona postulante.";
+  "La postulación se registra a partir de una inscripción de tu universidad: " +
+  "no indiques a la persona en el cuerpo. Usa el identificador de la inscripción.";
 
+export const MENSAJE_INSCRIPCION_REQUERIDA =
+  "Indica la inscripción de la estudiante (enrollmentId) por la que postula tu universidad.";
+
+export const MENSAJE_INSCRIPCION_NO_DISPONIBLE =
+  "Esa inscripción no está disponible para postular: comprueba que exista, sea de tu " +
+  "universidad y tenga el consentimiento registrado.";
 /**
  * #364. El MISMO texto para las tres causas —la identidad no tiene persona, la
  * persona está deshabilitada o la membresía del contexto no está vigente en
@@ -407,9 +489,8 @@ export const MENSAJE_POSTULANTE_EN_EL_CUERPO =
  * internos. La reversa es quitar la guarda.
  */
 export const MENSAJE_POSTULACION_CERRADA =
-  "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
-  "práctica, contacta directamente a la organización que la publica.";
-
+  "La postulación institucional la hace una universidad a nombre de su estudiante. " +
+  "Si te interesa esta práctica y no eres una universidad, contacta a la organización que la publica.";
 /** Descartar una postulación que ya tiene práctica asignada (CONTRA de la 0111, H2). */
 export const MENSAJE_POSTULACION_ASIGNADA =
   "Esa postulación ya tiene una práctica asignada: ciérrala primero desde Asignaciones.";
@@ -424,54 +505,9 @@ const MENSAJE_YA_POSTULASTE =
   "cambiar algo, avisa a quien la publicó.";
 
 /**
- * La persona de la SESIÓN, con membresía vigente en la organización del
- * contexto, o nadie. Todo sale de `ctx` —identidad y membresía las fija el
- * servidor desde la cookie (ADR-026)—, nunca de la petición.
- *
- * `vt_identity` y `person` no llevan RLS (medido el 14-10-2026 sobre una base
- * construida desde cero: `relrowsecurity = false` en las dos), así que el
- * filtro por la identidad de la sesión ES la barrera. `membership` sí la lleva
- * (0075): bajo el inquilino sólo se leen las de la organización activa.
- */
-const personaDeLaSesion = async (t: Tx, ctx: RequestContext): Promise<string | null> => {
-  if (!ES_UUID.test(String(ctx.identityId ?? "")) || !ES_UUID.test(String(ctx.membershipId ?? ""))) {
-    return null;
-  }
-  const fila = rows(
-    await t.query(
-      `SELECT p.id
-         FROM vt_identity vi
-         JOIN person p     ON p.id = vi.person_id AND p.deactivated_at IS NULL
-         JOIN membership m ON m.vt_identity_id = vi.id
-        WHERE vi.id = $1
-          AND m.id = $2
-          AND m.organization_id = $3
-          AND m.status = 'active'
-          AND m.valid_from <= now()
-          AND (m.valid_until IS NULL OR m.valid_until > now())`,
-      [ctx.identityId, ctx.membershipId, ctx.organizationId],
-    ),
-  )[0];
-  return fila ? String(fila.id) : null;
-};
-
-/**
- * RF-005 · #364. La postulante es la persona de la SESIÓN, en la organización
- * del contexto.
- *
- * Hasta el 14-10-2026 la persona venía del cuerpo (`applicantPersonId`) y sólo
- * se comprobaba que existiera: cualquiera con una membresía postulaba a nombre
- * de una persona de otra organización, sin su consentimiento, y el 201 le
- * devolvía su nombre completo. Quién postula —la estudiante con cuenta propia o
- * la institución en su nombre— es una decisión del dueño (#314, grupo 2); hasta
- * que la tome, la opción que no expone a nadie es que cada sesión postule sólo
- * a su propia persona: actuar uno mismo es el consentimiento.
- *
- * Un cuerpo que trae `applicantPersonId` se RECHAZA con 400, aunque nombre a la
- * propia persona, y antes de leer nada: ignorarlo en silencio haría creer a un
- * cliente que registró a la persona que nombró, cuando la fila diría otra; y
- * compararlo con la sesión volvería a dar una respuesta distinta según de quién
- * sea el identificador.
+ * B2 · D14 (+ #364): la universidad postula con `enrollmentId`. Un cuerpo con
+ * `applicantPersonId` se RECHAZA con 400. La persona sale de la inscripción
+ * (RLS de la universidad); ya no se toma de la sesión ni del cuerpo.
  */
 export const registrarPostulacion = async (
   tx: Tx,
@@ -483,7 +519,9 @@ export const registrarPostulacion = async (
   // ejemplo `[{"applicantPersonId":…}]`) no cumple el contrato y se rechaza,
   // en vez de ignorarse en silencio.
   if (input != null && (typeof input !== "object" || Array.isArray(input))) {
-    validacion("El cuerpo de la postulación tiene que ser un objeto con, como mucho, la motivación.");
+    validacion(
+      "El cuerpo de la postulación tiene que ser un objeto con la inscripción y, si quieres, la motivación.",
+    );
   }
   if (input && Object.prototype.hasOwnProperty.call(input, "applicantPersonId")) {
     throw new DomainError(ErrorCodes.VALIDATION_FAILED, MENSAJE_POSTULANTE_EN_EL_CUERPO, [
@@ -491,15 +529,36 @@ export const registrarPostulacion = async (
     ]);
   }
   return withTenantContext(tx, ctx, async (t) => {
-    // Primero quién pregunta, y después por qué: la respuesta a una sesión sin
-    // postulante no depende de la oportunidad que nombre.
-    const postulante = await personaDeLaSesion(t, ctx);
-    if (!postulante) throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_SESION_SIN_POSTULANTE);
+    // B2 · D14: la universidad postula por una inscripción que sólo ella ve.
+    if (ctx.organizationKind !== "universidad") {
+      throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_POSTULACION_CERRADA);
+    }
+    const enrollmentId = String(input?.enrollmentId ?? "").trim();
+    if (!enrollmentId || !ES_UUID.test(enrollmentId)) {
+      validacion(MENSAJE_INSCRIPCION_REQUERIDA);
+    }
+    const inscrita = rows(
+      await t.query(
+        `SELECT person_id, organization_id, status, consent_recorded_at
+           FROM student_enrollment WHERE id = $1`,
+        [enrollmentId],
+      ),
+    )[0];
+    // 404 indistinguible si es ajena (RLS) o no existe.
+    if (!inscrita) return noEncontrado("Esa inscripción");
+    if (
+      String(inscrita.organization_id) !== ctx.organizationId ||
+      String(inscrita.status) !== "disponible" ||
+      !inscrita.consent_recorded_at
+    ) {
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_INSCRIPCION_NO_DISPONIBLE);
+    }
+    const postulante = String(inscrita.person_id);
 
     const oportunidad = rows(
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
-    if (!oportunidad) noEncontrado("Esa oportunidad");
+    if (!oportunidad) return noEncontrado("Esa oportunidad");
 
     if (oportunidad!.status !== "publicada") {
       throw new DomainError(
@@ -739,7 +798,7 @@ export const crearAsignacion = async (
     let tutorId: string | null = null;
     if (input.tutorMembershipId != null && String(input.tutorMembershipId).trim() !== "") {
       if (!ES_UUID.test(String(input.tutorMembershipId))) {
-        validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+        validacion(MENSAJE_TUTOR_AJENO);
       }
       // Oleada A: el tutor debe ser membresía vigente de quien PUBLICA (ctx).
       const tutor = rows(
@@ -757,7 +816,7 @@ export const crearAsignacion = async (
         ),
       );
       if (tutor.length === 0) {
-        validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+        validacion(MENSAJE_TUTOR_AJENO);
       }
       tutorId = String(input.tutorMembershipId);
     }
@@ -843,10 +902,7 @@ export const registrarSeguimiento = async (
     const actual = await leerAsignacion(t, assignmentId);
     // Oleada A: no se aceptan seguimientos después del cierre.
     if (actual.status !== "en_curso") {
-      throw new DomainError(
-        ErrorCodes.CONFLICT,
-        "Esa práctica ya está cerrada: el seguimiento sólo se registra mientras está en curso.",
-      );
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO);
     }
 
     return rows(

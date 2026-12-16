@@ -1,0 +1,51 @@
+
+> vinculaterritorio@ docs:check /agent/repos/vt-plataforma
+> node scripts/check-docs-arquitectura.mjs
+
+ESTADO DOCUMENTAL: REVIEWABLE
+
+Fallos duros (0):
+
+Avisos (0):
+
+Bloquean VERIFIED_AS_IS (3):
+  - 1 tablas sin explicación curada
+  - la base consultada no tiene todos los objetos de las migraciones
+  - 1 migraciones sin recibo en schema_migration
+
+Cobertura:
+{
+  "api_rutas": 219,
+  "api_en_inventario_generado": 219,
+  "api_citadas_en_docs_curados": 73,
+  "api_fuera_de_openapi": 0,
+  "api_openapi_sin_implementacion": 0,
+  "api_persistencia_sin_trazar_no_publicas": [],
+  "api_abiertas_sin_justificar": 0,
+  "bd_tablas": 74,
+  "bd_tablas_citadas_en_docs_curados": 73,
+  "bd_tablas_no_citadas": 1,
+  "rls_clasificacion": {
+    "aislada por vt_current_org()": 42,
+    "aislada vía padre (agreement)": 1,
+    "sin discriminador ni RLS": 16,
+    "RLS con condición distinta de vt_current_org()": 6,
+    "aislada vía padre (funding_application)": 1,
+    "aislada vía padre (funding_prescreen)": 1,
+    "aislada vía padre (internship_application)": 1,
+    "aislada vía padre (internship_assignment)": 1,
+    "aislada vía padre (meeting)": 2,
+    "DISCRIMINADOR SIN RLS": 3
+  },
+  "migraciones_objetos_esperados_ausentes": {
+    "policies": [
+      "cobertura_la_declara_la_plataforma",
+      "cobertura_la_retira_la_plataforma"
+    ],
+    "functions": [],
+    "triggers": [],
+    "views": []
+  },
+  "migraciones_sin_recibo": 1,
+  "diagramas": 40
+}

@@ -71,7 +71,7 @@ function InternshipsPageInner() {
       <PageHeader
         organizacion={org.organizationName}
         titulo="Prácticas y tesis"
-        bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo. La postulación todavía no está disponible en la plataforma: quién postula está por decidir."
+        bajada="Las oportunidades del ecosistema, la oferta universitaria (carreras y cupos) y, si eres universidad, las estudiantes inscritas con consentimiento. Publicar exige un plazo. Postular es un acto de la universidad a nombre de su estudiante."
       />
       <InternshipsList organizationId={org.organizationId} anclaInicial={anclaInicial} />
     </div>

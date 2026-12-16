@@ -150,18 +150,8 @@ interface OtraRespuesta {
   motivo: string;
 }
 const OTRA_RESPUESTA_AL_INEXISTENTE: Readonly<Record<string, OtraRespuesta>> = {
-  // #314 grupo 2, interina I-30 (acta del concilio del 15-10-2026, §2). Única
-  // entrada desde que la lista se vació, y por la segunda razón de arriba: el
-  // contrato manda responder 403 ANTES de mirar el recurso, el id o el cuerpo
-  // (`PostulacionCerrada`), para todas las sesiones. Lo mismo con un id
-  // malformado (prueba H-71-09). Sale de aquí el día que se abra la ruta.
-  "POST /internships/opportunities/{id}/applications": {
-    estado: 403,
-    codigo: "VT_AUTH_FORBIDDEN",
-    motivo:
-      "postular está cerrado hasta que el dueño decida quién postula (I-30): el contrato declara un 403 " +
-      "que responde siempre, antes de mirar la oportunidad, el id de ruta o el cuerpo, y no escribe nada",
-  },
+  // B2 · D14: postular ya no es 403 para universidades; un id inexistente llega
+  // al servicio y responde 404 VT_NOT_FOUND (queda fuera de esta lista).
   // #331 (0116), por la PRIMERA razón de arriba: ninguna sesión del corpus es el
   // gobierno regional (un organismo del Estado con relación de observación
   // vigente, que sólo otorga la administración, #355). Para cualquier otra
@@ -831,9 +821,15 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     });
 
     it("H-71-05: la segunda asignación de la misma postulación es 409, no 500", async () => {
-      // #314 g2 (I-30): postular por HTTP está cerrado (403). La postulación se
-      // siembra como lo haría el servicio: la persona de la sesión de María, desde
-      // UnACh y en `postulada` (lo único que la 0111 deja dar de alta).
+      // B2 · D14: inscripción + alta como lo haría el servicio.
+      const { asegurarInscripcionEstudiante } = await import("./pruebas/asegurar-inscripcion-estudiante");
+      const personaMaria = (
+        await migrador.sinTenant<{ id: string }>(
+          `SELECT person_id AS id FROM vt_identity WHERE id = $1`,
+          [MARIA_VT_IDENTITY],
+        )
+      ).rows[0]!.id;
+      await asegurarInscripcionEstudiante(migrador, ORG_UNACH, personaMaria, MARIA_VT_IDENTITY);
       const sembrada = await migrador.comoOrgEIdentidad<{ id: string }>(
         ORG_UNACH,
         MARIA_VT_IDENTITY,

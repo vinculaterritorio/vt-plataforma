@@ -15,6 +15,8 @@
  *  - D1/I-30: postulación cerrada; el vacío de Asignaciones lo dice con el
  *    mismo mensaje del API.
  *  - Oleada A: postulaciones se cargan al expandir (no N peticiones al montar).
+ *  - B1: pestaña Oferta universitaria (carreras/cupos), hostArea y carreras
+ *    dirigidas al crear, filtro por programId para universidad.
  */
 
 'use client';
@@ -22,13 +24,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select, Textarea } from '@vt/ui';
 import { Briefcase } from 'lucide-react';
 import {
   listOpportunities,
   createOpportunity,
   publishOpportunity,
   listApplications,
+  apply,
   selectApplication,
   discardApplication,
   createAssignment,
@@ -36,12 +39,42 @@ import {
   listCheckpoints,
   addCheckpoint,
   closeAssignment,
+  listPrograms,
+  createProgram,
+  archiveProgram,
+  listSupply,
+  createSupply,
+  publishSupply,
+  setOpportunityPrograms,
+  listStudents,
+  createStudent,
+  withdrawStudent,
+  listTemplates,
+  createTemplate,
+  publishTemplate,
+  newTemplateVersion,
+  listReports,
+  createReport,
+  updateReport,
+  signReport,
+  receiveReport,
+  draftReportWithAi,
+  proposeCollaborativeProject,
+  listTemplateCriteria,
   type Opportunity,
   type Application,
   type Assignment,
   type Checkpoint,
+  type AcademicProgram,
+  type InternshipSupply,
+  type StudentEnrollment,
+  type ReportTemplate,
+  type InternshipReport,
+  type RubricCriterion,
 } from '@/services/internships';
-import { listChallenges } from '@/services/challenges';
+import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
+import { listChallenges, listInvitedChallenges } from '@/services/challenges';
 import { listProjects } from '@/services/projects';
 import { listMemberships, type AdminMembership } from '@/services/memberships';
 import {
@@ -53,6 +86,8 @@ import { Badge } from './Badge';
 import { BloqueAlta } from './BloqueAlta';
 import {
   MIN_MOTIVO_DESCARTE_POSTULACION,
+  MIN_NOMBRE_CARRERA,
+  MIN_NOMBRE_ESTUDIANTE,
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
 } from '@vt/contracts';
@@ -73,7 +108,7 @@ const plazoCerrado = (o: Opportunity): boolean =>
   o.applicationsCloseOn !== null &&
   o.applicationsCloseOn.slice(0, 10) < new Date().toISOString().slice(0, 10);
 
-type Pestana = 'oportunidades' | 'asignaciones';
+type Pestana = 'oportunidades' | 'asignaciones' | 'oferta' | 'estudiantes' | 'plantillas';
 type AnclaOpcion = { value: string; label: string; subjectType: 'challenge' | 'project'; subjectId: string };
 
 export function InternshipsList({
@@ -84,7 +119,42 @@ export function InternshipsList({
   /** Prefill desde ficha de desafío/proyecto (`?subjectType=&subjectId=`). */
   anclaInicial?: { subjectType: 'challenge' | 'project'; subjectId: string } | null;
 }) {
+  const { session } = useSession();
+  const orgActiva = session ? workingOrganization(session) : null;
+  const esUniversidad = orgActiva?.organizationKind === 'universidad';
+
   const [pestana, setPestana] = useState<Pestana>('oportunidades');
+  const [carreras, setCarreras] = useState<AcademicProgram[]>([]);
+  const [cupos, setCupos] = useState<InternshipSupply[]>([]);
+  const [nombreCarrera, setNombreCarrera] = useState('');
+  const [nivelCarrera, setNivelCarrera] = useState('profesional');
+  const [periodoCupo, setPeriodoCupo] = useState('2027-1');
+  const [cupoMin, setCupoMin] = useState('2');
+  const [cupoMax, setCupoMax] = useState('5');
+  const [carreraCupo, setCarreraCupo] = useState('');
+  const [areaEmpresa, setAreaEmpresa] = useState('');
+  const [carrerasDirigidas, setCarrerasDirigidas] = useState<string[]>([]);
+  const [filtroCarrera, setFiltroCarrera] = useState('');
+  const [estudiantes, setEstudiantes] = useState<StudentEnrollment[]>([]);
+  const [nombreEstudiante, setNombreEstudiante] = useState('');
+  const [carreraEstudiante, setCarreraEstudiante] = useState('');
+  const [periodoEstudiante, setPeriodoEstudiante] = useState('2027-1');
+  const [plantillas, setPlantillas] = useState<ReportTemplate[]>([]);
+  const [tituloPlantilla, setTituloPlantilla] = useState('');
+  const [codigoPlantilla, setCodigoPlantilla] = useState('inf-final');
+  const [audienciaPlantilla, setAudienciaPlantilla] = useState<'universidad' | 'empresa'>(
+    'universidad',
+  );
+  const [informes, setInformes] = useState<Record<string, InternshipReport[] | null | undefined>>(
+    {},
+  );
+  const [, setCriteriosPlantilla] = useState<RubricCriterion[]>([]);
+  const [plantillaInforme, setPlantillaInforme] = useState('');
+  const [notaOficial, setNotaOficial] = useState('5.5');
+  const [horasAsistencia, setHorasAsistencia] = useState('120');
+  const [postulando, setPostulando] = useState<string | null>(null);
+  const [inscripcionPostula, setInscripcionPostula] = useState('');
+  const [motivacionPostula, setMotivacionPostula] = useState('');
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
   const [totalOportunidades, setTotalOportunidades] = useState<number | null>(null);
   /**
@@ -112,6 +182,9 @@ export function InternshipsList({
     anclaInicial ? `${anclaInicial.subjectType}:${anclaInicial.subjectId}` : '',
   );
   const [anclas, setAnclas] = useState<AnclaOpcion[]>([]);
+  const [tituloProyecto, setTituloProyecto] = useState('');
+  const [desafioProyecto, setDesafioProyecto] = useState('');
+  const [contraParte, setContraParte] = useState('');
   const [tutores, setTutores] = useState<AdminMembership[]>([]);
   const [publicando, setPublicando] = useState<string | null>(null);
   const [descartando, setDescartando] = useState<string | null>(null);
@@ -132,10 +205,12 @@ export function InternshipsList({
   const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
 
   const recargarOportunidades = useCallback(async () => {
-    const { oportunidades: lista, total } = await listOpportunities();
+    const { oportunidades: lista, total } = await listOpportunities(
+      filtroCarrera ? { programId: filtroCarrera } : undefined,
+    );
     setTotalOportunidades(total);
     setOportunidades(lista);
-  }, []);
+  }, [filtroCarrera]);
 
   const recargarAsignaciones = useCallback(async () => {
     setAsignaciones(await listAssignments());
@@ -144,7 +219,12 @@ export function InternshipsList({
   const cargar = useCallback(async () => {
     try {
       setLoading(true);
-      await Promise.all([recargarOportunidades(), recargarAsignaciones()]);
+      const [, , progs] = await Promise.all([
+        recargarOportunidades(),
+        recargarAsignaciones(),
+        listPrograms().catch(() => [] as AcademicProgram[]),
+      ]);
+      setCarreras(progs);
       setError(null);
       setFallo(null);
     } catch (err) {
@@ -166,16 +246,30 @@ export function InternshipsList({
   useEffect(() => {
     void (async () => {
       try {
-        const [desafios, { proyectos }] = await Promise.all([
+        const [desafios, invitados, { proyectos }] = await Promise.all([
           listChallenges(),
+          listInvitedChallenges().catch(() => [] as Awaited<ReturnType<typeof listInvitedChallenges>>),
           listProjects(),
         ]);
         const opciones: AnclaOpcion[] = [];
+        const vistos = new Set<string>();
         for (const d of desafios) {
           if (d.ownedByActiveOrganization === false) continue;
+          vistos.add(d.id);
           opciones.push({
             value: `challenge:${d.id}`,
             label: `Desafío: ${d.title}`,
+            subjectType: 'challenge',
+            subjectId: d.id,
+          });
+        }
+        // D24-a: desafíos con invitación vigente (tesis/memorias).
+        for (const d of invitados) {
+          if (vistos.has(d.id)) continue;
+          vistos.add(d.id);
+          opciones.push({
+            value: `challenge:${d.id}`,
+            label: `Desafío (invitada): ${d.title}`,
             subjectType: 'challenge',
             subjectId: d.id,
           });
@@ -300,6 +394,63 @@ export function InternshipsList({
           Oportunidades
         </Button>
         <Button
+          variant={pestana === 'oferta' ? 'secondary' : 'tertiary'}
+          role="tab"
+          aria-selected={pestana === 'oferta'}
+          onClick={() => {
+            setPestana('oferta');
+            void Promise.all([listPrograms(), listSupply()])
+              .then(([p, s]) => {
+                setCarreras(p);
+                setCupos(s);
+              })
+              .catch((err) => {
+                setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
+              });
+          }}
+        >
+          Oferta universitaria
+        </Button>
+        {esUniversidad && (
+          <Button
+            role="tab"
+            variant={pestana === 'estudiantes' ? 'secondary' : 'tertiary'}
+            aria-selected={pestana === 'estudiantes'}
+            onClick={() => {
+              setPestana('estudiantes');
+              void Promise.all([listStudents(), listPrograms()])
+                .then(([e, p]) => {
+                  setEstudiantes(e);
+                  setCarreras(p);
+                })
+                .catch((err) => {
+                  setError(
+                    err instanceof Error ? err.message : 'No se pudieron cargar las estudiantes.',
+                  );
+                });
+            }}
+          >
+            Estudiantes
+          </Button>
+        )}
+        <Button
+          variant={pestana === 'plantillas' ? 'secondary' : 'tertiary'}
+          role="tab"
+          aria-selected={pestana === 'plantillas'}
+          onClick={() => {
+            setPestana('plantillas');
+            void listTemplates()
+              .then(setPlantillas)
+              .catch((err) => {
+                setError(
+                  err instanceof Error ? err.message : 'No se pudieron cargar las plantillas.',
+                );
+              });
+          }}
+        >
+          Plantillas
+        </Button>
+        <Button
           variant={pestana === 'asignaciones' ? 'secondary' : 'tertiary'}
           role="tab"
           aria-selected={pestana === 'asignaciones'}
@@ -309,7 +460,394 @@ export function InternshipsList({
         </Button>
       </div>
 
-      {pestana === 'asignaciones' ? (
+      {pestana === 'plantillas' && (
+        <section aria-labelledby="plantillas-titulo">
+          <h2 id="plantillas-titulo">Plantillas y rúbricas de informe</h2>
+          <p className={propio.meta}>
+            La universidad versiona plantillas (D21): una vigente no se edita; se publica una
+            versión nueva. La nota oficial 1,0–7,0 la pone la universidad (D20). La asistencia
+            va como horas en el informe (D22).
+          </p>
+          {esUniversidad ? (
+            <BloqueAlta
+              titulo="Nueva plantilla"
+              descripcion="Borrador con un criterio de rúbrica. Publícala cuando esté lista."
+              acciones={
+                <Button
+                  type="button"
+                  disabled={
+                    esCorto(tituloPlantilla, MIN_NOMBRE_CARRERA) ||
+                    esCorto(codigoPlantilla, MIN_NOMBRE_ESTUDIANTE)
+                  }
+                  onClick={() =>
+                    void accion(async () => {
+                      await createTemplate({
+                        code: codigoPlantilla.trim(),
+                        title: tituloPlantilla.trim(),
+                        audience: audienciaPlantilla,
+                        reportKind: 'final',
+                        sections: [
+                          { code: 'resumen', title: 'Resumen' },
+                          { code: 'asistencia', title: 'Asistencia' },
+                        ],
+                        includesAttendance: true,
+                        criteria: [
+                          {
+                            code: 'desempeno',
+                            label: 'Desempeño general',
+                            weight: 100,
+                            descriptor: 'Cumplimiento de objetivos de la práctica',
+                          },
+                        ],
+                      });
+                      setTituloPlantilla('');
+                      setPlantillas(await listTemplates());
+                    })
+                  }
+                >
+                  Crear plantilla
+                </Button>
+              }
+            >
+              <Input
+                id="tpl-codigo"
+                label="Código"
+                value={codigoPlantilla}
+                onChange={(e) => setCodigoPlantilla(e.target.value)}
+              />
+              <Input
+                id="tpl-titulo"
+                label="Título"
+                value={tituloPlantilla}
+                onChange={(e) => setTituloPlantilla(e.target.value)}
+              />
+              <Select
+                id="tpl-audiencia"
+                label="Audiencia"
+                value={audienciaPlantilla}
+                onChange={(e) =>
+                  setAudienciaPlantilla(e.target.value as 'universidad' | 'empresa')
+                }
+                options={[
+                  { value: 'universidad', label: 'Universidad (nota oficial)' },
+                  { value: 'empresa', label: 'Empresa (insumo)' },
+                ]}
+              />
+            </BloqueAlta>
+          ) : (
+            <p className={propio.meta}>
+              Sólo la universidad crea plantillas. Aquí ves las vigentes cuando hay una
+              práctica en común.
+            </p>
+          )}
+          {plantillas.length === 0 ? (
+            <EmptyState
+              headingLevel={2}
+              icon={<Briefcase aria-hidden="true" focusable="false" />}
+              title="No hay plantillas todavía"
+              description={
+                esUniversidad
+                  ? 'Crea la primera plantilla de informe final o parcial.'
+                  : 'Cuando la universidad publique una plantilla y haya una práctica en común, aparecerá aquí.'
+              }
+            />
+          ) : (
+            <ul className={propio.lista} aria-label="Plantillas de informe">
+              {plantillas.map((t) => (
+                <li key={t.id} className={propio.fila} data-testid={`tpl-${t.id}`}>
+                  <span className={propio.texto}>
+                    <span className={propio.titulo}>
+                      {t.title} · v{t.version}
+                    </span>
+                    <span className={propio.meta}>
+                      {t.code} · {t.audience} · {t.reportKind} · {t.status}
+                    </span>
+                  </span>
+                  {esUniversidad && t.organizationId === organizationId && t.status === 'borrador' && (
+                    <Button
+                      type="button"
+                      size="compact"
+                      onClick={() =>
+                        void accion(async () => {
+                          await publishTemplate(t.id);
+                          setPlantillas(await listTemplates());
+                        })
+                      }
+                    >
+                      Publicar
+                    </Button>
+                  )}
+                  {esUniversidad && t.organizationId === organizationId && t.status === 'vigente' && (
+                    <Button
+                      type="button"
+                      size="compact"
+                      variant="tertiary"
+                      onClick={() =>
+                        void accion(async () => {
+                          await newTemplateVersion(t.id);
+                          setPlantillas(await listTemplates());
+                        })
+                      }
+                    >
+                      Nueva versión
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {pestana === 'estudiantes' && esUniversidad && (
+        <div>
+          <BloqueAlta
+            titulo="Inscribir estudiante con consentimiento"
+            descripcion="La universidad registra el nombre, la carrera y el período, y declara el consentimiento de la estudiante. Sin menores en esta oleada."
+            acciones={
+              <Button
+                type="button"
+                disabled={
+                  nombreEstudiante.trim().length < MIN_NOMBRE_ESTUDIANTE ||
+                  !carreraEstudiante ||
+                  !periodoEstudiante
+                }
+                onClick={() =>
+                  void accion(async () => {
+                    await createStudent({
+                      fullName: nombreEstudiante.trim(),
+                      programId: carreraEstudiante,
+                      period: periodoEstudiante,
+                      consentConfirmed: true,
+                    });
+                    setNombreEstudiante('');
+                    setEstudiantes(await listStudents());
+                  })
+                }
+              >
+                Inscribir con consentimiento
+              </Button>
+            }
+          >
+            <Input
+              id="est-nombre"
+              label="Nombre de la estudiante"
+              value={nombreEstudiante}
+              onChange={(e) => setNombreEstudiante(e.target.value)}
+              required
+            />
+            <Select
+              id="est-carrera"
+              label="Carrera"
+              value={carreraEstudiante}
+              onChange={(e) => setCarreraEstudiante(e.target.value)}
+              options={[
+                { value: '', label: 'Elige una carrera' },
+                ...carreras
+                  .filter((c) => c.organizationId === organizationId && c.status === 'activa')
+                  .map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+            <Input
+              id="est-periodo"
+              label="Período"
+              value={periodoEstudiante}
+              onChange={(e) => setPeriodoEstudiante(e.target.value)}
+            />
+          </BloqueAlta>
+          <ul className={propio.lista} aria-label="Estudiantes inscritas">
+            {estudiantes.map((e) => (
+              <li key={e.id} className={propio.fila}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>{e.fullName ?? 'Sin nombre'}</span>
+                  <span className={propio.meta}>
+                    {e.programName ?? 'Carrera'} · {e.period} · {e.status}
+                  </span>
+                </span>
+                {e.status !== 'retirada' && (
+                  <Button
+                    variant="tertiary"
+                    type="button"
+                    onClick={() =>
+                      void accion(async () => {
+                        await withdrawStudent(e.id);
+                        setEstudiantes(await listStudents());
+                      })
+                    }
+                  >
+                    Retirar
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {estudiantes.length === 0 && (
+            <EmptyState
+              headingLevel={2}
+              icon={<Briefcase aria-hidden="true" focusable="false" />}
+              title="Aún no hay estudiantes inscritas"
+              description="Inscribe a quien tendrá práctica, con su consentimiento registrado."
+            />
+          )}
+        </div>
+      )}
+
+      {pestana === 'oferta' && (
+        <section aria-labelledby="oferta-titulo">
+          <h2 id="oferta-titulo">Oferta universitaria</h2>
+          {esUniversidad ? (
+            <BloqueAlta
+              titulo="Declarar una carrera"
+              acciones={
+                <Button
+                  type="button"
+                  onClick={() =>
+                    void accion(async () => {
+                      await createProgram({
+                        name: nombreCarrera.trim(),
+                        level: nivelCarrera,
+                      });
+                      setNombreCarrera('');
+                      setCarreras(await listPrograms());
+                    })
+                  }
+                  disabled={nombreCarrera.trim().length < MIN_NOMBRE_CARRERA}
+                >
+                  Guardar carrera
+                </Button>
+              }
+            >
+              <Input
+                id="carrera-nombre"
+                label="Nombre de la carrera"
+                value={nombreCarrera}
+                onChange={(e) => setNombreCarrera(e.target.value)}
+                required
+              />
+              <Select
+                id="carrera-nivel"
+                label="Nivel"
+                value={nivelCarrera}
+                onChange={(e) => setNivelCarrera(e.target.value)}
+                options={[
+                  { value: 'tecnico', label: 'Técnico' },
+                  { value: 'profesional', label: 'Profesional' },
+                  { value: 'postgrado', label: 'Postgrado' },
+                ]}
+              />
+            </BloqueAlta>
+          ) : (
+            <p className={propio.fundamento}>
+              Aquí ves las carreras activas y los cupos publicados del ecosistema. Sólo una
+              universidad administra los suyos.
+            </p>
+          )}
+          <ul className={propio.lista} aria-label="Carreras">
+            {carreras.map((c) => (
+              <li key={c.id} className={propio.fila}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>{c.name}</span>
+                  <span className={propio.meta}>
+                    {c.level} · {c.status}
+                    {c.organizationName ? ` · ${c.organizationName}` : ''}
+                  </span>
+                </span>
+                {esUniversidad && c.organizationId === organizationId && c.status === 'activa' && (
+                  <Button
+                    variant="tertiary"
+                    type="button"
+                    onClick={() =>
+                      void accion(async () => {
+                        await archiveProgram(c.id);
+                        setCarreras(await listPrograms());
+                      })
+                    }
+                  >
+                    Archivar
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {esUniversidad && (
+            <BloqueAlta
+              titulo="Publicar cupos del período"
+              acciones={
+                <Button
+                  type="button"
+                  disabled={!carreraCupo || Number(cupoMin) < 1 || Number(cupoMax) < Number(cupoMin)}
+                  onClick={() =>
+                    void accion(async () => {
+                      const creado = await createSupply({
+                        programId: carreraCupo,
+                        period: periodoCupo,
+                        kinds: ['practica'],
+                        studentsMin: Number(cupoMin),
+                        studentsMax: Number(cupoMax),
+                      });
+                      await publishSupply(creado.id);
+                      setCupos(await listSupply());
+                    })
+                  }
+                >
+                  Guardar y publicar cupo
+                </Button>
+              }
+            >
+              <Select
+                id="cupo-carrera"
+                label="Carrera"
+                value={carreraCupo}
+                onChange={(e) => setCarreraCupo(e.target.value)}
+                options={[
+                  { value: '', label: 'Elige una carrera' },
+                  ...carreras
+                    .filter((c) => c.organizationId === organizationId && c.status === 'activa')
+                    .map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+              <Input
+                id="cupo-periodo"
+                label="Período (año o semestre)"
+                value={periodoCupo}
+                onChange={(e) => setPeriodoCupo(e.target.value)}
+              />
+              <Input
+                id="cupo-min"
+                label="Cupos mínimos"
+                type="number"
+                value={cupoMin}
+                onChange={(e) => setCupoMin(e.target.value)}
+              />
+              <Input
+                id="cupo-max"
+                label="Cupos máximos"
+                type="number"
+                value={cupoMax}
+                onChange={(e) => setCupoMax(e.target.value)}
+              />
+            </BloqueAlta>
+          )}
+          <ul className={propio.lista} aria-label="Cupos">
+            {cupos.map((s) => (
+              <li key={s.id} className={propio.fila}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>
+                    {s.programName ?? 'Carrera'} · {s.period}
+                  </span>
+                  <span className={propio.meta}>
+                    {s.studentsMin}–{s.studentsMax} estudiantes · {s.status}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {pestana === 'oferta' || pestana === 'estudiantes' || pestana === 'plantillas'
+        ? null
+        : pestana === 'asignaciones' ? (
         <section aria-labelledby="asignaciones-titulo">
           <h2 id="asignaciones-titulo">Asignaciones</h2>
           {asignaciones.length === 0 ? (
@@ -348,6 +886,145 @@ export function InternshipsList({
                             {c.score != null ? ` · nota ${c.score}` : ''}: {c.summary}
                           </span>
                         ))}
+                      {Array.isArray(informes[a.id]) &&
+                        (informes[a.id] as InternshipReport[]).map((r) => (
+                          <span key={r.id} className={propio.fundamento} data-testid={`inf-${r.id}`}>
+                            Informe {r.periodLabel} · {r.status}
+                            {r.finalGrade != null ? ` · nota oficial ${r.finalGrade}` : ''}
+                            {r.attendedHours != null ? ` · ${r.attendedHours} h` : ''}
+                            {r.status === 'borrador' &&
+                              r.authorOrganizationId === organizationId && (
+                                <>
+                                  {' '}
+                                  <Button
+                                    type="button"
+                                    size="compact"
+                                    variant="secondary"
+                                    onClick={() =>
+                                      void accion(async () => {
+                                        if (esUniversidad) {
+                                          await updateReport(r.id, {
+                                            finalGrade: Number(notaOficial),
+                                            attendedHours: Number(horasAsistencia),
+                                            content: {
+                                              resumen: 'Informe de práctica revisado.',
+                                            },
+                                          });
+                                        }
+                                        await signReport(r.id);
+                                        const firmados = await listReports(a.id);
+                                        setInformes((prev) => ({
+                                          ...prev,
+                                          [a.id]: firmados,
+                                        }));
+                                      })
+                                    }
+                                  >
+                                    Firmar
+                                  </Button>
+                                </>
+                              )}
+                            {r.status === 'firmado' &&
+                              r.authorOrganizationId !== organizationId && (
+                                <>
+                                  {' '}
+                                  <Button
+                                    type="button"
+                                    size="compact"
+                                    onClick={() =>
+                                      void accion(async () => {
+                                        await receiveReport(r.id);
+                                        const recibidos = await listReports(a.id);
+                                        setInformes((prev) => ({
+                                          ...prev,
+                                          [a.id]: recibidos,
+                                        }));
+                                      })
+                                    }
+                                  >
+                                    Acusar recibo
+                                  </Button>
+                                </>
+                              )}
+                          </span>
+                        ))}
+                      {enCurso && plantillaInforme === a.id && (
+                        <form
+                          className={propio.formulario}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void accion(async () => {
+                              const vigentes =
+                                plantillas.length > 0
+                                  ? plantillas
+                                  : await listTemplates({ status: 'vigente' });
+                              if (plantillas.length === 0) setPlantillas(vigentes);
+                              const audiencia = esUniversidad ? 'universidad' : 'empresa';
+                              const tpl =
+                                vigentes.find(
+                                  (t) => t.status === 'vigente' && t.audience === audiencia,
+                                ) ?? vigentes.find((t) => t.status === 'vigente');
+                              if (!tpl) {
+                                setError(
+                                  'No hay una plantilla vigente. Publícala en la pestaña Plantillas.',
+                                );
+                                return;
+                              }
+                              const crits = await listTemplateCriteria(tpl.id);
+                              setCriteriosPlantilla(crits);
+                              await createReport(a.id, {
+                                templateId: tpl.id,
+                                periodLabel: 'final',
+                                content: { resumen: 'Borrador de informe de práctica.' },
+                                attendedHours: Number(horasAsistencia) || null,
+                                finalGrade: esUniversidad ? Number(notaOficial) : null,
+                                scores: crits.slice(0, 1).map((c) => ({
+                                  criterionId: c.id,
+                                  score: esUniversidad ? Number(notaOficial) : 5.0,
+                                })),
+                              });
+                              setPlantillaInforme('');
+                              const creados = await listReports(a.id);
+                              setInformes((prev) => ({
+                                ...prev,
+                                [a.id]: creados,
+                              }));
+                            });
+                          }}
+                        >
+                          {esUniversidad && (
+                            <Input
+                              id={`nota-oficial-${a.id}`}
+                              label="Nota oficial (1,0–7,0)"
+                              type="number"
+                              size="compact"
+                              step="0.1"
+                              min={1}
+                              max={7}
+                              value={notaOficial}
+                              onChange={(e) => setNotaOficial(e.target.value)}
+                            />
+                          )}
+                          <Input
+                            id={`horas-${a.id}`}
+                            label="Horas de asistencia"
+                            type="number"
+                            size="compact"
+                            value={horasAsistencia}
+                            onChange={(e) => setHorasAsistencia(e.target.value)}
+                          />
+                          <Button type="submit" variant="secondary">
+                            Crear informe
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="tertiary"
+                            onClick={() => setPlantillaInforme('')}
+                          >
+                            Cancelar
+                          </Button>
+                        </form>
+                      )}
                       {enCurso && seguimientoDe === a.id && (
                         <form
                           className={propio.formulario}
@@ -523,6 +1200,11 @@ export function InternshipsList({
                         variant="tertiary"
                         onClick={() => {
                           void cargarSeguimiento(a.id);
+                          void listReports(a.id)
+                            .then((r) => setInformes((prev) => ({ ...prev, [a.id]: r })))
+                            .catch(() =>
+                              setInformes((prev) => ({ ...prev, [a.id]: null })),
+                            );
                         }}
                       >
                         Ver seguimiento
@@ -538,6 +1220,54 @@ export function InternshipsList({
                           Registrar seguimiento
                         </Button>
                       )}
+                      {enCurso && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setPlantillaInforme(a.id);
+                            void listTemplates({ status: 'vigente' })
+                              .then(setPlantillas)
+                              .catch(() => undefined);
+                          }}
+                        >
+                          Redactar informe
+                        </Button>
+                      )}
+                      {enCurso && (
+                        <Button
+                          variant="tertiary"
+                          onClick={() =>
+                            void accion(async () => {
+                              const vigentes =
+                                plantillas.length > 0
+                                  ? plantillas
+                                  : await listTemplates({ status: 'vigente' });
+                              if (plantillas.length === 0) setPlantillas(vigentes);
+                              const audiencia = esUniversidad ? 'universidad' : 'empresa';
+                              const tpl = vigentes.find(
+                                (t) => t.status === 'vigente' && t.audience === audiencia,
+                              );
+                              if (!tpl) {
+                                setError(
+                                  'Publica una plantilla vigente (pestaña Plantillas) antes de pedir un borrador a la IA.',
+                                );
+                                return;
+                              }
+                              const out = await draftReportWithAi(a.id, {
+                                templateId: tpl.id,
+                              });
+                              const conIa = await listReports(a.id);
+                              setInformes((prev) => ({
+                                ...prev,
+                                [a.id]: conIa,
+                              }));
+                              setError(out.aviso);
+                            })
+                          }
+                        >
+                          Borrador con IA
+                        </Button>
+                      )}
                       {/* D7: sólo quien publicó. */}
                       {enCurso && esPublicadora && (
                         <Button variant="secondary" onClick={() => setCerrando(a.id)}>
@@ -551,7 +1281,27 @@ export function InternshipsList({
             </ul>
           )}
         </section>
-      ) : fallo ? (
+      ) : (
+        <>
+          {esUniversidad && (
+            <div style={{ marginBottom: '1rem' }}>
+              <Select
+                id="filtro-dirigidas"
+                label="Dirigidas a una de mis carreras"
+                value={filtroCarrera}
+                onChange={(e) => {
+                  setFiltroCarrera(e.target.value);
+                }}
+                options={[
+                  { value: '', label: 'Todas las oportunidades visibles' },
+                  ...carreras
+                    .filter((c) => c.organizationId === organizationId)
+                    .map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+            </div>
+          )}
+      {fallo ? (
         <FalloDeCarga
           que="No se pudieron cargar las oportunidades de práctica y tesis."
           detalle={fallo.detalle}
@@ -613,6 +1363,75 @@ export function InternshipsList({
                     >
                       {abierta ? 'Ocultar postulaciones' : 'Ver postulaciones'}
                     </Button>
+
+                    {esUniversidad &&
+                      o.status === 'publicada' &&
+                      !cerrada &&
+                      !esMia && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setPostulando(o.id);
+                            setInscripcionPostula('');
+                            setMotivacionPostula('');
+                            void listStudents({ status: 'disponible' })
+                              .then(setEstudiantes)
+                              .catch(() => undefined);
+                          }}
+                        >
+                          Postular estudiante
+                        </Button>
+                      )}
+
+                    {postulando === o.id && esUniversidad && (
+                      <form
+                        className={propio.formulario}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!inscripcionPostula) return;
+                          void accion(async () => {
+                            await apply(o.id, {
+                              enrollmentId: inscripcionPostula,
+                              motivation: motivacionPostula.trim() || undefined,
+                            });
+                            setPostulando(null);
+                            setInscripcionPostula('');
+                            setMotivacionPostula('');
+                            const lista = await listApplications(o.id);
+                            setPostulaciones((prev) => ({ ...prev, [o.id]: lista }));
+                            setExpandidas((prev) => ({ ...prev, [o.id]: true }));
+                          });
+                        }}
+                      >
+                        <Select
+                          id={`postula-est-${o.id}`}
+                          label="Estudiante inscrita (con consentimiento)"
+                          value={inscripcionPostula}
+                          onChange={(e) => setInscripcionPostula(e.target.value)}
+                          options={[
+                            { value: '', label: 'Elige una inscripción' },
+                            ...estudiantes
+                              .filter((s) => s.status === 'disponible')
+                              .map((s) => ({
+                                value: s.id,
+                                label: `${s.fullName ?? 'Estudiante'} · ${s.programName ?? ''} · ${s.period}`,
+                              })),
+                          ]}
+                        />
+                        <Textarea
+                          id={`postula-mot-${o.id}`}
+                          label="Motivación (opcional)"
+                          value={motivacionPostula}
+                          onChange={(e) => setMotivacionPostula(e.target.value)}
+                        />
+                        <Button type="submit" variant="secondary" disabled={!inscripcionPostula}>
+                          Enviar postulación
+                        </Button>
+                        <Button variant="tertiary" type="button" onClick={() => setPostulando(null)}>
+                          Cancelar
+                        </Button>
+                      </form>
+                    )}
 
                     {abierta && noSePudieron && (
                       <span className={propio.fundamento} role="status" data-testid={`post-fallo-${o.id}`}>
@@ -830,12 +1649,14 @@ export function InternshipsList({
           </ul>
         </>
       )}
+        </>
+      )}
 
       {pestana === 'oportunidades' && (
         <BloqueAlta
           obligatorios
           titulo="Nueva oportunidad de práctica o tesis"
-          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío o proyecto de tu organización. El ancla a un proyecto donde sólo participas queda en el servicio (D13); hoy la RLS de proyecto no lo deja ver al colaborador."
+          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío propio, a uno donde eres invitada (sólo tesis o memorias, D24-a) o a un proyecto propio o donde participas (D13)."
           onSubmit={(e) => {
             e.preventDefault();
             void accion(async () => {
@@ -845,7 +1666,7 @@ export function InternshipsList({
                 );
               }
               const vac = Number(vacantes);
-              await createOpportunity({
+              const creada = await createOpportunity({
                 kind: tipo,
                 title: titulo.trim(),
                 description: descripcion.trim() || undefined,
@@ -854,12 +1675,18 @@ export function InternshipsList({
                 endsOn: fin || undefined,
                 subjectType: anclaElegida?.subjectType,
                 subjectId: anclaElegida?.subjectId,
+                hostArea: areaEmpresa.trim() || undefined,
               });
+              if (carrerasDirigidas.length > 0) {
+                await setOpportunityPrograms(creada.id, carrerasDirigidas);
+              }
               setTitulo('');
               setDescripcion('');
               setVacantes('1');
               setInicio('');
               setFin('');
+              setAreaEmpresa('');
+              setCarrerasDirigidas([]);
               if (!anclaInicial) setAncla('');
             });
           }}
@@ -905,6 +1732,30 @@ export function InternshipsList({
             onChange={(e) => setDescripcion(e.target.value)}
           />
           <Input
+            id="op-area"
+            label="Área de la empresa (dónde se hace la práctica)"
+            value={areaEmpresa}
+            onChange={(e) => setAreaEmpresa(e.target.value)}
+          />
+          <Select
+            id="op-carrera-dirigida"
+            label="Dirigir a una carrera (opcional)"
+            value={carrerasDirigidas[0] ?? ''}
+            onChange={(e) => {
+              const v = e.target.value;
+              setCarrerasDirigidas(v ? [v] : []);
+            }}
+            options={[
+              { value: '', label: 'Sin carrera dirigida' },
+              ...carreras
+                .filter((c) => c.status === 'activa')
+                .map((c) => ({
+                  value: c.id,
+                  label: c.organizationName ? `${c.name} · ${c.organizationName}` : c.name,
+                })),
+            ]}
+          />
+          <Input
             id="op-vacantes"
             label="Vacantes"
             type="number"
@@ -933,6 +1784,94 @@ export function InternshipsList({
             options={[
               { value: '', label: 'Sin ancla' },
               ...anclas.map((a) => ({ value: a.value, label: a.label })),
+            ]}
+          />
+        </BloqueAlta>
+      )}
+
+      {pestana === 'oportunidades' && (
+        <BloqueAlta
+          titulo="Proponer proyecto colaborativo"
+          descripcion="Crea un proyecto y suma a otra organización como colaboradora (D24-b). Reutiliza desafíos, invitaciones y proyectos existentes; no abre un menú nuevo."
+          acciones={
+            <Button
+              type="submit"
+              disabled={esCorto(tituloProyecto, MIN_NOMBRE_CARRERA) || !contraParte}
+            >
+              Proponer proyecto
+            </Button>
+          }
+          onSubmit={(e) => {
+            e.preventDefault();
+            void accion(async () => {
+              if (!contraParte) {
+                throw new Error('Elige la organización con la que vas a colaborar.');
+              }
+              const out = await proposeCollaborativeProject({
+                title: tituloProyecto.trim(),
+                challengeId: desafioProyecto || undefined,
+                partnerOrganizationId: contraParte,
+              });
+              setTituloProyecto('');
+              setDesafioProyecto('');
+              setContraParte('');
+              setError(out.aviso);
+              // Refresca anclas para poder colgar una tesis del proyecto nuevo.
+              const { proyectos } = await listProjects();
+              setAnclas((prev) => {
+                const sinProyectos = prev.filter((a) => a.subjectType !== 'project');
+                return [
+                  ...sinProyectos,
+                  ...proyectos.map((p) => ({
+                    value: `project:${p.id}`,
+                    label: `Proyecto: ${p.title}`,
+                    subjectType: 'project' as const,
+                    subjectId: p.id,
+                  })),
+                ];
+              });
+            });
+          }}
+        >
+          <Input
+            id="proj-colab-titulo"
+            label="Título del proyecto"
+            value={tituloProyecto}
+            onChange={(e) => setTituloProyecto(e.target.value)}
+            required
+          />
+          <Select
+            id="proj-colab-desafio"
+            label="Desafío de referencia (opcional)"
+            value={desafioProyecto}
+            onChange={(e) => setDesafioProyecto(e.target.value)}
+            options={[
+              { value: '', label: 'Sin desafío' },
+              ...anclas
+                .filter((a) => a.subjectType === 'challenge')
+                .map((a) => ({ value: a.subjectId, label: a.label })),
+            ]}
+          />
+          <Select
+            id="proj-colab-contra"
+            label="Organización contraparte"
+            value={contraParte}
+            onChange={(e) => setContraParte(e.target.value)}
+            options={[
+              { value: '', label: 'Elige una organización' },
+              ...Array.from(
+                new Map(
+                  oportunidades
+                    .filter((o) => o.organizationId && o.organizationId !== organizationId)
+                    .map((o) => [
+                      o.organizationId,
+                      {
+                        value: o.organizationId,
+                        label: o.organizationName ?? o.organizationId,
+                      },
+                    ]),
+                ).values(),
+              ),
             ]}
           />
         </BloqueAlta>

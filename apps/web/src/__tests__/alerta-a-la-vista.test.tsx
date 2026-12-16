@@ -36,8 +36,35 @@ const internships = vi.hoisted(() => ({
   listApplications: vi.fn(),
   listAssignments: vi.fn(async () => []),
   discardApplication: vi.fn(),
+  listPrograms: vi.fn(async () => []),
+  listSupply: vi.fn(async () => []),
+  listCheckpoints: vi.fn(async () => []),
 }));
 vi.mock('@/services/internships', async (o) => ({ ...((await o()) as object), ...internships }));
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => ({
+    session: {
+      identityId: 'id-1',
+      displayName: 'Prueba',
+      activeContext: {
+        membershipId: 'm-1',
+        organizationId: 'org-A',
+        organizationName: 'Empresa de prueba',
+        organizationKind: 'empresa',
+        role: 'representante_empresarial',
+      },
+    },
+    loading: false,
+  }),
+}));
+vi.mock('@/services/challenges', async (o) => ({
+  ...((await o()) as object),
+  listChallenges: vi.fn(async () => []),
+}));
+vi.mock('@/services/memberships', async (o) => ({
+  ...((await o()) as object),
+  listMemberships: vi.fn(async () => []),
+}));
 
 const matching = vi.hoisted(() => ({
   listCandidates: vi.fn(),

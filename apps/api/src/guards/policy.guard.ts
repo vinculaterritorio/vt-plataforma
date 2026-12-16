@@ -129,6 +129,13 @@ const DOMAIN_POLICIES = [
   "internship.view",
   "internship.manage",
   "internship.apply",
+  // M07 Oleada B · B1: carreras y cupos de la universidad (D25).
+  "internship.supply.manage",
+  // M07 Oleada B · B2: inscripción de estudiantes (D25).
+  "internship.students.manage",
+  // M07 Oleada B · B3: plantillas/rúbricas (sólo univ.) e informes (ambas partes).
+  "internship.templates.manage",
+  "internship.reports.write",
   "funding.view",
   "funding.manage",
   "agreement.view",
@@ -771,6 +778,44 @@ export class PolicyGuard implements CanActivate {
           code: "VT_AUTH_FORBIDDEN",
           message:
             "El ingreso de necesidades corresponde a la industria (representante empresarial de la empresa). Tu rol estructura las necesidades ya ingresadas.",
+          correlationId,
+        },
+      });
+    }
+
+    // M07 Oleada B · D25: carreras, cupos, estudiantes y plantillas los
+    // administra el gestor institucional de una universidad. El servicio
+    // vuelve a exigir organizationKind = universidad (segunda barrera).
+    if (
+      (requiredPolicy === "internship.supply.manage" ||
+        requiredPolicy === "internship.students.manage" ||
+        requiredPolicy === "internship.templates.manage") &&
+      ctx.role !== "gestor_institucional"
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "Administrar la oferta universitaria, las inscripciones o las plantillas de informe " +
+            "corresponde a quien gestiona la universidad. Cambia de contexto o pídeselo a un gestor institucional.",
+          correlationId,
+        },
+      });
+    }
+
+    // B3 · D25: escribir/firmar informes lo hacen gestor univ. o representante
+    // empresarial (insumo). El servicio acota plantilla y autoría.
+    if (
+      requiredPolicy === "internship.reports.write" &&
+      ctx.role !== "gestor_institucional" &&
+      ctx.role !== "representante_empresarial"
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "Escribir o firmar un informe de práctica corresponde a quien gestiona la universidad " +
+            "o a quien representa a la empresa anfitriona. Cambia de contexto o pídeselo a esa persona.",
           correlationId,
         },
       });

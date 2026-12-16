@@ -102,12 +102,30 @@ vi.mock('@/services/matching', async (o) => ({
   listCompatibleCapabilities: vi.fn(),
   expireOverdueInvitations: vi.fn(),
 }));
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => ({
+    session: {
+      identityId: 'id-1',
+      displayName: 'Prueba',
+      activeContext: {
+        membershipId: 'm-1',
+        organizationId: 'org-A',
+        organizationName: 'Empresa de prueba',
+        organizationKind: 'empresa',
+        role: 'representante_empresarial',
+      },
+    },
+    loading: false,
+  }),
+}));
 vi.mock('@/services/internships', async (o) => ({
   ...((await o()) as object),
   listOpportunities: vi.fn(),
   listApplications: vi.fn(),
-  listAssignments: vi.fn(),
-  listCheckpoints: vi.fn(),
+  listAssignments: vi.fn(async () => []),
+  listPrograms: vi.fn(async () => []),
+  listSupply: vi.fn(async () => []),
+  listCheckpoints: vi.fn(async () => []),
 }));
 vi.mock('@/services/memberships', () => ({
   listMemberships: vi.fn().mockResolvedValue([]),

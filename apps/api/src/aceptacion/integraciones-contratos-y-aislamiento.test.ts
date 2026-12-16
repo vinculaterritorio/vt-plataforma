@@ -24,10 +24,12 @@
  *
  *   VT-INT-ARCH-003 · «clasificar integraciones por prioridad y evitar que
  *   todas sean obligatorias V1.0»: el catálogo de agentes IA (migración 0024)
- *   es la clasificación por configuración —entran diez de once deshabilitados,
- *   sólo AI-01 está encendido—; apagar la integración NO opcional es un UPDATE
- *   de configuración, no un despliegue, y la plataforma degrada EXPLICADA (503
- *   que dice que se puede seguir trabajando) mientras todo lo demás opera.
+ *   es la clasificación por configuración —el catálogo sigue en 11; V1.0 tiene
+ *   dos encendidos (AI-01 estructurar necesidad; AI-06 borrador informe de
+ *   práctica, 0135 / M07 B4) y el resto apagados—; apagar la integración NO
+ *   opcional es un UPDATE de configuración, no un despliegue, y la plataforma
+ *   degrada EXPLICADA (503 que dice que se puede seguir trabajando) mientras
+ *   todo lo demás opera.
  *
  *   VT-INT-ARCH-004 · «idempotencia cuando una operación repetida represente
  *   el mismo hecho»: POST /funding/calls/:id/applications con Idempotency-Key
@@ -319,15 +321,17 @@ describe("Aceptación Integraciones — contratos, prioridades y aislamiento", (
   });
 
   it("VT-INT-ARCH-003 · la clasificación de integraciones es configuración: no todas son obligatorias V1.0 y la ausencia degrada explicada sin bloquear el resto", async () => {
-    // La clasificación vive en configuración (catálogo 0024), no en código:
-    // sólo AI-01 está encendido de fábrica; los otros diez entran apagados.
+    // La clasificación vive en configuración (catálogo 0024 + 0135), no en código:
+    // V1.0 tiene dos agentes encendidos (AI-01 estructurar necesidad; AI-06
+    // borrador informe de práctica M07 B4); los demás siguen apagados. Catálogo: 11.
     const catalogo = await api.migrador.sinTenant<{ code: string; enabled: boolean }>(
       `SELECT code, enabled FROM ai_agent ORDER BY code`,
     );
     expect(catalogo.rows).toHaveLength(11);
     const encendidos = catalogo.rows.filter((a) => a.enabled).map((a) => a.code);
-    expect(encendidos, "V1.0 no exige las once integraciones: una sola encendida").toEqual([
+    expect(encendidos, "V1.0: dos agentes encendidos (AI-01, AI-06); el resto apagados").toEqual([
       "AI-01",
+      "AI-06",
     ]);
 
     // Apagar la integración es un acto de configuración (el UPDATE que haría

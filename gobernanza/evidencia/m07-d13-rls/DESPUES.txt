@@ -1,0 +1,38 @@
+D13 RLS participante — evidencia
+Fecha: 2026-12-16
+Rama: cursor/m07-d13-rls-participante (desde origin/main 470e6e15)
+
+Migración: 0128_el_participante_lee_el_proyecto.sql
+  · owner_organization_id en project_organization (anti-recursión RLS)
+  · project SELECT: dueña OR participa (EXISTS po.organization_id)
+  · project_organization SELECT: organization_id OR owner_organization_id
+  · disparador invoker: COALESCE(dueña visible, organization_id) para que
+    el ataque llegue al WITH CHECK (rechazado-rls), sin SECURITY DEFINER
+  · escritura intacta (sólo dueña, 0084)
+
+Servicio: exigirAnclaPropia con dueña OR EXISTS project_organization
+
+Suites de caracterización actualizadas al suelo D13:
+  · actores-publicos-aislamiento: ACT-02/03/04/05 (anillo de participación)
+  · hijos-de-proyecto-escritura: HIJ-01 PO=2; HIJ-01h =6 (propias + D13)
+
+Medido (local, antes de la puerta):
+  SQL db/tests/d13-participante-lee-proyecto.sql → 6/6 PASA
+  SQL actores-publicos-aislamiento → 0 FALLA
+  SQL hijos-de-proyecto-escritura → 0 FALLA (HIJ-06a = rechazado-rls)
+  HTTP D13 → propio 201, participa 201, no-participa 400, desafío ajeno 400
+  practicas-http → 14/14
+  tsc apps/api → exit 0
+  eslint internship.service + practicas-http → exit 0
+
+Sin merge / sin despliegue / sin tocar producción.
+
+Puerta (pnpm gate, PSQL_BIN=docker exec vt_postgres, PGPORT_APP=55432):
+  · migraciones 115 ok · esquema 79 · huella RLS ok · 58 suites SQL todas en verde
+  · autor que despliega ok · sellos ok
+  · 4 rojos (3 preexistentes en main/Oleada A + 1 del contador de suites, corregido a 58):
+      1. pruebas de los guiones: 57→58 (arreglado en este commit)
+      2. rutas sin pantalla: 5 rutas M07 de Oleada A aún en SIN_PANTALLA (main)
+      3. audit critical cross-spawn vía eslint (preexistente)
+      4. @vt/web#test: mocks de «prácticas asociadas» en ficha proyecto/desafío (main)
+  Log: gobernanza/evidencia/m07-d13-rls/DESPUES-gate.log

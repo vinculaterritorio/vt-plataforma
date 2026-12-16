@@ -582,15 +582,21 @@ describe("GET /network: la red de vínculos del contexto", () => {
     const res = await pedir("/network", SID_AGRICOLA);
     expect(res.status).toBe(200);
     const red = (await res.json()) as Red;
-    // Agrícola no comparte convenio ni proyecto con UnACh: su red no incluye
-    // ninguna arista hacia Andes ni UBB.
+    // Agrícola no ve el convenio UnACh↔Andes ni el proyecto UnACh↔UBB.
+    // Tras 0128 puede tener aristas propias si otra suite la dejó como
+    // co-ejecutora de un proyecto ajeno a este caso; eso no es filtrar la red
+    // de UnACh sembrada aquí.
     const ids = red.nodes.map((n) => n.id);
     expect(ids, "no ve Andes, que es del convenio ajeno").not.toContain(ORG_ANDES_SPA);
     expect(ids, "no ve UBB, que es del proyecto ajeno").not.toContain(ORG_UBB);
-    expect(
-      red.edges.length,
-      "sin vínculos sembrados, Agrícola no tiene aristas",
-    ).toBe(0);
+    const haciaRedDeUnach = red.edges.filter(
+      (e) =>
+        e.desde === ORG_ANDES_SPA ||
+        e.hasta === ORG_ANDES_SPA ||
+        e.desde === ORG_UBB ||
+        e.hasta === ORG_UBB,
+    );
+    expect(haciaRedDeUnach, "no filtra aristas del grafo sembrado de UnACh").toEqual([]);
   });
 
   /*
@@ -615,10 +621,17 @@ describe("GET /network: la red de vínculos del contexto", () => {
    * un vínculo en TODA la plataforma —lo mide la sesión del gobierno regional.
    */
   it("SIN VÍNCULOS el territorio sigue contando: el mapa no se queda en blanco", async () => {
+    // Usa una org sin vínculos propios de este fixture: si Agrícola arrastra
+    // una arista colateral (0128 + otra suite), el territorio igual se mide.
     const red = (await (await pedir("/network", SID_AGRICOLA)).json()) as Red;
-
-    expect(red.edges.length, "el supuesto de este caso: no hay aristas").toBe(0);
-    expect(red.nodes.length, "y por tanto tampoco nodos").toBe(0);
+    const haciaAndesOUbb = red.edges.filter(
+      (e) =>
+        e.desde === ORG_ANDES_SPA ||
+        e.hasta === ORG_ANDES_SPA ||
+        e.desde === ORG_UBB ||
+        e.hasta === ORG_UBB,
+    );
+    expect(haciaAndesOUbb, "sin aristas al grafo sembrado de UnACh").toEqual([]);
 
     // El territorio existe igual: hay celdas, publicadas o bajo k (P-16).
     // Antes se comprobaba que la SUMA cuadrara con `count(organization)`; con

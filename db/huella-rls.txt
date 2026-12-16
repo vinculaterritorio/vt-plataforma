@@ -49,9 +49,19 @@
 # need_idempotencia entran 1|1 (dato de inquilino, RLS forzada).
 # need_sector y canal_validador entran 0|0: catálogo de plataforma,
 # sin RLS, igual que region y comuna.
+#
+# 15-12-2026 · 79 -> 83 (Oleada B B1, 0129/0130): academic_program,
+# internship_supply, internship_opportunity_program e
+# internship_opportunity_area, todas 1|1 (FORCE RLS).
+# 15-12-2026 · 83 -> 84 (Oleada B B2, 0131): student_enrollment 1|1.
+# 16-12-2026 · 84 -> 88 (Oleada B B3, 0133/0134): internship_report_template,
+# internship_rubric_criterion, internship_report e internship_report_score,
+# todas 1|1 (FORCE RLS).
+
+academic_program|1|1
+agreement|1|1
 agreement_organization|1|1
 agreement_project|1|1
-agreement|1|1
 ai_agent|0|0
 ai_interaction|1|1
 ai_suggestion|1|1
@@ -59,25 +69,25 @@ audit_event|1|1
 auth_event|0|0
 auth_transaction|0|0
 authentication_identity|0|0
-canal_carga_fila|1|1
 canal_carga|1|1
+canal_carga_fila|1|1
 canal_validador|0|0
-capability_taxonomy|1|1
 capability|1|1
-challenge_taxonomy|1|1
+capability_taxonomy|1|1
 challenge|1|1
+challenge_taxonomy|1|1
 collaboration_invitation|1|1
 comuna|0|0
 deliverable|1|1
 field_origin|1|1
 file_asset|1|1
+funding_application|1|1
 funding_application_item|1|1
 funding_application_party|1|1
-funding_application|1|1
 funding_call|1|1
 funding_instrument|1|1
-funding_prescreen_criterion|1|1
 funding_prescreen|1|1
+funding_prescreen_criterion|1|1
 funding_source|1|1
 idempotency_record|1|1
 identity_link_request|0|0
@@ -87,44 +97,52 @@ internship_application|1|1
 internship_assignment|1|1
 internship_checkpoint|1|1
 internship_opportunity|1|1
+internship_opportunity_area|1|1
+internship_opportunity_program|1|1
+internship_report|1|1
+internship_report_score|1|1
+internship_report_template|1|1
 internship_requirement|1|1
+internship_rubric_criterion|1|1
+internship_supply|1|1
 knowledge_asset|1|1
 knowledge_lesson|1|1
 match_candidate|1|1
+meeting|1|1
 meeting_agreement|1|1
 meeting_minutes|1|1
 meeting_participant|1|1
-meeting|1|1
+membership|1|1
 membership_pendiente|0|0
 membership_substitution|1|1
-membership|1|1
 milestone|1|1
+need|1|1
 need_idempotencia|1|1
 need_sector|0|0
-need|1|1
-organization_cobertura|1|1
 organization|0|0
+organization_cobertura|1|1
 person|0|0
-platform_admin_pendiente|0|0
 platform_admin|0|0
+platform_admin_pendiente|0|0
 privacy_request|0|0
+project|1|1
 project_member|1|1
 project_organization|1|1
 project_risk|1|1
-project|1|1
 rate_limit_counter|0|0
-regional_observation|1|1
 region|0|0
+regional_observation|1|1
 role_grant|0|0
 schema_migration|0|0
 security_incident|1|1
 session|0|0
+student_enrollment|1|1
 training_enrollment|1|1
-training_gap_cluster_member|1|1
-training_gap_cluster|1|1
 training_gap|1|1
-training_offer_gap|1|1
+training_gap_cluster|1|1
+training_gap_cluster_member|1|1
 training_offer|1|1
+training_offer_gap|1|1
 unit|1|1
 vt_identity|0|0
 vt_session|0|0

@@ -1,0 +1,58 @@
+ PASA  HIJ-01 el observador lee project de las cinco organizaciones: 5
+ PASA  HIJ-01 el observador lee funding_application de las cinco organizaciones: 5
+ PASA  HIJ-01 el observador lee agreement de las cinco organizaciones: 5
+ FALLA HIJ-01 el observador lee project_organization de las cinco organizaciones: 2 (se esperaba 5)
+ PASA  HIJ-01 el observador lee project_member de las cinco organizaciones: 5
+ PASA  HIJ-01 el observador lee funding_application_party de las cinco organizaciones: 5
+ PASA  HIJ-01 el observador lee agreement_project de las cinco organizaciones: 5
+ FALLA HIJ-01h el organismo 2, que no observa, sólo lee sus cuatro filas hijas: 6 (se esperaba 4)
+ PASA  HIJ-02a agregarse como parte del proyecto de la empresa: rechazado-rls
+ PASA  HIJ-02b agregarse como parte del proyecto de otro organismo: rechazado-rls
+ PASA  HIJ-02c cambiar el papel de una parte por el camino del API (ON CONFLICT DO UPDATE): rechazado-rls
+ PASA  HIJ-02d cambiar el papel de una parte del proyecto de la empresa (UPDATE): cero
+ PASA  HIJ-02e cambiar el papel de una parte del proyecto de otro organismo (UPDATE): cero
+ PASA  HIJ-02f meter a su gente en el equipo del proyecto de la empresa: rechazado-rls
+ PASA  HIJ-02g meter a su gente en el equipo del proyecto de otro organismo: rechazado-rls
+ PASA  HIJ-02h degradar al responsable por el camino del API (ON CONFLICT DO UPDATE): rechazado-rls
+ PASA  HIJ-02i degradar al responsable del proyecto de la empresa (UPDATE): cero
+ PASA  HIJ-02j degradar al responsable del proyecto de otro organismo (UPDATE): cero
+ PASA  HIJ-02k declararse parte de la postulación de la empresa: rechazado-rls
+ PASA  HIJ-02l declararse parte de la postulación de otro organismo: rechazado-rls
+ PASA  HIJ-02m quitar una parte de la postulación de la empresa: cero
+ PASA  HIJ-02n quitar una parte de la postulación de otro organismo: cero
+ PASA  HIJ-02o amparar su proyecto en el convenio de la empresa: rechazado-rls
+ PASA  HIJ-02p amparar su proyecto en el convenio de otro organismo: rechazado-rls
+ PASA  HIJ-02q desvincular el proyecto del convenio de la empresa: cero
+ PASA  HIJ-02r desvincular el proyecto del convenio de otro organismo: cero
+HIJ-04 — EL LADO QUE DEBE PASAR: la dueña (la empresa) hace todo lo que hacía, por los caminos del API
+ PASA  HIJ-04a agrega una organización a su proyecto: aceptado
+ PASA  HIJ-04b le cambia el papel a una que ya estaba (ON CONFLICT DO UPDATE): aceptado
+ PASA  HIJ-04c le cambia el papel con un UPDATE: aceptado
+ PASA  HIJ-04d cambia el papel de una persona del equipo (ON CONFLICT DO UPDATE): aceptado
+ PASA  HIJ-04e suma a una persona al equipo: aceptado
+ PASA  HIJ-04f cambia el papel de una persona con un UPDATE: aceptado
+ PASA  HIJ-04g declara una parte de su postulación: aceptado
+ PASA  HIJ-04h quita una parte de su postulación: aceptado
+ PASA  HIJ-04i desvincula un proyecto de su convenio: aceptado
+ PASA  HIJ-04j vuelve a vincularlo: aceptado
+ PASA  HIJ-04k el observador agrega una organización a SU proyecto: aceptado
+ PASA  HIJ-04l el observador quita una parte de SU postulación: aceptado
+ PASA  HIJ-06a el organismo 2 no se agrega al proyecto de la empresa: rechazado-rls
+ PASA  HIJ-06b ni desvincula su convenio: cero
+ PASA  HIJ-06c y la dueña no mueve una parte a un proyecto que no es suyo: rechazado-rls
+ PASA  HIJ-03p1 DELETE en project_organization, ni la dueña: rechazado-permiso
+ PASA  HIJ-03p2 DELETE en project_member, ni la dueña: rechazado-permiso
+ PASA  HIJ-03p3 UPDATE en funding_application_party, ni la dueña: rechazado-permiso
+ PASA  HIJ-03p4 UPDATE en agreement_project, ni la dueña: rechazado-permiso
+ PASA  HIJ-03a el observador saca una parte del proyecto de la empresa: cero
+ PASA  HIJ-03b el observador saca a una persona del equipo de la empresa: cero
+ PASA  HIJ-03c el observador cambia el papel de una parte de la postulación de la empresa: cero
+ PASA  HIJ-03d el observador toca el vínculo del convenio de la empresa: cero
+ PASA  HIJ-03e la dueña saca una parte de su proyecto: aceptado
+ PASA  HIJ-03f la dueña saca a una persona de su equipo: aceptado
+ PASA  HIJ-03g la dueña cambia el papel de una parte de su postulación: aceptado
+ PASA  HIJ-03h la dueña toca el vínculo de su convenio: aceptado
+ PASA  HIJ-05a una parte de su proyecto, al proyecto de la empresa: rechazado-rls
+ PASA  HIJ-05b una persona de su equipo, al proyecto de la empresa: rechazado-rls
+ PASA  HIJ-05c una parte de su postulación, a la postulación de la empresa: rechazado-rls
+ PASA  HIJ-05d el vínculo de su convenio, al convenio de la empresa: rechazado-rls

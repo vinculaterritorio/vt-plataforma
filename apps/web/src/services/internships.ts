@@ -31,6 +31,34 @@ export interface Opportunity {
   applicationsCloseOn: string | null;
   subjectType: string | null;
   subjectId: string | null;
+  hostArea?: string | null;
+  unitId?: string | null;
+  status: string;
+}
+
+/** B1 · carrera de una universidad. */
+export interface AcademicProgram {
+  id: string;
+  organizationId: string;
+  organizationName: string | null;
+  name: string;
+  level: string;
+  campus: string | null;
+  taxonomyId: string | null;
+  status: string;
+}
+
+/** B1 · cupo en rango (D17). */
+export interface InternshipSupply {
+  id: string;
+  programId: string;
+  programName: string | null;
+  organizationId: string;
+  period: string;
+  kinds: string[];
+  studentsMin: number;
+  studentsMax: number;
+  visibility: string;
   status: string;
 }
 
@@ -81,6 +109,7 @@ export interface Checkpoint {
 export async function listOpportunities(filtro: {
   subjectType?: string;
   subjectId?: string;
+  programId?: string;
 } = {}): Promise<{
   oportunidades: Opportunity[];
   total: number | null;
@@ -88,6 +117,7 @@ export async function listOpportunities(filtro: {
   const qs = new URLSearchParams();
   if (filtro.subjectType) qs.set("subjectType", filtro.subjectType);
   if (filtro.subjectId) qs.set("subjectId", filtro.subjectId);
+  if (filtro.programId) qs.set("programId", filtro.programId);
   const cola = qs.toString();
   const { datos, total } = await apiClient.getConTotal<Opportunity[]>(
     `/internships/opportunities?${conTope(cola)}`,
@@ -104,8 +134,81 @@ export function createOpportunity(input: {
   endsOn?: string;
   subjectType?: string;
   subjectId?: string;
+  hostArea?: string;
+  unitId?: string;
 }): Promise<Opportunity> {
   return apiClient.post<Opportunity>("/internships/opportunities", input);
+}
+
+export function listPrograms(filtro?: {
+  organizationId?: string;
+  taxonomyId?: string;
+}): Promise<AcademicProgram[]> {
+  const qs = new URLSearchParams();
+  if (filtro?.organizationId) qs.set("organizationId", filtro.organizationId);
+  if (filtro?.taxonomyId) qs.set("taxonomyId", filtro.taxonomyId);
+  const q = qs.toString();
+  return apiClient.get<AcademicProgram[]>(`/internships/programs${q ? `?${q}` : ""}`);
+}
+
+export function createProgram(input: {
+  name: string;
+  level: string;
+  campus?: string;
+  taxonomyId?: string;
+  unitId?: string;
+}): Promise<AcademicProgram> {
+  return apiClient.post<AcademicProgram>("/internships/programs", input);
+}
+
+export function archiveProgram(id: string): Promise<AcademicProgram> {
+  return apiClient.post<AcademicProgram>(`/internships/programs/${id}/actions/archive`, {});
+}
+
+export function listSupply(filtro?: {
+  period?: string;
+  programId?: string;
+  kind?: string;
+}): Promise<InternshipSupply[]> {
+  const qs = new URLSearchParams();
+  if (filtro?.period) qs.set("period", filtro.period);
+  if (filtro?.programId) qs.set("programId", filtro.programId);
+  if (filtro?.kind) qs.set("kind", filtro.kind);
+  const q = qs.toString();
+  return apiClient.get<InternshipSupply[]>(`/internships/supply${q ? `?${q}` : ""}`);
+}
+
+export function createSupply(input: {
+  programId: string;
+  period: string;
+  kinds: string[];
+  studentsMin: number;
+  studentsMax: number;
+  visibility?: string;
+}): Promise<InternshipSupply> {
+  return apiClient.post<InternshipSupply>("/internships/supply", input);
+}
+
+export function publishSupply(id: string): Promise<InternshipSupply> {
+  return apiClient.post<InternshipSupply>(`/internships/supply/${id}/actions/publish`, {});
+}
+
+export function setOpportunityPrograms(
+  opportunityId: string,
+  programIds: string[],
+): Promise<{ opportunityId: string; programId: string }[]> {
+  return apiClient.put(`/internships/opportunities/${opportunityId}/programs`, {
+    programIds,
+  });
+}
+
+export function setOpportunityAreas(
+  opportunityId: string,
+  taxonomyIds: string[],
+): Promise<{ opportunityId: string; taxonomyId: string }[]> {
+  return apiClient.put(`/internships/opportunities/${opportunityId}/areas`, {
+    taxonomyIds,
+  });
 }
 
 /** Publicar exige plazo: el API lo explica si falta. */
@@ -125,20 +228,60 @@ export function listApplications(opportunityId: string): Promise<Application[]> 
   );
 }
 
-/**
- * Postula la persona de la SESIÓN, en la organización activa (#364): el API ya
- * no acepta que el cliente diga quién postula, y responde 400 si lo intenta.
- * Quién postula —la estudiante o su institución en su nombre— lo decide el
- * dueño (#314, grupo 2). Hoy ninguna pantalla llama a esto.
- */
+/** B2 · D14: la universidad postula con la inscripción (nunca applicantPersonId). */
 export function apply(
   opportunityId: string,
-  input: { motivation?: string } = {},
+  input: { enrollmentId: string; motivation?: string },
 ): Promise<Application[]> {
   return apiClient.post<Application[]>(
     `/internships/opportunities/${opportunityId}/applications`,
     input,
   );
+}
+
+/** B2 · estudiante inscrita en una carrera de la universidad. */
+export interface StudentEnrollment {
+  id: string;
+  personId: string;
+  fullName: string | null;
+  programId: string;
+  programName: string | null;
+  period: string;
+  status: string;
+  consentRecordedAt: string | null;
+}
+
+export function listStudents(filtro?: {
+  programId?: string;
+  period?: string;
+  status?: string;
+}): Promise<StudentEnrollment[]> {
+  const qs = new URLSearchParams();
+  if (filtro?.programId) qs.set("programId", filtro.programId);
+  if (filtro?.period) qs.set("period", filtro.period);
+  if (filtro?.status) qs.set("status", filtro.status);
+  const q = qs.toString();
+  return apiClient.get<StudentEnrollment[]>(`/internships/students${q ? `?${q}` : ""}`);
+}
+
+export function createStudent(input: {
+  fullName: string;
+  programId: string;
+  period: string;
+  consentConfirmed: boolean;
+}): Promise<StudentEnrollment> {
+  return apiClient.post<StudentEnrollment>("/internships/students", input);
+}
+
+export function recordStudentConsent(id: string): Promise<StudentEnrollment> {
+  return apiClient.post<StudentEnrollment>(
+    `/internships/students/${id}/actions/record-consent`,
+    {},
+  );
+}
+
+export function withdrawStudent(id: string): Promise<{ id: string; status: string }> {
+  return apiClient.post(`/internships/students/${id}/actions/withdraw`, {});
 }
 
 export function selectApplication(id: string): Promise<Application> {
@@ -184,4 +327,171 @@ export function closeAssignment(
     `/internships/assignments/${assignmentId}/actions/close`,
     input,
   );
+}
+
+/** B3 · plantilla de informe versionada (D21). */
+export interface ReportTemplate {
+  id: string;
+  organizationId: string;
+  organizationName: string | null;
+  programId: string | null;
+  code: string;
+  version: number;
+  title: string;
+  audience: "empresa" | "universidad";
+  reportKind: "parcial" | "final";
+  sections: { code: string; title: string }[];
+  includesAttendance: boolean;
+  status: "borrador" | "vigente" | "retirada";
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+export interface RubricCriterion {
+  id: string;
+  templateId: string;
+  code: string;
+  label: string;
+  descriptor: string | null;
+  weight: number;
+  position: number;
+}
+
+export interface InternshipReport {
+  id: string;
+  assignmentId: string;
+  templateId: string;
+  authorOrganizationId: string;
+  periodLabel: string;
+  content: Record<string, unknown>;
+  attendedHours: number | null;
+  finalGrade: number | null;
+  status: "borrador" | "firmado" | "recibido";
+  aiAssisted: boolean;
+  humanReviewed: boolean;
+  signedAt: string | null;
+  receivedAt: string | null;
+  createdAt: string;
+}
+
+export function listTemplates(filtro?: {
+  status?: string;
+  audience?: string;
+}): Promise<ReportTemplate[]> {
+  const qs = new URLSearchParams();
+  if (filtro?.status) qs.set("status", filtro.status);
+  if (filtro?.audience) qs.set("audience", filtro.audience);
+  const q = qs.toString();
+  return apiClient.get<ReportTemplate[]>(`/internships/templates${q ? `?${q}` : ""}`);
+}
+
+export function createTemplate(input: {
+  code: string;
+  title: string;
+  audience: "empresa" | "universidad";
+  reportKind: "parcial" | "final";
+  sections: { code: string; title: string }[];
+  includesAttendance?: boolean;
+  criteria?: { code: string; label: string; weight: number; descriptor?: string }[];
+}): Promise<ReportTemplate> {
+  return apiClient.post<ReportTemplate>("/internships/templates", input);
+}
+
+export function publishTemplate(id: string): Promise<ReportTemplate> {
+  return apiClient.post<ReportTemplate>(`/internships/templates/${id}/actions/publish`, {});
+}
+
+export function newTemplateVersion(id: string): Promise<ReportTemplate> {
+  return apiClient.post<ReportTemplate>(
+    `/internships/templates/${id}/actions/new-version`,
+    {},
+  );
+}
+
+export function listTemplateCriteria(templateId: string): Promise<RubricCriterion[]> {
+  return apiClient.get<RubricCriterion[]>(`/internships/templates/${templateId}/criteria`);
+}
+
+export function listReports(assignmentId: string): Promise<InternshipReport[]> {
+  return apiClient.get<InternshipReport[]>(
+    `/internships/assignments/${assignmentId}/reports`,
+  );
+}
+
+export function createReport(
+  assignmentId: string,
+  input: {
+    templateId: string;
+    periodLabel?: string;
+    content?: Record<string, unknown>;
+    attendedHours?: number | null;
+    finalGrade?: number | null;
+    scores?: { criterionId: string; score: number; comment?: string }[];
+  },
+): Promise<InternshipReport> {
+  return apiClient.post<InternshipReport>(
+    `/internships/assignments/${assignmentId}/reports`,
+    input,
+  );
+}
+
+export function updateReport(
+  reportId: string,
+  input: {
+    content?: Record<string, unknown>;
+    attendedHours?: number | null;
+    finalGrade?: number | null;
+    scores?: { criterionId: string; score: number; comment?: string }[];
+  },
+): Promise<InternshipReport> {
+  return apiClient.patch<InternshipReport>(`/internships/reports/${reportId}`, input);
+}
+
+export function signReport(reportId: string): Promise<InternshipReport> {
+  return apiClient.post<InternshipReport>(
+    `/internships/reports/${reportId}/actions/sign`,
+    {},
+  );
+}
+
+export function receiveReport(reportId: string): Promise<InternshipReport> {
+  return apiClient.post<InternshipReport>(
+    `/internships/reports/${reportId}/actions/receive`,
+    {},
+  );
+}
+
+/** B4 · D23: borrador por sección con IA (revisión humana obligatoria). */
+export function draftReportWithAi(
+  assignmentId: string,
+  input: { templateId: string; periodLabel?: string },
+): Promise<{
+  report: InternshipReport;
+  sections: { code: string; title: string; draft: string }[];
+  provider: string;
+  model: string;
+  aviso: string;
+}> {
+  return apiClient.post(
+    `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
+    input,
+  );
+}
+
+/** B5 · D24-b: proyecto colaborativo (project + project_organization). */
+export function proposeCollaborativeProject(input: {
+  title: string;
+  summary?: string;
+  challengeId?: string;
+  partnerOrganizationId: string;
+  partnerRole?: string;
+}): Promise<{
+  id: string;
+  title: string;
+  challengeId: string | null;
+  partnerOrganizationId: string;
+  partnerRole: string;
+  aviso: string;
+}> {
+  return apiClient.post("/internships/actions/propose-collaborative-project", input);
 }

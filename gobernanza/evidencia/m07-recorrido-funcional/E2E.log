@@ -1,0 +1,46 @@
+
+> vinculaterritorio@ e2e /tmp/vt-b5-e2e
+> node scripts/candado-suite.mjs e2e -- node scripts/e2e.mjs "apps/web/e2e/m07-recorrido-funcional.spec.ts"
+
+════ Suite de navegador (puertos y base propios) ════
+  web  : http://localhost:3100
+  API  : http://localhost:3101 · OIDC simulado en 9190
+  base : postgresql://vt_app:***@127.0.0.1:55432/vt_e2e
+  El stack de uso (vt_api, vt_web, 3000/3001) no se detiene ni se toca.
+
+✓ arbol-al-dia: HEAD al día con origin/main (470e6e15): 0 commits detrás
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 1% (tope 85%)
+
+entorno (e2e): LISTO
+
+▸ base vt_e2e: se borra y se reconstruye desde db/migrations
+    123 migraciones aplicadas, con recibo
+    sembrada: 88 tablas, 123 recibos
+
+[WebServer] (node:365517) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
+[WebServer] [build] esta imagen NO declara de qué commit salió. Se construyó sin `--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. Ver scripts/desplegar-api.sh.
+[WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+[WebServer] 
+[WebServer]   To migrate automatically, run:
+[WebServer]   npx @next/codemod@canary middleware-to-proxy .
+[WebServer] 
+[WebServer]   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+Running 2 tests using 1 worker
+
+(node:365702) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › e2e/m07-recorrido-funcional.spec.ts:61:7 › M07 recorrido funcional › ciclo completo univ + B5 + empresa + B3/B4 en_curso + cierre + operador + 390px (19.3s)
+  ✓  2 [chromium] › e2e/m07-recorrido-funcional.spec.ts:445:7 › M07 recorrido funcional › negativo: anclar a desafío ajeno responde 400 (416ms)
+
+  2 passed (25.5s)
+
+════ e2e: Playwright salió con 0 ════
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
+     La base vt_e2e queda en pie para mirarla; la próxima corrida la reconstruye.

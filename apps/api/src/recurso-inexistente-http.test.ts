@@ -39,12 +39,15 @@ import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
+  ORG_UBB,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { asegurarInscripcionEstudiante } from "./pruebas/asegurar-inscripcion-estudiante";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_MARIA = "32300000-0000-4000-8000-000000000001"; // UnACh; administra la plataforma mientras corre el archivo
@@ -119,6 +122,14 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
     await agricola.sinTenant(`DELETE FROM funding_instrument WHERE id = $1`, [INSTRUMENTO]);
     await agricola.sinTenant(`DELETE FROM funding_source WHERE id = $1`, [FUENTE]);
     await agricola.sinTenant(`DELETE FROM indicator_definition WHERE code = $1`, [CODIGO]);
+    // B2: las inscripciones referencian person; se borran con el inquilino de cada univ.
+    for (const org of [ORG_UNACH, ORG_UBB]) {
+      await agricola.comoOrg(
+        org,
+        `DELETE FROM student_enrollment WHERE person_id = ANY($1::uuid[])`,
+        ids([PERSONA, PERSONA_POSTULANTE]),
+      );
+    }
     await agricola.sinTenant(`DELETE FROM person WHERE id = ANY($1::uuid[])`, ids([PERSONA, PERSONA_POSTULANTE]));
   };
 
@@ -222,18 +233,22 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
               ($3, $4, 'practica', 'ZQ-323 cerrada', 'publicada', CURRENT_DATE - 1, $5)`,
       [OPORTUNIDAD_BORRADOR, OPORTUNIDAD_PUBLICADA, OPORTUNIDAD_CERRADA, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
     );
-    // Desde la 0111 el alta la firma la identidad de la sesión: se fija.
-    await agricola.comoOrgEIdentidad(
-      ORG_AGRICOLA_LAS_VEGAS,
-      RODRIGO_VT_IDENTITY,
-      `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [POSTULACION_PROPIA, OPORTUNIDAD_BORRADOR, PERSONA_POSTULANTE, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
+    // B2 · D14 / 0132: postulan universidades con inscripción. UnACh en la
+    // cerrada; la UBB en la publicada+asignación, para que UnACh NO sea parte
+    // de la asignación (las pruebas de 404 ajeno de #323).
+    await asegurarInscripcionEstudiante(
+      agricola,
+      ORG_UNACH,
+      PERSONA_POSTULANTE,
+      MARIA_VT_IDENTITY,
     );
-    // La que registró UnACh: su organización es parte, aunque la oportunidad ya no se le muestre.
-    // Desde la 0111 (#314 g2) la da de alta la organización POSTULANTE, sobre
-    // una oportunidad que ve: se registra mientras está publicada y después
-    // Agrícola la cierra, que es como ocurre de verdad.
+    await asegurarInscripcionEstudiante(
+      agricola,
+      ORG_UBB,
+      PERSONA_POSTULANTE,
+      CARLA_VT_IDENTITY,
+      "2027-2",
+    );
     await agricola.comoOrgEIdentidad(
       ORG_UNACH,
       MARIA_VT_IDENTITY,
@@ -242,15 +257,13 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
       [POSTULACION_DE_UNACH, OPORTUNIDAD_CERRADA, PERSONA_POSTULANTE, ORG_UNACH, MARIA_VT_IDENTITY],
     );
     await agricola.query(`UPDATE internship_opportunity SET status = 'cerrada' WHERE id = $1`, [OPORTUNIDAD_CERRADA]);
-    // Una asignación con su seguimiento, entera de Agrícola. Nace `postulada` y
-    // se selecciona después: la 0111 no deja nacer seleccionada.
     await agricola.comoOrgEIdentidad(
-      ORG_AGRICOLA_LAS_VEGAS,
-      RODRIGO_VT_IDENTITY,
+      ORG_UBB,
+      CARLA_VT_IDENTITY,
       `INSERT INTO internship_application
          (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by)
        VALUES ($1, $2, $3, $4, $5)`,
-      [POSTULACION_ASIGNADA, OPORTUNIDAD_PUBLICADA, PERSONA_POSTULANTE, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
+      [POSTULACION_ASIGNADA, OPORTUNIDAD_PUBLICADA, PERSONA_POSTULANTE, ORG_UBB, CARLA_VT_IDENTITY],
     );
     await agricola.comoOrgEIdentidad(
       ORG_AGRICOLA_LAS_VEGAS,
@@ -324,18 +337,51 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
   // ==========================================================================
   // Los cinco listados
   // ==========================================================================
-  const LISTADOS = [
-    { nombre: "criterios de una preevaluación", ruta: (id: string) => `/funding/prescreens/${id}/criteria`, ajeno: PREEVALUACION },
-    { nombre: "postulaciones de una oportunidad", ruta: (id: string) => `/internships/opportunities/${id}/applications`, ajeno: OPORTUNIDAD_BORRADOR },
-    { nombre: "seguimiento de una asignación", ruta: (id: string) => `/internships/assignments/${id}/checkpoints`, ajeno: ASIGNACION },
-    { nombre: "participaciones de una oferta", ruta: (id: string) => `/training/offers/${id}/enrollments`, ajeno: OFERTA_BORRADOR },
-    { nombre: "aprendizajes de un activo", ruta: (id: string) => `/knowledge/assets/${id}/lessons`, ajeno: ACTIVO_BORRADOR },
+  const LISTADOS: {
+    nombre: string;
+    ruta: (id: string) => string;
+    /** Padre con una fila que la dueña lee. */
+    propio: string;
+    /** Padre que otra org no ve → 404 indistinguible. */
+    ajeno: string;
+  }[] = [
+    {
+      nombre: "criterios de una preevaluación",
+      ruta: (id: string) => `/funding/prescreens/${id}/criteria`,
+      propio: PREEVALUACION,
+      ajeno: PREEVALUACION,
+    },
+    {
+      nombre: "postulaciones de una oportunidad",
+      ruta: (id: string) => `/internships/opportunities/${id}/applications`,
+      // Dueña: publicada con postulación de la UBB. Ajeno: borrador (UnACh no lo ve).
+      propio: OPORTUNIDAD_PUBLICADA,
+      ajeno: OPORTUNIDAD_BORRADOR,
+    },
+    {
+      nombre: "seguimiento de una asignación",
+      ruta: (id: string) => `/internships/assignments/${id}/checkpoints`,
+      propio: ASIGNACION,
+      ajeno: ASIGNACION,
+    },
+    {
+      nombre: "participaciones de una oferta",
+      ruta: (id: string) => `/training/offers/${id}/enrollments`,
+      propio: OFERTA_BORRADOR,
+      ajeno: OFERTA_BORRADOR,
+    },
+    {
+      nombre: "aprendizajes de un activo",
+      ruta: (id: string) => `/knowledge/assets/${id}/lessons`,
+      propio: ACTIVO_BORRADOR,
+      ajeno: ACTIVO_BORRADOR,
+    },
   ];
 
   for (const listado of LISTADOS) {
     describe(listado.nombre, () => {
       it("su dueña lo lee, con su fila: el 404 no es la respuesta a todo", async () => {
-        const res = await pedir(listado.ruta(listado.ajeno), SID_RODRIGO);
+        const res = await pedir(listado.ruta(listado.propio), SID_RODRIGO);
         expect(res.status, await res.clone().text()).toBe(200);
         expect((await res.json()) as unknown[]).toHaveLength(1);
       });

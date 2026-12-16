@@ -201,7 +201,15 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
       "entregaría con la forma interna de un endpoint.",
   },
   { tabla: "indicator_measurement", sirve: true, orden: "period_start, id" },
+  { tabla: "academic_program", sirve: true, orden: "created_at, id" },
   { tabla: "internship_opportunity", sirve: true, orden: "created_at, id" },
+  { tabla: "internship_opportunity_area", sirve: true, orden: "opportunity_id, taxonomy_id" },
+  { tabla: "internship_opportunity_program", sirve: true, orden: "opportunity_id, program_id" },
+  { tabla: "internship_supply", sirve: true, orden: "created_at, id" },
+  { tabla: "student_enrollment", sirve: true, orden: "created_at, id" },
+  // M07 B3: plantillas e informes de la universidad (dato de inquilino).
+  { tabla: "internship_report_template", sirve: true, orden: "created_at, id" },
+  { tabla: "internship_rubric_criterion", sirve: true, orden: "template_id, position, id" },
   { tabla: "knowledge_asset", sirve: true, orden: "created_at, id" },
   { tabla: "match_candidate", sirve: true, orden: "created_at, id" },
   { tabla: "meeting", sirve: true, orden: "created_at, id" },
@@ -394,6 +402,19 @@ export const INVENTARIO_COLGADAS: readonly EntradaColgada[] = [
     sirve: true,
     via: { padre: "internship_opportunity", columna: "opportunity_id" },
     orden: "opportunity_id, id",
+  },
+  {
+    // author_organization_id (no organization_id): cuelga de la plantilla de la univ.
+    tabla: "internship_report",
+    sirve: true,
+    via: { padre: "internship_report_template", columna: "template_id" },
+    orden: "created_at, id",
+  },
+  {
+    tabla: "internship_report_score",
+    sirve: true,
+    via: { padre: "internship_rubric_criterion", columna: "criterion_id" },
+    orden: "report_id, criterion_id",
   },
   {
     tabla: "knowledge_lesson",

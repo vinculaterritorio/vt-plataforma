@@ -140,7 +140,20 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         206→207 por operaciones distintas (`getNetworkByRegion` y
  *         `getTerritorialIndicators`). Juntas: 208 + 6 + 5 = 219.
  */
-const VALIDADAS = 208;
+/*
+ *   219 · 15-12-2026 (M07 Oleada B1): se validan las operaciones de oferta
+ *         universitaria que el contrato ya declaraba (programs, supply,
+ *         areas) más las que pasaron de listado vacío a filas. 219 + 6 + 5 = 230.
+ *   224 · 15-12-2026 (M07 Oleada B2): POST applications deja de ser
+ *         «2xx-inalcanzable» (D14 A); se validan students (GET/POST/consent/
+ *         withdraw) con filas. 224 + 6 + 4 = 234.
+ *   229 · 16-12-2026 (M07 Oleada B3–B5): plantillas (GET/PATCH), informes
+ *         (GET assignment reports + scores) y propose-collaborative-project
+ *         con filas. 229 + 6 + 4 = 239; el contrato declara 248 rutas (9 sin
+ *         2xx JSON o aún no ejercidas fuera del trinquete de esquema).
+ *   238 · 16-12-2026 post-merge (Oleada A + B5): 238 validadas; 238 + 6 + 4 = 248.
+ */
+const VALIDADAS = 238;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;
@@ -172,15 +185,6 @@ const SIN_2XX_QUE_VALIDAR: Readonly<
       "condiciones y dos no se pueden entregar): responde 403 SIEMPRE, también con capacidad de plataforma. " +
       "El contrato conserva el 200 para el día que se abra y lo dice: «Hoy NINGUNA petición obtiene el 200». " +
       "El 403 estable se afirma en platform-admin.test.ts (3)",
-  },
-  "POST /internships/opportunities/{id}/applications": {
-    clase: "2xx-inalcanzable",
-    motivo:
-      "postular está cerrado a propósito (#314 grupo 2, interina I-30; acta del concilio del 15-10-2026, §2) " +
-      "hasta que el dueño decida quién postula: responde 403 SIEMPRE, antes de mirar la oportunidad o el " +
-      "cuerpo, y no escribe nada. El contrato conserva el 201 para el día que se abra y lo dice: «Hoy " +
-      "NINGUNA petición obtiene el 201». El 403 se afirma en practicas-http.test.ts y en " +
-      "practicas-postulante-http.test.ts",
   },
 };
 

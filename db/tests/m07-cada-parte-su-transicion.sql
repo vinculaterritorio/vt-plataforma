@@ -59,13 +59,13 @@
 \set O_AB   'c3140000-0000-4000-8000-0000000002a2'
 \set O_T    'c3140000-0000-4000-8000-0000000002c1'
 -- Postulaciones de U a O_A: P1 postulada, P2 seleccionada, P3 descartada,
--- P4 retirada; PA, de A a su propia oportunidad (la misma organización es las
--- dos partes).
+-- P4 retirada. Desde 0132 (B2 · D14) la empresa ya no postula a su propia
+-- oportunidad: PA dejó de existir; C19/C20 miden el rechazo de esa alta.
 \set P1     'c3140000-0000-4000-8000-0000000003b1'
 \set P2     'c3140000-0000-4000-8000-0000000003b2'
 \set P3     'c3140000-0000-4000-8000-0000000003b3'
 \set P4     'c3140000-0000-4000-8000-0000000003b4'
-\set PA     'c3140000-0000-4000-8000-0000000003a1'
+\set PROG_U 'c3140000-0000-4000-8000-0000000004a1'
 \set NUEVA  'c3140000-0000-4000-8000-0000000003ff'
 
 BEGIN;
@@ -176,9 +176,18 @@ INSERT INTO internship_opportunity (id, organization_id, kind, title, status, ap
   (:'O_AB', :'ORG_A', 'practica', 'Práctica de A en borrador', 'borrador', NULL,              :'IDE_A'),
   (:'O_T',  :'ORG_T', 'practica', 'Práctica de T',            'borrador',  NULL,              :'IDE_A');
 
+-- B2 · D14: el INSERT exige inscripción disponible con consentimiento.
+SELECT pg_temp.fijar(:'ORG_U', '', :'IDE_U');
+INSERT INTO academic_program (id, organization_id, name, level, status, created_by)
+VALUES (:'PROG_U', :'ORG_U', 'Carrera suite 314', 'profesional', 'activa', :'IDE_U');
+INSERT INTO student_enrollment (
+  organization_id, person_id, program_id, period, status,
+  consent_recorded_by, consent_recorded_at, created_by)
+SELECT :'ORG_U', p, :'PROG_U', '2027-1', 'disponible', :'IDE_U', now(), :'IDE_U'
+  FROM (VALUES (:'PER1'::uuid), (:'PER2'), (:'PER3'), (:'PER4'), (:'PER6')) AS t(p);
+
 -- Las altas, con el inquilino de la postulante; las decisiones, con el de quien
 -- publica (lo que la 0111 exige, y lo que ya hacía el API).
-SELECT pg_temp.fijar(:'ORG_U', '', :'IDE_U');
 INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation) VALUES
   (:'P1', :'O_A', :'PER1', :'ORG_U', :'IDE_U', 'Motivación uno.'),
   (:'P2', :'O_A', :'PER2', :'ORG_U', :'IDE_U', 'Motivación dos.'),
@@ -186,32 +195,30 @@ INSERT INTO internship_application (id, opportunity_id, applicant_person_id, app
   (:'P4', :'O_A', :'PER4', :'ORG_U', :'IDE_U', 'Motivación cuatro.');
 UPDATE internship_application SET status = 'retirada' WHERE id = :'P4';
 SELECT pg_temp.fijar(:'ORG_A', '', :'IDE_A');
-INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by) VALUES
-  (:'PA', :'O_A', :'PER5', :'ORG_A', :'IDE_A');
 UPDATE internship_application SET status = 'seleccionada', selected_by = :'IDE_A', selected_at = now() WHERE id = :'P2';
 UPDATE internship_application SET status = 'descartada', rejected_reason = 'No cumple la disponibilidad.' WHERE id = :'P3';
 SELECT pg_temp.fijar(NULL, NULL, NULL);
 
 SELECT pg_temp.veredicto(
-  (SELECT string_agg(status, ',' ORDER BY id) FROM internship_application WHERE id IN (:'P1', :'P2', :'P3', :'P4', :'PA'))
-    = 'postulada,postulada,seleccionada,descartada,retirada',
-  '314-00a', 'la partida existe (por id: PA, P1…P4): PA postulada (de A), P1 postulada, P2 seleccionada, P3 descartada, P4 retirada (de U)',
+  (SELECT string_agg(status, ',' ORDER BY id) FROM internship_application WHERE id IN (:'P1', :'P2', :'P3', :'P4'))
+    = 'postulada,seleccionada,descartada,retirada',
+  '314-00a', 'la partida existe (P1…P4): P1 postulada, P2 seleccionada, P3 descartada, P4 retirada (de U)',
   'la partida no se sembró como se describe: el resto de la suite sería vacuo') AS resultado;
 
 SET LOCAL ROLE vt_app_runtime;
 
 \echo '314-00b — PRECONDICIONES: A y U ven las postulaciones de la partida; T no ve ninguna. Si no, aborta.'
 SELECT pg_temp.veredicto(
-  pg_temp.cuenta(:'ORG_A', format('SELECT count(*) FROM internship_application WHERE id IN (%L, %L, %L, %L, %L)', :'P1', :'P2', :'P3', :'P4', :'PA')) = 5
+  pg_temp.cuenta(:'ORG_A', format('SELECT count(*) FROM internship_application WHERE id IN (%L, %L, %L, %L)', :'P1', :'P2', :'P3', :'P4')) = 4
   AND pg_temp.cuenta(:'ORG_U', format('SELECT count(*) FROM internship_application WHERE id IN (%L, %L, %L, %L)', :'P1', :'P2', :'P3', :'P4')) = 4
-  AND pg_temp.cuenta(:'ORG_T', format('SELECT count(*) FROM internship_application WHERE id IN (%L, %L, %L, %L, %L)', :'P1', :'P2', :'P3', :'P4', :'PA')) = 0
+  AND pg_temp.cuenta(:'ORG_T', format('SELECT count(*) FROM internship_application WHERE id IN (%L, %L, %L, %L)', :'P1', :'P2', :'P3', :'P4')) = 0
   AND pg_temp.cuenta(:'ORG_U', format('SELECT count(*) FROM internship_opportunity WHERE id IN (%L, %L)', :'O_A', :'O_AB')) = 1,
-  '314-00b', 'A ve las cinco, U sus cuatro, T ninguna; U ve la publicada de A y no la de borrador',
+  '314-00b', 'A ve las cuatro, U sus cuatro, T ninguna; U ve la publicada de A y no la de borrador',
   'alguna lectura no es la descrita: los RECHAZA de abajo podrían ser de la RLS y no de la 0111') AS resultado;
 DO $$
 BEGIN
   IF pg_temp.cuenta('c3140000-0000-4000-8000-00000000000a',
-       'SELECT count(*) FROM internship_application WHERE opportunity_id = ''c3140000-0000-4000-8000-0000000002a1''') <> 5
+       'SELECT count(*) FROM internship_application WHERE opportunity_id = ''c3140000-0000-4000-8000-0000000002a1''') <> 4
      OR pg_temp.cuenta('c3140000-0000-4000-8000-00000000000b',
        'SELECT count(*) FROM internship_application WHERE opportunity_id = ''c3140000-0000-4000-8000-0000000002a1''') <> 4
      OR pg_temp.cuenta('c3140000-0000-4000-8000-00000000000c',
@@ -252,12 +259,12 @@ SELECT pg_temp.espera('314-A8', 'la postulante cambia la persona de su postulaci
 -- ===========================================================================
 \echo '314-B — el alta es de la postulante, en postulada y sobre lo que ve'
 -- ===========================================================================
-SELECT pg_temp.espera('314-B1', 'quien publica da de alta una postulación a nombre de U',
+SELECT pg_temp.espera('314-B1', 'quien publica da de alta una postulación a nombre de U (B2: no ve la inscripción ajena)',
   pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_A', '', '')]),
-  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
-SELECT pg_temp.espera('314-B2', 'quien publica da de alta a nombre de U en su oportunidad en borrador',
+  'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;
+SELECT pg_temp.espera('314-B2', 'quien publica da de alta a nombre de U en borrador (B2: no ve la inscripción ajena)',
   pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.alta(:'O_AB', :'PER6', :'ORG_U', :'IDE_U', '', '')]),
-  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+  'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;
 SELECT pg_temp.espera('314-B3', 'la postulante nace ya seleccionada, con un sello suyo',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U',
     ', status, selected_by, selected_at', format(', %L, %L, now()', 'seleccionada', :'IDE_U'))]),
@@ -289,9 +296,9 @@ SELECT pg_temp.espera('314-B12', 'la postulante da de alta sin registered_by',
 SELECT pg_temp.espera('314-B6', 'LEGÍTIMO: la postulante da de alta en postulada sobre la publicada de A',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U', '', '')]),
   'aceptado') AS resultado;
-SELECT pg_temp.espera('314-B7', 'LEGÍTIMO: A postula a su propia oportunidad en borrador (las dos partes son A)',
+SELECT pg_temp.espera('314-B7', 'B2: A no postula a su propia oportunidad (D14 — sólo universidad con inscripción)',
   pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.alta(:'O_AB', :'PER6', :'ORG_A', :'IDE_A', '', '')]),
-  'aceptado') AS resultado;
+  'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;
 
 -- ===========================================================================
 \echo '314-C — cada parte, sólo su transición'
@@ -355,10 +362,12 @@ SELECT pg_temp.espera('314-C17', 'LEGÍTIMO: la postulante se retira de una sele
 SELECT pg_temp.espera('314-C18', 'LEGÍTIMO: sólo updated_at (contabilidad), por cualquiera de las dos partes',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[format('UPDATE internship_application SET updated_at = now() WHERE id = %L', :'P1')]),
   'aceptado') AS resultado;
-SELECT pg_temp.espera('314-C19', 'LEGÍTIMO: A, que es las dos partes de PA, la selecciona',
-  pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.selecciona(:'PA', :'IDE_A')]), 'aceptado') AS resultado;
-SELECT pg_temp.espera('314-C20', 'LEGÍTIMO: A, que es las dos partes de PA, la retira',
-  pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.retira(:'PA')]), 'aceptado') AS resultado;
+SELECT pg_temp.espera('314-C19', 'B2: la empresa no da de alta postulación a su propia oportunidad (D14)',
+  pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.alta(:'O_A', :'PER5', :'ORG_A', :'IDE_A', '', '')]),
+  'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;
+SELECT pg_temp.espera('314-C20', 'B2: sin inscripción disponible la universidad no postula (D14)',
+  pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER5', :'ORG_U', :'IDE_U', '', '')]),
+  'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;
 SELECT pg_temp.espera('314-C21', 'control: la tercera no alcanza la fila (RLS, cero filas)',
   pg_temp.intento(:'ORG_T', '', NULL, ARRAY[pg_temp.selecciona(:'P1', :'IDE_A')]), 'cero') AS resultado;
 SELECT pg_temp.espera('314-C22', 'control: una seleccionada y ASIGNADA no se descarta (clave de la asignación, 0019)',
@@ -376,9 +385,9 @@ SET LOCAL ROLE vt_migrator;
 SELECT pg_temp.espera('314-D1', 'vt_migrator con el inquilino de A reescribe la motivación',
   pg_temp.intento(:'ORG_A', '', NULL, ARRAY[pg_temp.cambia(:'P1', 'motivation = ''Otra motivación''')]),
   'rechazado-23514-internship_application_inmutable') AS resultado;
-SELECT pg_temp.espera('314-D2', 'vt_migrator con el inquilino de A da de alta a nombre de U',
+SELECT pg_temp.espera('314-D2', 'vt_migrator con el inquilino de A da de alta a nombre de U (B2: inscripción ajena)',
   pg_temp.intento(:'ORG_A', '', NULL, ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_A', '', '')]),
-  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+  'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;
 RESET ROLE;
 SELECT pg_temp.espera('314-D3', 'el superusuario SIN inquilino selecciona (sin inquilino nadie es parte)',
   pg_temp.intento(NULL, NULL, NULL, ARRAY[pg_temp.selecciona(:'P1', :'IDE_A')]),

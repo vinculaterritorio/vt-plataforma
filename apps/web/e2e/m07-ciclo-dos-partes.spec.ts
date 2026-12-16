@@ -1,9 +1,9 @@
 /**
  * M07 Oleada A — ciclo de dos partes (empresa ↔ universidad) + D7/D11/D13.
  *
- * Fixture: las postulaciones se siembran por SQL porque apply está cerrado
- * (I-30 / D1). Frase literal: ciclo no alcanzable en producción hasta la
- * decisión D1 / I-30.
+ * Fixture: las postulaciones se siembran por SQL (más rápida que la UI).
+ * Tras B2 (0131/0132) la semilla crea carrera + inscripción con consentimiento
+ * antes del INSERT en internship_application.
  *
  * Semilla SQL: como superusuario del oráculo (sin `set role`), para que
  * `-tAc` devuelva sólo el UUID del `RETURNING` y no la etiqueta `INSERT 0 1`
@@ -144,15 +144,31 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
       `SELECT p.id FROM vt_identity vi JOIN person p ON p.id = vi.person_id WHERE vi.id = ${lit(ID_MARIA)}`,
     );
 
+    // B2 / 0132: la postulante debe ser estudiante disponible con consentimiento.
     // 0111 exige vt.organization_id = org postulante al INSERT (estado
     // `postulada`). Sin set_config el disparador aborta.
     idInsertado(`
       SELECT set_config('vt.organization_id', ${lit(ORG_UNACH)}, true);
       SELECT set_config('vt.identity_id', ${lit(ID_MARIA)}, true);
+      WITH carrera AS (
+        INSERT INTO academic_program (organization_id, name, level, status, created_by)
+        VALUES (${lit(ORG_UNACH)}, ${lit(marca("carrera-fixture"))}, 'profesional', 'activa', ${lit(ID_MARIA)})
+        RETURNING id
+      ),
+      inscrita AS (
+        INSERT INTO student_enrollment
+          (organization_id, person_id, program_id, period, status,
+           consent_recorded_by, consent_recorded_at, created_by)
+        SELECT ${lit(ORG_UNACH)}, ${lit(personId)}, c.id, '2027-1', 'disponible',
+               ${lit(ID_MARIA)}, now(), ${lit(ID_MARIA)}
+          FROM carrera c
+        RETURNING id
+      )
       INSERT INTO internship_application
         (opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
-      VALUES (${lit(oportunidadId)}, ${lit(personId)}, ${lit(ORG_UNACH)}, ${lit(ID_MARIA)},
-              'Fixture: ciclo no alcanzable en producción hasta la decisión D1 / I-30.')
+      SELECT ${lit(oportunidadId)}, ${lit(personId)}, ${lit(ORG_UNACH)}, ${lit(ID_MARIA)},
+             'Fixture: ciclo con inscripción B2 (0131/0132).'
+        FROM inscrita
       RETURNING id;
     `);
 

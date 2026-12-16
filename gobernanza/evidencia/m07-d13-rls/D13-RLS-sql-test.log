@@ -1,0 +1,77 @@
+== D13: participante lee proyecto; no-participante ve 0 ==
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000031
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+RESET
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+                  resultado                   
+----------------------------------------------
+ PASA  D13-01 (participante ve el project: 1)
+(1 row)
+
+                           resultado                            
+----------------------------------------------------------------
+ PASA  D13-02 (participante ve su fila project_organization: 1)
+(1 row)
+
+                             resultado                             
+-------------------------------------------------------------------
+ PASA  D13-03 (predicado dueña OR EXISTS po = 1 para participante)
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000005
+(1 row)
+
+                  resultado                  
+---------------------------------------------
+ PASA  D13-04 (no-participante ve 0 project)
+(1 row)
+
+                        resultado                         
+----------------------------------------------------------
+ PASA  D13-05 (no-participante ve 0 project_organization)
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+               resultado               
+---------------------------------------
+ PASA  D13-06 (dueña ve el project: 1)
+(1 row)
+
+RESET
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+DELETE 1
+DELETE 1
+RESET
+ROLLBACK
