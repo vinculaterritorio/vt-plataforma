@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0129 — la oferta de prácticas se declara por carrera y período (M07, B1).
+-- 0130 — la oferta de prácticas se declara por carrera y período (M07, B1).
 -- Requisitos: pedido del dueño 15-12-2026; D17, D18; VT-M07-RF-002.
 -- QUÉ HABÍA: cupos inexistentes; oportunidad sin área ni dirección a carreras.
 -- CÓMO SE CIERRA: internship_supply (rango), host_area/unit_id, N:M a carreras

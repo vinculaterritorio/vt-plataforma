@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0128 — la universidad declara sus carreras (M07, Oleada B, fase B1).
+-- 0129 — la universidad declara sus carreras (M07, Oleada B, fase B1).
 -- Requisitos: pedido del dueño 15-12-2026 (punto 2); VT-M07-RF-002; D16, D25.
 -- QUÉ HABÍA: ninguna tabla de carreras ni programas (G2 del informe M07).
 -- CÓMO SE CIERRA: catálogo PROPIO de cada universidad (D16), sin personas.

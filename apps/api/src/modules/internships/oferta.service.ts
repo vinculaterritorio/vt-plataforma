@@ -1,7 +1,7 @@
 /**
  * Oferta universitaria — M07 Oleada B, fase B1.
  * Carreras (`academic_program`) y cupos (`internship_supply`).
- * DDL: 0128, 0129. D16, D17, D25.
+ * DDL: 0129, 0130. D16, D17, D25.
  */
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, MIN_NOMBRE_CARRERA } from "@vt/contracts";
