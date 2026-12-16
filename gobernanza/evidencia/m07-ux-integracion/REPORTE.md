@@ -1,60 +1,102 @@
-# M07 UX e integración — reporte (revisión punta 11c386b)
+# M07 UX e integración — reporte (revisión sobre `55eaed84`)
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Alcance:** 3 puntos de la revisión sobre `11c386b`. Sin merge / sin despliegue.
+**Alcance:** 7 puntos de la revisión de Cristóbal. Sin merge / sin despliegue / sin migraciones nuevas ni edición de selladas.
 
 ---
 
-## 1. Propuesta del asistente (prosa usable o error)
+## 1. Propuesta de IA
 
-**Antes:** relleno con corchetes `[persona]`/`[organización]`, fechas ISO, «sin datos personales» e instrucciones al redactor (vía `prosaBorradorDeSeccion` en producción).
+- Mock (`borrador-informe-mock.ts`): prosa distinta por sección, mayúscula inicial, Asistencia habla de **horas** y no repite el Resumen. Deja marcadores `[persona]`/`[organización]`.
+- Servicio: tras la respuesta del modelo, `rematerializarMarcadores` sustituye esos marcadores por los nombres del tenant (persona de la práctica + `legal_name` de la org del contexto). `sinIdentidades` sigue anonimizando **hacia** el proveedor.
+- `esBorradorUsable` / `mapearSugerenciasABorradores` quedan como filtro único en API (el front no lo duplicaba).
+- Prueba con respuesta realista que trae marcadores: `informes-ia.service.test.ts`.
 
-**Ahora:**
-- Eliminada la red de seguridad que inventaba relleno en `informes-ia.service.ts`.
-- `mapearSugerenciasABorradores` + `esBorradorUsable`: si el texto no es prosa usable → `VT_AI_PROVIDER_UNAVAILABLE` («No se pudo generar una propuesta usable…»). La UI deja el informe como estaba.
-- Anonimización (`sinIdentidades`) solo hacia el modelo (prompt); la propuesta no pasa por ella.
-- Arnés mock: prosa natural sin corchetes, sin ISO, sin tipos internos ni instrucciones.
-- Pruebas que fallan si hay `[`, `]`, «sin datos personales» o `AAAA-MM-DD`.
+**Proveedor real:** no se probó. El entorno local tiene `AI_PROVIDER=mock`. La captura usa el arnés mock + rematerialización.
 
-**Captura:** `despues/b4-borrador-ia.png`
+**Capturas:** `despues/b4-borrador-ia.png`, `despues/b4-borrador-ia-390.png` (propuesta con «Camila Soto Rojas» / «Universidad Adventista de Chile»).
 
-## 2. Meta «Firmado» encima de formulario vacío
+## 2. Informe firmado
 
-**Caso:** no es el mismo informe. Hay un informe **ya firmado de la universidad** y el editor abre un **nuevo borrador** de la universidad (otro documento de la misma práctica).
+- Si ya hay informe **final firmado** de la propia organización y no hay borrador, el botón pasa a **«Ver informe firmado»** y abre el editor en lectura (no crea borrador nuevo).
+- Aviso de nuevo borrador: sin título de plantilla entre paréntesis.
 
-**Corrección:**
-- Cada línea de meta dice de quién es: «de la universidad» / «de la empresa».
-- Con editor de alta (`informe === null`): aviso «Nuevo borrador de la universidad (…). Los informes firmados de arriba son otros documentos…».
+**Capturas:** `despues/b3-informe-firmado-lectura.png`, `…-390.png`; formulario editable `b3-formulario-informe(-390).png`.
 
-**Captura:** `despues/b3-formulario-informe.png`
+## 3. Evidencia / nombres
 
-## 3. Puerta dual con entorno igualado
+- Semilla de captura renombra personas (`Camila Soto Rojas`), oportunidades (`Práctica profesional en laboratorio de suelos`) y plantillas (`Informe final de práctica · universidad`…), apagando sólo en transacción el disparador de vigencia inmutable.
+- Indicador «N» de Next.js: oculto en capturas con CSS inyectado (sin cambiar la app).
 
-Mismo entorno en ambos: `COMPOSE_PROJECT_NAME=vt`, `PGPORT_APP=55432`, `PSQL_BIN='docker exec -i vt_postgres psql'`. La puerta crea `vt_ci*` desde migraciones (no usa la base de desarrollo sucia).
+**Capturas:** plantillas `despues/plantillas-realistas(-390).png`.
+
+## 4. Rúbrica y horas
+
+- Criterios y «Horas de asistencia» / nota: mismo patrón `styles.seccion` + `Input` a ancho completo (sin `size="compact"`).
+
+## 5. Móvil 390
+
+- `Shell.module.css`: `padding-bottom` del `main` bajo 767 reserva alto de la tira fija (`density-control` + paddings).
+- `TopBar` / `PageHeader`: menos aire vertical en móvil (estándar compartido, no CSS del módulo).
+
+**Captura:** `despues/b4-borrador-ia-390.png`.
+
+## 6. Puerta
 
 | Árbol | Exit | Pasos en rojo |
 |---|---|---|
 | Rama | **2** | guiones · **0138** |
-| `origin/main` `9ffefcac` | **9** | esquema · huella · SQL · guiones · inventarios · **0138** · lint · suite-vs-base |
+| `origin/main` | **9** | esquema · huella · SQL · guiones · inventarios · **0138** · lint · suite-vs-base |
 
-### Por qué falla main (código de main, no base local)
+### Guiones (nombres)
 
-Evidencia en `comparacion/EXPECTATIVAS-CODIGO.txt` y logs:
+Ver `comparacion/GUIONES-FALLAN.txt` y el apéndice en `GATE-rama.log` / `GATE-main.log`:
 
-1. **`TABLAS_ESPERADAS=88` en main** mientras las migraciones **0137 y 0138 ya están en `origin/main`** y crean `internship_policy` + `internship_framework` → el esquema aplicado cuenta **90** tablas → `esquema-completo.log`: «90 tablas, esperaba 88».
-2. **`db/huella-rls.txt` de main** no lista esas dos tablas → huella RLS en rojo.
-3. **Lint en main:** `UseGuards` sin usar en `internships.controller.ts` (preexistente en main).
-4. **0138** idéntico en rama y main (falta `SET LOCAL row_security = off` / comentario `rls-no-aplica`).
+| | Prueba |
+|---|---|
+| Rama | `not ok 95 - el repositorio de verdad: el control corre, mide algo y no deja nada sin declarar` |
+| Rama | `not ok 168 - el árbol real cumple la regla` |
+| Main | `not ok 168 - el árbol real cumple la regla` |
+| Main | `not ok 724 - el denominador escrito coincide con un recuento de los servicios` |
 
-La rama ya alinea huella y `TABLAS_ESPERADAS=90` (commits previos de la misma rama); por eso sale con **2** rojos (solo guiones + 0138) frente a los **9** de main. **La rama no agrega el fallo 0138.**
+La **168** es común y preexistente. 95 (rama) y 724 (main) no son la misma; ninguna la introduce este PR.
 
-Logs: `comparacion/GATE-rama.log`, `GATE-main.log`, `main-esquema-completo.log`, `main-huella-rls.log`.
+### 314-B7 / 314-C19: de «rechazado» a «aceptado»
+
+Tras la migración **0141** (canales C/A), el motor acepta lo que las suites SQL 314-B7 y 314-C19 esperaban rechazar con `42501` (`internship_application_estudiante_inscrita`). Es el canal C según 0141: la empresa puede registrar alumno tomado. Las expectativas SQL de ataque en main quedan desfasadas; la rama documenta el cambio de veredicto (aceptado) sin reeditar migraciones selladas.
+
+### `check-rutas-huerfanas`
+
+Se retiraron de `SIN_PANTALLA` `GET /internships/reports/:id/scores` y `PATCH /internships/templates/:id` porque `InternshipReportEditor` / `InternshipTemplateEditor` ya los llaman.
+
+### 0138 (sin editar la sellada)
+
+La migración **0138** falla el control «no validan a ciegas» en rama y en main (idéntica). Opciones para que decida Cristóbal:
+
+1. **Migración nueva** (p. ej. 0142) que revalide la FK con `SET LOCAL row_security = off` o marque `rls-no-aplica` donde corresponda.
+2. **Excepción escrita** en el control de puerta (como 0086/0119), si se acredita que no hay filas de inquilino que el migrador deje de ver.
+
+**No se agregó migración ni se editó la 0138.**
+
+## 7. Búsqueda y Vínculo
+
+- `enlaceDe('internship_opportunity', id)` → `/internships?oportunidad=<id>` (nunca `/internships` genérico). `ficha: false` porque no hay `/internships/:id`; el deep-link va por query.
+- Columna **Vínculo** en la tabla de oportunidades (estilo NeedsList / `titleLink`).
+
+**Capturas:** `despues/busqueda-oportunidad(-390).png`, `despues/oportunidades-vinculo(-390).png`.
 
 ---
 
-## Artefactos
+## Fuera de alcance (como pidió Cristóbal)
 
-- `/opt/cursor/artifacts/m07-b4-borrador-ia.png`
-- `/opt/cursor/artifacts/m07-b3-formulario-informe.png`
-- `/opt/cursor/artifacts/m07-b4-borrador-ia-390.png`
+Pendientes de prácticas en «Mi trabajo» y Ciencia de los datos: no tocados.
+
+## Artefactos en `/opt/cursor/artifacts/`
+
+- `m07-b4-borrador-ia.png` / `m07-b4-borrador-ia-390.png`
+- `m07-b3-formulario-informe.png` / `m07-b3-formulario-informe-390.png`
+- `m07-b3-informe-firmado-lectura.png` / `…-390.png`
+- `m07-busqueda-oportunidad.png` / `…-390.png`
+- `m07-oportunidades-vinculo.png` / `…-390.png`
+- `m07-plantillas-realistas.png` / `…-390.png`

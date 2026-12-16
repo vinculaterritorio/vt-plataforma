@@ -1461,9 +1461,9 @@ export function InternshipsList({
                       {informeEnEdicion === null && (
                         <p className={styles.meta} data-testid="informe-nuevo-aviso">
                           Nuevo borrador de{' '}
-                          {esUniversidad ? 'la universidad' : 'la empresa'} (
-                          {plantillaDelInforme.title}). Los informes firmados de arriba son
-                          otros documentos de esta práctica.
+                          {esUniversidad ? 'la universidad' : 'la empresa'}. Los
+                          informes firmados de arriba son otros documentos de esta
+                          práctica.
                         </p>
                       )}
                         <InternshipReportEditor
@@ -1661,41 +1661,81 @@ export function InternshipsList({
                         {enCurso &&
                           editandoInformeDe !== a.id &&
                           (() => {
-                            const propios = Array.isArray(informes[a.id])
-                              ? (informes[a.id] as InternshipReport[]).filter(
-                                  (r) =>
-                                    r.status === 'borrador' &&
-                                    r.authorOrganizationId === organizationId,
-                                )
+                            const lista = Array.isArray(informes[a.id])
+                              ? (informes[a.id] as InternshipReport[])
                               : [];
-                            const borradorPropio = propios[0] ?? null;
+                            const borradorPropio =
+                              lista.find(
+                                (r) =>
+                                  r.status === 'borrador' &&
+                                  r.authorOrganizationId === organizationId,
+                              ) ?? null;
+                            // Si ya hay informe final firmado propio del período y no
+                            // hay borrador, no se abre uno nuevo: se muestra el firmado.
+                            const firmadoPropioFinal =
+                              lista.find(
+                                (r) =>
+                                  r.status === 'firmado' &&
+                                  r.authorOrganizationId === organizationId &&
+                                  (r.periodLabel === 'final' || !r.periodLabel),
+                              ) ?? null;
+                            const soloLecturaFirmado =
+                              !borradorPropio && firmadoPropioFinal != null;
+                            const etiqueta = borradorPropio
+                              ? 'Editar informe'
+                              : soloLecturaFirmado
+                                ? 'Ver informe firmado'
+                                : 'Redactar informe';
                             return (
                               <Button
                                 variant="secondary"
                                 size="compact"
                                 onClick={() =>
                                   void (async () => {
+                                    const abrirCon = async (
+                                      listaActual: InternshipReport[],
+                                    ) => {
+                                      const borrador =
+                                        listaActual.find(
+                                          (r) =>
+                                            r.status === 'borrador' &&
+                                            r.authorOrganizationId === organizationId,
+                                        ) ?? null;
+                                      if (borrador) {
+                                        await abrirEditorInforme(a, borrador);
+                                        return;
+                                      }
+                                      const firmado =
+                                        listaActual.find(
+                                          (r) =>
+                                            r.status === 'firmado' &&
+                                            r.authorOrganizationId === organizationId &&
+                                            (r.periodLabel === 'final' || !r.periodLabel),
+                                        ) ?? null;
+                                      if (firmado) {
+                                        await abrirEditorInforme(a, firmado);
+                                        return;
+                                      }
+                                      await abrirEditorInforme(a, null);
+                                    };
                                     if (informes[a.id] === undefined) {
                                       try {
-                                        const lista = await listReports(a.id);
-                                        setInformes((prev) => ({ ...prev, [a.id]: lista }));
-                                        const propio =
-                                          lista.find(
-                                            (r) =>
-                                              r.status === 'borrador' &&
-                                              r.authorOrganizationId === organizationId,
-                                          ) ?? null;
-                                        await abrirEditorInforme(a, propio);
+                                        const cargados = await listReports(a.id);
+                                        setInformes((prev) => ({
+                                          ...prev,
+                                          [a.id]: cargados,
+                                        }));
+                                        await abrirCon(cargados);
                                         return;
                                       } catch {
                                         setInformes((prev) => ({ ...prev, [a.id]: null }));
                                       }
                                     }
-                                    await abrirEditorInforme(a, borradorPropio);
+                                    await abrirCon(lista);
                                   })()
                                 }
                               >
-                                {borradorPropio ? 'Editar informe' : 'Redactar informe'}
+                                {etiqueta}
                               </Button>
                             );
                           })()}

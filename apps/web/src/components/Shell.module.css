@@ -73,7 +73,13 @@
 
   .main {
     grid-column: 1;
-    padding: var(--vt-space-lg) var(--vt-space-lg) var(--vt-space-4xl);
+    /*
+     * La tira inferior es `position:fixed` (~control + padding). 4xl (64px) no
+     * alcanzaba y tapaba el final del contenido a 390; se reserva control +
+     * dos paddings de la propia barra (mismo criterio que SideNav.bottom).
+     */
+    padding: var(--vt-space-lg) var(--vt-space-lg)
+      calc(var(--vt-density-control) + var(--vt-space-sm) * 2 + var(--vt-space-xl));
   }
 }
 

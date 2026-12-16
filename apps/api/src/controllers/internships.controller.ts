@@ -923,6 +923,7 @@ export class InternshipsController {
           ctxBorrador.secciones,
           resultado.suggestions,
           ctxBorrador.resumenSeguimientos,
+          ctxBorrador.nombres,
         );
       const content: Record<string, string> = {};
       for (const d of drafts) content[d.code] = d.draft;

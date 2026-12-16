@@ -170,17 +170,15 @@
   color: var(--vt-sem-text-primary);
 }
 
+/* Misma columna que el resto del formulario (campo a ancho completo). */
 .criterios {
   display: flex;
   flex-direction: column;
-  gap: var(--vt-space-sm);
-}
-
-.criterio {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--vt-space-sm);
-  align-items: flex-end;
+  gap: var(--vt-space-md);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
 }
 
 .propuestaIa {

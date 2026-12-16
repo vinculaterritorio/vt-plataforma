@@ -403,7 +403,7 @@ export function InternshipReportEditor({
           {criteria.map((c) => (
             <div
               key={c.id}
-              className={styles.criterio}
+              className={styles.seccion}
               data-testid={`informe-criterio-${c.code}`}
             >
               <Input
@@ -412,7 +412,6 @@ export function InternshipReportEditor({
                   c.descriptor ? ` — ${c.descriptor}` : ''
                 }`}
                 type="number"
-                size="compact"
                 step="0.1"
                 min={1}
                 max={7}
@@ -426,27 +425,29 @@ export function InternshipReportEditor({
         </fieldset>
       )}
 
-      <Input
-        id={`informe-horas-${assignment.id}`}
-        label="Horas de asistencia"
-        type="number"
-        size="compact"
-        value={horas}
-        onChange={(e) => setHoras(e.target.value)}
-      />
+      <div className={styles.seccion}>
+        <Input
+          id={`informe-horas-${assignment.id}`}
+          label="Horas de asistencia"
+          type="number"
+          value={horas}
+          onChange={(e) => setHoras(e.target.value)}
+        />
+      </div>
 
       {esUniversidad && (
-        <Input
-          id={`informe-nota-${assignment.id}`}
-          label="Nota oficial (1,0–7,0)"
-          type="number"
-          size="compact"
-          step="0.1"
-          min={1}
-          max={7}
-          value={nota}
-          onChange={(e) => setNota(e.target.value)}
-        />
+        <div className={styles.seccion}>
+          <Input
+            id={`informe-nota-${assignment.id}`}
+            label="Nota oficial (1,0–7,0)"
+            type="number"
+            step="0.1"
+            min={1}
+            max={7}
+            value={nota}
+            onChange={(e) => setNota(e.target.value)}
+          />
+        </div>
       )}
 
       {propuesta && (

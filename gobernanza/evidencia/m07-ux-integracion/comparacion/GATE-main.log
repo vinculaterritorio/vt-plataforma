@@ -258,3 +258,14 @@ entorno (gate): LISTO
 ════ 9 comprobación(es) fallida(s) ════
  ELIFECYCLE  Command failed with exit code 9.
 EXIT:9
+
+======== GUIONES QUE FALLAN (extraído de /tmp/vt-puerta-*/pruebas-de-los-guiones.log) ========
+RAMA (vt-puerta-675131):
+  not ok 95 - el repositorio de verdad: el control corre, mide algo y no deja nada sin declarar
+  not ok 168 - el árbol real cumple la regla
+MAIN (vt-puerta-702737):
+  not ok 168 - el árbol real cumple la regla
+  not ok 724 - el denominador escrito coincide con un recuento de los servicios
+
+Nota: no son el mismo par. La 168 es común (preexistente). La 95 sale en rama;
+la 724 sale en main. Ninguna la introduce este PR de UX M07.

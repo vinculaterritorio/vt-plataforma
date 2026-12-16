@@ -161,7 +161,7 @@ describe("M07 B4: borrador de informe con IA", () => {
     const est = await pedir("/internships/students", SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
-        fullName: "b4-ia Estudiante Borrador",
+        fullName: "Camila Soto Rojas",
         programId,
         period: "2027-1",
         consentConfirmed: true,
@@ -173,7 +173,7 @@ describe("M07 B4: borrador de informe con IA", () => {
       method: "POST",
       body: JSON.stringify({
         kind: "practica",
-        title: "Práctica B4 IA",
+        title: "Práctica profesional en laboratorio de suelos",
         vacancies: 1,
         hostArea: "Lab",
       }),

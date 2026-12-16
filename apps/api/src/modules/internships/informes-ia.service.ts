@@ -76,6 +76,13 @@ export type BorradorPorSeccion = {
   draft: string;
 };
 
+export type NombresDelTenant = {
+  /** Nombre de la persona en práctica, ya visible en pantalla. */
+  persona: string;
+  /** Nombre de la organización del contexto (tenant), ya visible en pantalla. */
+  organizacion: string;
+};
+
 export type ContextoBorrador = {
   assignmentId: string;
   templateId: string;
@@ -84,6 +91,8 @@ export type ContextoBorrador = {
   description: string;
   /** Seguimientos ya sin identidades, una línea por hecho. */
   resumenSeguimientos: string;
+  /** Nombres del tenant para rematerializar marcadores tras la respuesta. */
+  nombres: NombresDelTenant;
 };
 
 /**
@@ -99,8 +108,26 @@ export const parecePromptDeBorrador = (texto: string): boolean => {
 };
 
 /**
+ * Sustituye marcadores de anonimización por los nombres que la persona ya ve
+ * en su tenant. No envía esos nombres al proveedor: sólo actúa después de la
+ * respuesta. Función única compartida (API); el front no duplica el filtro.
+ */
+export const rematerializarMarcadores = (
+  texto: string,
+  nombres: NombresDelTenant,
+): string => {
+  const persona = String(nombres.persona ?? "").trim() || "quien realiza la práctica";
+  const organizacion =
+    String(nombres.organizacion ?? "").trim() || "la organización de acogida";
+  return String(texto ?? "")
+    .replace(/\[persona\]/gi, persona)
+    .replace(/\[organizaci[oó]n\]/gi, organizacion);
+};
+
+/**
  * Un borrador usable es prosa que la persona puede revisar y firmar:
- * sin corchetes de anonimización, sin fechas ISO, sin meta-instrucciones.
+ * sin corchetes de anonimización pendientes, sin fechas ISO, sin meta-instrucciones.
+ * Llamar después de `rematerializarMarcadores` cuando el modelo devolvió marcadores.
  */
 export const esBorradorUsable = (texto: string): boolean => {
   const t = String(texto ?? "").trim();
@@ -125,6 +152,7 @@ const MENSAJE_PROPUESTA_NO_USABLE =
 
 /**
  * Une sugerencias del modelo con las secciones.
+ * Primero rematerializa marcadores con nombres del tenant; luego exige prosa usable.
  * Si falta alguna, es el prompt, o el texto no es prosa usable → error
  * (nunca se inventa un relleno para producción).
  */
@@ -132,6 +160,7 @@ export const mapearSugerenciasABorradores = (
   secciones: { code: string; title: string }[],
   suggestions: { text?: string | null }[],
   _resumenSeguimientos?: string,
+  nombres: NombresDelTenant = { persona: "", organizacion: "" },
 ): BorradorPorSeccion[] => {
   if (!secciones.length) {
     throw new DomainError(ErrorCodes.AI_PROVIDER_UNAVAILABLE, MENSAJE_PROPUESTA_NO_USABLE);
@@ -139,8 +168,11 @@ export const mapearSugerenciasABorradores = (
   const drafts: BorradorPorSeccion[] = [];
   for (let i = 0; i < secciones.length; i += 1) {
     const s = secciones[i]!;
-    // La anonimización va hacia el modelo (description), no hacia la UI.
-    const draft = String(suggestions[i]?.text ?? "").trim();
+    // Anonimización sólo hacia el modelo; al volver, nombres del tenant.
+    const draft = rematerializarMarcadores(
+      String(suggestions[i]?.text ?? "").trim(),
+      nombres,
+    );
     if (!esBorradorUsable(draft)) {
       throw new DomainError(ErrorCodes.AI_PROVIDER_UNAVAILABLE, MENSAJE_PROPUESTA_NO_USABLE);
     }
@@ -161,10 +193,15 @@ export const prepararContextoBorrador = async (
 
     const asg = rows(
       await t.query(
-        `SELECT asg.id, asg.status
+        `SELECT asg.id, asg.status,
+                p.full_name AS applicant_name,
+                org.legal_name AS organization_name
            FROM internship_assignment asg
+           JOIN internship_application a ON a.id = asg.application_id
+           JOIN person p ON p.id = a.applicant_person_id
+           JOIN organization org ON org.id = $2
           WHERE asg.id = $1`,
-        [assignmentId],
+        [assignmentId, ctx.organizationId],
       ),
     )[0];
     if (!asg) return noEncontrado("Esa asignación");
@@ -174,6 +211,10 @@ export const prepararContextoBorrador = async (
         "El borrador con IA se pide mientras la práctica está en curso.",
       );
     }
+    const nombres: NombresDelTenant = {
+      persona: String(asg.applicant_name ?? "").trim(),
+      organizacion: String(asg.organization_name ?? "").trim(),
+    };
 
     const templateId = String(input.templateId ?? "");
     if (!ES_UUID.test(templateId)) {
@@ -238,6 +279,7 @@ export const prepararContextoBorrador = async (
       secciones,
       description,
       resumenSeguimientos,
+      nombres,
     };
   });
 

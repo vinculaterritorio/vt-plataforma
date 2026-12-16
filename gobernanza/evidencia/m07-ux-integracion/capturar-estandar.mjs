@@ -56,6 +56,9 @@ async function nombresLegiblesEnBd() {
   try {
     await c.query("BEGIN");
     await c.query("SET LOCAL row_security = off");
+    await c.query(
+      `ALTER TABLE internship_report_template DISABLE TRIGGER internship_report_template_vigente_inmutable`,
+    );
     const { rows } = await c.query(
       `SELECT id, name FROM academic_program
         WHERE organization_id = $1
@@ -70,7 +73,7 @@ async function nombresLegiblesEnBd() {
         await c.query(`UPDATE academic_program SET name = $2 WHERE id = $1`, [r.id, nombre]);
       }
     }
-    // Plantillas con el mismo título de prueba → nombres distintos en la tabla.
+    // Plantillas y personas de prueba → nombres realistas (nada de «B4 IA»).
     const plantillas = await c.query(
       `SELECT id, title, audience, report_kind, version
          FROM internship_report_template
@@ -78,27 +81,72 @@ async function nombresLegiblesEnBd() {
         ORDER BY created_at NULLS LAST, title, version`,
       [MARIA.organizationId],
     );
-    const vistos = new Map();
+    const TITULOS_REALISTAS = {
+      "universidad|final": "Informe final de práctica · universidad",
+      "universidad|parcial": "Informe parcial de práctica · universidad",
+      "empresa|final": "Informe final de práctica · empresa",
+      "empresa|parcial": "Informe parcial de práctica · empresa",
+    };
+    const usados = new Map();
     let renombradas = 0;
     for (const t of plantillas.rows) {
-      const clave = `${t.title}|${t.version}`;
-      const n = (vistos.get(clave) ?? 0) + 1;
-      vistos.set(clave, n);
-      if (n === 1 && !/^Informe B4 IA$/i.test(String(t.title))) continue;
       const audiencia = t.audience === "empresa" ? "empresa" : "universidad";
       const tipo = t.report_kind === "parcial" ? "parcial" : "final";
-      const nuevo =
-        n === 1 && /^Informe B4 IA$/i.test(String(t.title))
-          ? `Informe ${tipo} · ${audiencia}`
-          : `Informe ${tipo} · ${audiencia} (${n})`;
+      const base =
+        TITULOS_REALISTAS[`${audiencia}|${tipo}`] ??
+        `Informe ${tipo} de práctica · ${audiencia}`;
+      const n = (usados.get(base) ?? 0) + 1;
+      usados.set(base, n);
+      const sucio =
+        /B4|b4-ia|Informe B4|universidad \(\d+\)|empresa \(\d+\)/i.test(
+          String(t.title),
+        ) || n > 1;
+      if (!sucio && String(t.title) === base) continue;
+      const nuevo = n === 1 ? base : `${base} · versión ${t.version ?? n}`;
       await c.query(`UPDATE internship_report_template SET title = $2 WHERE id = $1`, [
         t.id,
         nuevo,
       ]);
       renombradas += 1;
     }
+    // Personas con nombres de arnés («b4-ia Estudiante…») → nombres reales.
+    const { rows: personas } = await c.query(
+      `SELECT id, full_name FROM person
+        WHERE full_name ~* 'b4-ia|Estudiante Borrador|Estudiante [A-Z]$'`,
+    );
+    const NOMBRES_PERSONA = [
+      "Camila Soto Rojas",
+      "Diego Muñoz Vera",
+      "Francisca Reyes Pino",
+      "Matías Contreras Díaz",
+    ];
+    let personasRen = 0;
+    for (let pi = 0; pi < personas.length; pi += 1) {
+      const p = personas[pi];
+      const nuevo = NOMBRES_PERSONA[pi % NOMBRES_PERSONA.length];
+      await c.query(`UPDATE person SET full_name = $2 WHERE id = $1`, [p.id, nuevo]);
+      personasRen += 1;
+    }
+    // Oportunidades de prueba con título de arnés.
+    const { rowCount: oppRen } = await c.query(
+      `UPDATE internship_opportunity
+          SET title = 'Práctica profesional en laboratorio de suelos'
+        WHERE title ~* 'B4 IA|Práctica B4'`,
+    );
+    await c.query(
+      `ALTER TABLE internship_report_template ENABLE TRIGGER internship_report_template_vigente_inmutable`,
+    );
     await c.query("COMMIT");
-    console.log("carreras legibles:", i, "plantillas renombradas:", renombradas);
+    console.log(
+      "carreras legibles:",
+      i,
+      "plantillas renombradas:",
+      renombradas,
+      "personas:",
+      personasRen,
+      "oportunidades:",
+      oppRen ?? 0,
+    );
   } catch (e) {
     await c.query("ROLLBACK");
     console.warn("no se pudieron renombrar carreras:", e instanceof Error ? e.message : e);

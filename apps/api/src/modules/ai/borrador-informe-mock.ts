@@ -18,45 +18,26 @@ const parsearSecciones = (bloque: string): SeccionPedida[] => {
 };
 
 /**
- * Convierte líneas de seguimiento del prompt (ya anonimizadas hacia el modelo)
- * en frases naturales sin corchetes ni fechas ISO ni tipos internos.
+ * Prosa distinta por sección. Deja marcadores [persona]/[organización] para
+ * que el servicio los rematerialice con nombres del tenant (no van al proveedor
+ * en claro: el prompt ya llegó anonimizado).
  */
-const hechosNaturales = (seguimientos: string): string[] => {
-  const out: string[] = [];
-  for (const linea of seguimientos.split("\n")) {
-    let t = linea.trim();
-    if (!t) continue;
-    // Quita «AAAA-MM-DD · kind: » del frente.
-    t = t.replace(/^\d{4}-\d{2}-\d{2}\s*·\s*[a-záéíóúñ_]+\s*:\s*/i, "");
-    t = t
-      .replace(/\[persona\]/gi, "la persona en práctica")
-      .replace(/\[organización\]/gi, "la organización")
-      .replace(/\s+/g, " ")
-      .trim();
-    // Evita «la la persona» si el original ya traía artículo.
-    t = t.replace(/\b(de|con|a)\s+la la /gi, "$1 la ");
-    if (t) out.push(t);
-  }
-  return out;
-};
-
-const prosa = (titulo: string, seguimientos: string, code: string): string => {
-  const hechos = hechosNaturales(seguimientos);
-  const cuerpo =
-    hechos.length > 0
-      ? hechos.map((h) => (/\.$/.test(h) ? h : `${h}.`)).join(" ")
-      : "El avance de la práctica queda por precisar con el equipo.";
-
-  if (/asist/i.test(code) || /asist/i.test(titulo)) {
+const prosa = (_titulo: string, _seguimientos: string, code: string): string => {
+  if (/asist/i.test(code) || /asist/i.test(_titulo)) {
     return (
-      `La persona en práctica mantuvo actividad regular en el período. ${cuerpo} ` +
-      `La asistencia refleja esa continuidad en el centro de práctica.`
+      "Se registraron las horas de asistencia previstas para el período. " +
+      "[persona] mantuvo continuidad en el centro de práctica, " +
+      "con asistencia regular alineada al plan de trabajo."
     );
   }
-  const inicio = cuerpo.charAt(0).toLowerCase() + cuerpo.slice(1);
+  if (/resumen/i.test(code) || /resumen/i.test(_titulo)) {
+    return (
+      "[persona] avanzó el plan de trabajo acordado con [organización]. " +
+      "Las tareas del período quedaron al día según los seguimientos registrados."
+    );
+  }
   return (
-    `En el período observado, ${inicio} ` +
-    `Quedan registrados los avances del plan y el vínculo con la organización de acogida.`
+    "[persona] registró avances del plan con [organización] durante el período."
   );
 };
 
