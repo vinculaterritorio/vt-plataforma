@@ -128,6 +128,12 @@ export default function HomePage() {
         */}
       <WorkQueue />
 
+      <p className={styles.enlaceOperativo}>
+        <Link href="/internships" className={styles.enlacePracticas}>
+          Ver prácticas y tesis en curso
+        </Link>
+      </p>
+
       {/*
         El título NO es decoración: sin él, esta tabla quedaba justo debajo de
         «Pendientes · No hay nada pendiente en esta organización» y la

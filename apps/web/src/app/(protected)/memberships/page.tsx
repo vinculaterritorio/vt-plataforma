@@ -76,6 +76,9 @@ import styles from './page.module.css';
 import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { PageHeader } from '@/components/PageHeader';
+import { Badge } from '@/components/Badge';
+import { EmptyState } from '@vt/ui';
 
 /*
  * Quién ve el botón de llevarse la organización entera. Es EXACTAMENTE el mismo
@@ -509,15 +512,15 @@ export default function MembershipsPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${orgName} · Membresías`}</p>
-        <h1 className={styles.title}>Membresías</h1>
-        <p className={styles.caption}>
-          {canManage
-            ? `Solo de ${conPunto(orgName)} Administras las membresías como administración de la plataforma. No puedes otorgarte membresías, ni revocar o cambiar el rol de la membresía con la que estás trabajando ahora. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. GORE, CORFO y SERCOTEC no se dan de alta aquí (P-26).`
-            : `Solo de ${conPunto(orgName)} Las membresías las administra la plataforma. Para dar, cambiar o revocar una membresía, pídeselo a la administración de VinculaTerritorio.`}
-        </p>
-      </div>
+      <PageHeader
+        organizacion={orgName}
+        titulo="Membresías"
+        bajada={
+          canManage
+            ? `Administras las membresías como administración de la plataforma. No puedes otorgarte membresías, ni revocar o cambiar el rol de la membresía con la que estás trabajando ahora. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. GORE, CORFO y SERCOTEC no se dan de alta aquí (P-26).`
+            : `Las membresías las administra la plataforma. Para dar, cambiar o revocar una membresía, pídeselo a la administración de VinculaTerritorio.`
+        }
+      />
 
       {/*
         * Avisos (#255). El contenedor está SIEMPRE, con `tabIndex={-1}`, y el
@@ -542,8 +545,8 @@ export default function MembershipsPage() {
       </div>
 
       {(ROLES_QUE_SE_LA_LLEVAN as readonly string[]).includes(role ?? '') && (
-        <section className={styles.notice} aria-labelledby="portabilidad-titulo">
-          <h2 id="portabilidad-titulo" className={styles.title}>
+        <section className={styles.panelNeutro} aria-labelledby="portabilidad-titulo">
+          <h2 id="portabilidad-titulo" className={styles.historialTitulo}>
             Llevarte los datos de {orgName}
           </h2>
           {/*
@@ -752,16 +755,21 @@ export default function MembershipsPage() {
             onReintentar={() => void cargar()}
           />
         ) : rows.length === 0 ? (
-          <div className={styles.empty}>
-            <p>No hay membresías en {orgName} aún.</p>
-            {canManage && (
-              <p className={styles.vacioAccion}>
-                <Button variant="secondary" onClick={openModal}>
-                  Otorgar la primera
-                </Button>
-              </p>
-            )}
-          </div>
+          <EmptyState
+            headingLevel={2}
+            title={`No hay membresías en ${orgName} aún`}
+            description={
+              canManage
+                ? 'Otorga la primera membresía con el botón de arriba.'
+                : 'Cuando la plataforma otorgue una, aparecerá aquí.'
+            }
+          >
+            {canManage ? (
+              <Button variant="secondary" onClick={openModal}>
+                Otorgar la primera
+              </Button>
+            ) : null}
+          </EmptyState>
         ) : (
           <table className={styles.table} aria-labelledby="membresias-titulo">
             <thead>
@@ -799,7 +807,17 @@ export default function MembershipsPage() {
                     )}
                   </td>
                   <td data-label="Estado" className={styles.status}>
-                    {membershipStatusLabel(m.status)}
+                    <Badge
+                      status={
+                        m.status === 'active'
+                          ? 'converted'
+                          : m.status === 'revoked'
+                            ? 'archived'
+                            : 'draft'
+                      }
+                    >
+                      {membershipStatusLabel(m.status)}
+                    </Badge>
                   </td>
                   {canManage && (
                     <td data-label="Acciones" className={styles.actions}>

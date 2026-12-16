@@ -106,12 +106,14 @@ const FICHAS = [
   },
 ] as const;
 
-const OTRO_CONTEXTO = "Secretaría Técnica Ñuble, Gestor regional";
-const CONTEXTO_PROPIO = "Universidad Adventista de Chile, Gestor institucional";
+/** #469: el nombre accesible lleva el tipo de organización (« · Operador»). */
+const OTRO_CONTEXTO = "Secretaría Técnica Ñuble, Gestor regional · Operador";
+const CONTEXTO_PROPIO =
+  "Universidad Adventista de Chile, Gestor institucional · Universidad";
 
 /**
  * Pulsa el contexto activo de la barra y elige otro por su nombre accesible,
- * que es `${organización}, ${rol en castellano}` (ContextSwitcher.tsx:141).
+ * que es `${organización}, ${rol · tipo}` (ContextSwitcher + getRoleWithKindLabel).
  */
 async function cambiarContextoA(pagina: Page, nombreAccesible: string) {
   await pagina.getByRole("button", { name: /^Contexto activo:/ }).click();

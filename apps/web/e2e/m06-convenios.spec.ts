@@ -245,7 +245,8 @@ test("el ciclo de la pantalla: registrar, poner en vigencia y terminar", async (
   const titulo = `${MARCA} ciclo`;
   await page.goto("/agreements");
 
-  // --- registrar -----------------------------------------------------------
+  // --- registrar (alta plegada: mismo patrón que Prácticas) ---------------
+  await page.getByRole("button", { name: /\+?\s*Nuevo convenio/i }).click();
   await page.locator("#conv-titulo").fill(titulo);
   await page.getByRole("button", { name: "Registrar convenio" }).click();
 

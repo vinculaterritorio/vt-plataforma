@@ -46,7 +46,8 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CircleCheck, CircleDashed } from 'lucide-react';
-import { Alert, Badge, Button } from '@vt/ui';
+import { Alert, Button } from '@vt/ui';
+import { Badge } from '@/components/Badge';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import {
@@ -347,13 +348,13 @@ function Tarjeta({
     <li className={propio.tarjeta} data-testid={`firma-${def.code}`}>
       <div className={propio.cabecera}>
         <span className={propio.codigo}>{def.code}</span>
-        {def.status === 'propuesta' && <Badge tone="warning">Propuesta, sin firmar</Badge>}
+        {def.status === 'propuesta' && <Badge status="warning">Propuesta, sin firmar</Badge>}
         {def.status === 'firmada' && (
-          <Badge tone="success">
+          <Badge status="converted">
             {fecha(def.signedAt) ? `Firmada el ${fecha(def.signedAt)}` : 'Firmada'}
           </Badge>
         )}
-        {def.status === 'retirada' && <Badge tone="neutral">Retirada</Badge>}
+        {def.status === 'retirada' && <Badge status="archived">Retirada</Badge>}
       </div>
 
       <h2 id={tituloId} className={propio.nombre}>

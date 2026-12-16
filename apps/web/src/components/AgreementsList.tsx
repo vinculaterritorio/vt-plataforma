@@ -108,6 +108,8 @@ export function AgreementsList() {
   const [tipo, setTipo] = useState('marco');
   const [resumen, setResumen] = useState('');
   const [firmadoEl, setFirmadoEl] = useState('');
+  /** Alta plegada: mismo patrón que Prácticas (no formulario fijo bajo la lista). */
+  const [altaAbierta, setAltaAbierta] = useState(false);
   const [activando, setActivando] = useState<string | null>(null);
   const [terminando, setTerminando] = useState<string | null>(null);
   const [motivoTermino, setMotivoTermino] = useState('');
@@ -740,6 +742,18 @@ export function AgreementsList() {
         * y el botón se estiraba a su altura. `BloqueAlta` lo coloca por
         * envoltorio, que es lo único que la rejilla mira.
         */}
+      <div className={styles.toolbar}>
+        <Button
+          type="button"
+          variant="primary"
+          size="compact"
+          aria-expanded={altaAbierta}
+          onClick={() => setAltaAbierta((v) => !v)}
+        >
+          {altaAbierta ? 'Ocultar formulario' : '+ Nuevo convenio'}
+        </Button>
+      </div>
+      {altaAbierta && (
       <BloqueAlta
         obligatorios
         titulo="Nuevo convenio"
@@ -758,6 +772,7 @@ export function AgreementsList() {
             setTitulo('');
             setResumen('');
             setFirmadoEl('');
+            setAltaAbierta(false);
           });
         }}
         nota={
@@ -817,6 +832,7 @@ export function AgreementsList() {
           />
         </div>
       </BloqueAlta>
+      )}
     </div>
   );
 }

@@ -4,8 +4,11 @@
 
 'use client';
 
+import Link from 'next/link';
+import { buttonLinkProps } from '@vt/ui';
 import { canConvertNeed, canExportCatalogue } from '@/services/roles';
 import { ChallengesList } from '@/components/ChallengesList';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
@@ -40,20 +43,25 @@ export default function ChallengesPage() {
     );
   }
 
+  const puedeConvertir = canConvertNeed(org.role);
+
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>
-          {`${org.organizationName} · Desafíos`}
-        </p>
-        <h1 className={styles.title}>Desafíos</h1>
-        <p className={styles.subtitle}>
-          Nacen de una necesidad convertida. Guardar un borrador no publica.
-        </p>
-      </div>
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Desafíos"
+        bajada="Nacen de una necesidad convertida. Guardar un borrador no publica."
+        accion={
+          puedeConvertir ? (
+            <Link href="/needs" {...buttonLinkProps()}>
+              Elegir una necesidad para convertir
+            </Link>
+          ) : undefined
+        }
+      />
       <ChallengesList
         canExport={canExportCatalogue(org.role)}
-        canConvert={canConvertNeed(org.role)}
+        canConvert={puedeConvertir}
       />
     </div>
   );

@@ -250,10 +250,11 @@ export default function FundingPage() {
         * que en el directorio de organizaciones.
         */}
       <PageHeader
-        titulo="Convocatorias"
+        organizacion={session?.activeContext?.organizationName}
+        titulo="Financiamiento"
         bajada={
           <>
-            El catálogo es común a todas las organizaciones y lo mantiene la
+            Catálogo de convocatorias común a todas las organizaciones; lo mantiene la
             Secretaría Técnica regional. Cada fila lleva la dirección oficial donde
             se publicó y la fecha en que se comprobó:{' '}
             <strong>sin eso sería un rumor</strong>.
@@ -333,39 +334,66 @@ export default function FundingPage() {
       ) : (
         <>
         <ListaCortada mostradas={convocatorias.length} total={totalConvocatorias} tope={TOPE_DEL_LISTADO} />
-        <ul className={propio.lista}>
+        <table className={lista.table} aria-label="Convocatorias de financiamiento">
+          <thead>
+            <tr>
+              <th scope="col">Convocatoria</th>
+              <th scope="col">Instrumento</th>
+              <th scope="col">Fechas</th>
+              <th scope="col">Oficial</th>
+            </tr>
+          </thead>
+          <tbody>
           {convocatorias.map((c) => (
-            <li key={c.id} className={propio.fila} data-testid={`call-${c.id}`}>
-              <span className={propio.texto}>
-                <span className={propio.titulo}>{c.name}</span>
-                {/* RF-002. Instrumento y fuente, siempre: «Capital Semilla» sin
-                    decir de quién es el dinero no sirve para decidir. */}
-                <span className={propio.meta}>
-                  {c.instrumentName ?? 'Sin instrumento'}
-                  {c.sourceName ? ` · ${c.sourceName}` : ''}
-                  {c.sourceKind ? ` (${c.sourceKind})` : ''}
-                </span>
-                <span className={propio.meta}>
-                  {c.opensOn ? `Abre el ${formatDay(c.opensOn)}` : 'Sin fecha de apertura'}
-                  {' · '}
-                  {c.closesOn ? `cierra el ${formatDay(c.closesOn)}` : 'sin fecha de cierre'}
-                  {c.amountMax
-                    ? ` · hasta ${c.amountMax.toLocaleString('es-CL')} ${c.currency}`
-                    : ''}
-                </span>
-                {/* RF-003 */}
-                <span className={propio.meta}>
-                  <a
-                    href={c.officialUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={lista.titleLink}
-                  >
-                    Bases oficiales
-                  </a>
-                  {` · comprobadas el ${formatDay(c.verifiedOn)}`}
-                </span>
-
+            <tr key={c.id} data-testid={`call-${c.id}`}>
+              <td data-label="Convocatoria">
+                <span className={lista.titleLink}>{c.name}</span>
+              </td>
+              <td data-label="Instrumento">
+                {c.instrumentName ?? 'Sin instrumento'}
+                {c.sourceName ? ` · ${c.sourceName}` : ''}
+                {c.sourceKind ? ` (${c.sourceKind})` : ''}
+                {c.amountMax
+                  ? ` · hasta ${c.amountMax.toLocaleString('es-CL')} ${c.currency}`
+                  : ''}
+              </td>
+              <td data-label="Fechas" className={lista.date}>
+                {c.opensOn ? `Abre ${formatDay(c.opensOn)}` : 'Sin apertura'}
+                {' · '}
+                {c.closesOn ? `cierra ${formatDay(c.closesOn)}` : 'sin cierre'}
+              </td>
+              <td data-label="Oficial">
+                <a
+                  href={c.officialUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={lista.titleLink}
+                >
+                  Bases oficiales
+                </a>
+                {` · ${formatDay(c.verifiedOn)}`}
+                {mantieneElCatalogo && abierto !== `editar:${c.id}` && (
+                  <>
+                    {' · '}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="compact"
+                      id={`corregir-convocatoria-${c.id}`}
+                      aria-label={`Corregir la convocatoria ${c.name}`}
+                      onClick={() => {
+                        setAbierto(`editar:${c.id}`);
+                        setAbre(c.opensOn ?? '');
+                        setCierra(c.closesOn ?? '');
+                        setUrl(c.officialUrl);
+                        setVerificadaEl('');
+                        setEnfocar(`editar-abre-${c.id}`);
+                      }}
+                    >
+                      Corregir
+                    </Button>
+                  </>
+                )}
                 {mantieneElCatalogo && abierto === `editar:${c.id}` && (
                   <form
                     className={propio.formulario}
@@ -448,33 +476,11 @@ export default function FundingPage() {
                     </div>
                   </form>
                 )}
-              </span>
-
-              <span className={propio.acciones}>
-                {mantieneElCatalogo && abierto !== `editar:${c.id}` && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    id={`corregir-convocatoria-${c.id}`}
-                    aria-label={`Corregir la convocatoria ${c.name}`}
-                    onClick={() => {
-                      setAbierto(`editar:${c.id}`);
-                      setAbre(c.opensOn ?? '');
-                      setCierra(c.closesOn ?? '');
-                      setUrl(c.officialUrl);
-                      // CONTRA O1: sin precargar. Una fecha puesta sola renovaba
-                      // el sello sin que nadie hubiera vuelto a mirar la página.
-                      setVerificadaEl('');
-                      setEnfocar(`editar-abre-${c.id}`);
-                    }}
-                  >
-                    Corregir
-                  </Button>
-                )}
-              </span>
-            </li>
+              </td>
+            </tr>
           ))}
-        </ul>
+          </tbody>
+        </table>
         </>
       )}
 

@@ -37,7 +37,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { Eye, LogIn, MapPinned } from 'lucide-react';
-import { Badge, EmptyState, Skeleton, buttonLinkProps } from '@vt/ui';
+import { EmptyState, Skeleton, buttonLinkProps } from '@vt/ui';
+import { Badge } from './Badge';
 import {
   obtenerCifrasDelTerritorio,
   type TerritorialIndicatorCell,
@@ -236,7 +237,7 @@ function Cuerpo({ datos }: { datos: TerritorialIndicators }) {
     <>
       <div className={styles.encabezado}>
         <p className={styles.rotulo}>
-          <Badge tone="warning">PROPUESTA</Badge>
+          <Badge status="warning">PROPUESTA</Badge>
           <span>{datos.aviso}</span>
         </p>
         <dl className={styles.ficha}>

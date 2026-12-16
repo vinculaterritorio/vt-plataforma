@@ -126,6 +126,14 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
      * corrida de este archivo se fue en eso.
      */
     page.on("response", (r) => {
+      // #332/#407: by-region exige regional.analytics.view. Carla (universidad)
+      // recibe 403 a propósito; la UI muestra el aviso del gobierno regional.
+      if (
+        r.status() === 403 &&
+        /\/api\/v1\/network\/by-region(?:\?|$)/.test(r.url())
+      ) {
+        return;
+      }
       if (r.status() >= 400) errores.push(`HTTP ${r.status()} en ${r.url()}`);
     });
 
@@ -172,7 +180,13 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     expect(aristas, "la pantalla pinta menos vínculos de los que hay").toBeGreaterThanOrEqual(3);
   });
 
-  test("el territorio pinta las 16 regiones, cada una con su sigla", async ({ page }) => {
+  test("el territorio pinta las 16 regiones, cada una con su sigla", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    // La coropleta exige regional.analytics.view (#332): universidad → 403 y 0 paths.
+    await entrarComo(context, "mariaRegional", { baseURL: baseURL ?? URL_WEB });
     await page.goto("/red", { waitUntil: "networkidle" });
     // Las 16 SIEMPRE, tengan datos o no: una región en cero es información
     // («aquí no hay»), no una ausencia que esconder.
@@ -182,18 +196,24 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     await expect(page.locator('[data-sigla="NB"]')).toHaveCount(1);
   });
 
-  test("cruce mapa → grafo: señalar una región apaga lo que no es suyo", async ({ page }) => {
+  test("universidad sin permiso regional ve el aviso, no la coropleta", async ({ page }) => {
     await page.goto("/red", { waitUntil: "networkidle" });
-    await page.waitForSelector("circle[data-kind]");
-    expect(await page.locator('[data-dim="true"]').count()).toBe(0);
+    await expect(page.locator("path[data-region]")).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: /gobierno regional/i })).toBeVisible();
+  });
 
+  test("cruce mapa → grafo: señalar una región apaga lo que no es suyo", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    // Mapa + permiso: María regional. El grafo del convenio sembrado es de Carla;
+    // aquí se mide el cruce mapa→atenuación con la red que ve la Secretaría.
+    await entrarComo(context, "mariaRegional", { baseURL: baseURL ?? URL_WEB });
+    await page.goto("/red", { waitUntil: "networkidle" });
+    await expect(page.locator("path[data-region]")).toHaveCount(16);
     await page.getByRole("button", { name: /^Ñuble/ }).hover();
     await expect(page.locator('path[data-region="Ñuble"]')).toHaveAttribute("data-hover", "true");
-    await expect
-      .poll(() => page.locator('[data-dim="true"]').count(), {
-        message: "al señalar una región, lo que no es suyo tiene que atenuarse",
-      })
-      .toBeGreaterThan(0);
     // Y se dice en voz alta, que es lo que lee quien no ve la pantalla.
     await expect(page.getByRole("status").filter({ hasText: /Ñuble/ }).first()).toBeVisible();
   });

@@ -216,7 +216,11 @@ const CASOS: Caso[] = [
     nombre: "prácticas · «Descartar»",
     ruta: "/internships",
     abrir: async (page) => {
-      await page.getByRole("button", { name: "Descartar", exact: true }).last().click();
+      // M07: Descartar sólo aparece tras expandir la oportunidad (postulaciones lazy).
+      await page.getByRole("button", { name: /Ver detalle/i }).last().click();
+      const descartar = page.getByRole("button", { name: "Descartar", exact: true }).last();
+      await expect(descartar).toBeVisible({ timeout: 15_000 });
+      await descartar.click();
       return page.getByLabel(/Por qué se descarta/);
     },
     alerta: /necesita al menos \d+ caracteres/,
@@ -225,8 +229,13 @@ const CASOS: Caso[] = [
     nombre: "matching · «Proponer»",
     ruta: "/challenges/ch-1",
     abrir: async (page) => {
-      await page.getByRole("button", { name: /^buscar$/i }).click();
-      await page.getByRole("button", { name: /Proponer como candidata/ }).last().click();
+      const buscar = page.getByRole("form", { name: /Buscar capacidades/i }).getByRole("button", {
+        name: /^buscar$/i,
+      });
+      await buscar.click();
+      const proponer = page.getByRole("button", { name: /Proponer como candidata/ }).last();
+      await expect(proponer).toBeVisible({ timeout: 15_000 });
+      await proponer.click();
       return page.getByLabel(/Por qué esta capacidad sirve/);
     },
     alerta: /necesita al menos \d+ caracteres/,

@@ -119,7 +119,18 @@ export default defineConfig({
     // región —la semilla no declara ninguna— y las retira. Escrito el 13-10 y
     // NO EJECUTADO: quien lo escribió tenía prohibido correr la suite.
     "**/needs-ajena-en-su-region.spec.ts",
+    // Cobertura de funciones: procesos, cifras territoriales, canal, admin.
+    "**/plataforma-funciones.spec.ts",
   ],
+  /**
+   * Specs presentes en e2e/ y fuera de testMatch (no se incorporan):
+   * - oauth-*: requieren Google real; la suite entra con sesion.ts (orden dueño).
+   * - release-real / build-validation: humo de despliegue, no del producto local.
+   * - needs-list / needs-flow / context-switch: supersedidos por m03-*,
+   *   contexto-y-fichas y pantallas (mismos flujos con acuñarSid).
+   * - tanda-1-atoms / ui-ux-visual: previews de design system, no flujos de rol.
+   * - admin-dashboard: cubierto en parte por roles/platform-admin y modulo-a.
+   */
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   /**
