@@ -336,11 +336,15 @@ test.describe("M07 recorrido funcional", () => {
     await page.locator("#plantilla-titulo").fill(tituloTpl);
     await page.locator("#plantilla-audiencia").selectOption("universidad");
     await editorTpl.getByRole("button", { name: /crear plantilla/i }).click();
+    // Tras crear, el editor sigue abierto en borrador con «Publicar».
+    await expect(editorTpl.getByRole("button", { name: /^publicar$/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await foto(page, "b3-plantilla-borrador");
+    await editorTpl.getByRole("button", { name: /^publicar$/i }).click();
     const filaTpl = filaPorTexto(page, tituloTpl);
     await expect(filaTpl).toBeVisible({ timeout: 15_000 });
-    await foto(page, "b3-plantilla-borrador");
-    await filaTpl.getByRole("button", { name: /^publicar$/i }).click();
-    await expect(filaTpl).toContainText(/vigente/i, { timeout: 15_000 });
+    await expect(filaTpl).toContainText(/publicada|vigente/i, { timeout: 15_000 });
     await foto(page, "b3-plantilla-publicada");
 
     await pestana(page, /^asignaciones$/i);
