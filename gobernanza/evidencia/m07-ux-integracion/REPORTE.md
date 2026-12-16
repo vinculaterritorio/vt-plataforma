@@ -14,7 +14,7 @@
 | `CI=1 pnpm e2e e2e/m07-recorrido-funcional.spec.ts e2e/m07-oleada-b.spec.ts --project=chromium` | **4/4 passed** (exit 0) | Ciclo por pantalla: plantilla → redactar → editar → revisar → firmar (contenido se conserva); B4 IA proponer/aceptar; B5 ancla; operador; 390 px |
 | HTTP API `practicas-ia-b4-http` + `snapshot` + `busqueda/consulta` | **32/32 passed** | D23 sin `aceptar` no persiste; con `aceptar: true` sí; PRAC-* en snapshot; ficha oportunidad en búsqueda |
 | Stack local | API host `:3001` + web `:3000` + Postgres Docker `:55432` | La red bridge Docker API↔Postgres falló en este VM (`nc` timeout); se midió con API en host contra `127.0.0.1:55432` |
-| `pnpm gate` | Ver asiento de corrida al cierre del PR | Se corrigieron rojos propios (OpenAPI `aceptar`, token `--vt-type-h2`, rutas SIN_PANTALLA, lint, `updated_by` autoría de 0137) |
+| `pnpm gate` | **Todo pasa** (exit 0) | Incluye 89 tablas/huella 0137, API 3311 tests, web 2606, SQL 62/62. SHA medido en rama `0b4e606d`+ |
 
 ---
 
