@@ -816,6 +816,41 @@ declara y producción no sirve (30-10-2026) son
 controlador lee `origin`, `sector_code` y `desired_visibility`, que la 0119
 crea). El orden del paso 5 no cambia: migraciones, y el API en el acto.
 
+## De la 0128 a la 0136: M07 Oleada B (D13 + B1–B5)
+
+> Añadido el 16-12-2026, con el puente B5 sobre Oleada A. Este runbook cubría
+> la ventana hasta la 0127 (canal territorial); la Oleada B de prácticas y el
+> predicado de anclaje D13 llegaron después y su paso de aplicación no estaba
+> escrito.
+
+**Qué son.** Nueve migraciones de M07 Oleada B y del cierre de lectura D13:
+
+| Migración | Qué hace |
+|---|---|
+| 0128 | El participante lee el proyecto vía `project_organization` (D13): SELECT RLS de `project`/`project_organization`; no abre escritura |
+| 0129 | Carreras: catálogo propio de la universidad (`academic_program`) |
+| 0130 | Oferta/cupo de prácticas por carrera y período (`internship_supply`, áreas) |
+| 0131 | Estudiante + consentimiento (`student_enrollment`) |
+| 0132 | Postulación institucional: la universidad postula por su estudiante (cierra D14 A / I-30) |
+| 0133 | Plantillas y rúbricas de informe versionadas |
+| 0134 | Informe ligado a la asignación, con nota oficial |
+| 0135 | AI-06 habilitado como borrador de informe de práctica (M07 B4); catálogo sigue en 11 |
+| 0136 | La universidad invitada puede anclar tesis/memorias al desafío (amplía D13) |
+
+**Candados.** Varias toman `ACCESS EXCLUSIVE` o sustituyen funciones/políticas
+sobre tablas de prácticas y de proyecto (`lock_timeout` de segundos). Misma
+regla que las ventanas anteriores: fuera de horas de uso; si una tabla está
+ocupada, abortan enteras sin recibo y se reintenta por `migrar.mjs` entero.
+La 0128 reescribe políticas de `project` y `project_organization`; la 0132
+reemplaza el cuerpo del disparador de postulación; la 0135 es un `UPDATE` del
+catálogo `ai_agent` (sin candado de fila de negocio).
+
+**API en la misma ventana, migraciones primero.** Sin 0128–0136 aplicadas, el
+API nuevo de B5 rompería `/internships`: las rutas B1–B5 y los predicados/RLS
+de anclaje D13 asumen columnas y políticas nuevas (carreras, oferta, inscripción,
+informe, ancla de tesis) y AI-06 `enabled` en el catálogo. El orden del paso 5
+no cambia: migraciones, y el API en el acto.
+
 ### Paso 0, en sólo lectura y en producción, antes de aplicar
 
 Lo exige el acta (I-25): las cinco abortan y NOMBRAN las filas que violan, y no

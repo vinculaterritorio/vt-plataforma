@@ -48,7 +48,9 @@
  *   gestor institucional lo ejecutan— y `regional.observe` sólo la abre un
  *   organismo del Estado. De proyecto: los recursos del proyecto (entregables,
  *   miembros, organizaciones ligadas) los administra el contexto de la
- *   organización dueña y a los demás ámbitos les es 404 indistinguible.
+ *   organización dueña. Desde la 0128 (D13) la organización ligada como
+ *   participante lee el proyecto (200); quien no participa (p. ej. la ST) sigue
+ *   en 404 indistinguible. La escritura de entregables sigue denegada a ambos.
  *
  *   VT-M01-RF-009 · «sustituir Operador Regional sin pérdida de continuidad»:
  *   sin motivo escrito no hay sustitución y el saliente sigue en su puesto;
@@ -927,8 +929,9 @@ describe("Aceptación M01 — organizaciones, membresías, permisos y continuida
     expect(observarST.status, "y la ST operadora tampoco: no es organismo del Estado").toBe(403);
 
     // DE PROYECTO: los recursos del proyecto los administra el contexto de la
-    // organización dueña; a los ámbitos institucional y regional de OTRA
-    // organización, el proyecto ajeno es 404 indistinguible de lo inexistente.
+    // organización dueña. Desde la 0128 (D13) la universidad ligada como
+    // colaboradora SÍ lee el proyecto; la ST, que no es participante, sigue
+    // en 404 indistinguible. Ninguna de las dos escribe entregables.
     const proyecto = await api.ok<{ id: string; status: string }>(
       await api.enviar("/projects", empA.sid, {
         title: `${MARCA} proyecto de la separación de ámbitos`,
@@ -957,23 +960,30 @@ describe("Aceptación M01 — organizaciones, membresías, permisos y continuida
       gestionPropia.some((o) => o.organizationId === uniB.org),
       "la dueña administra las organizaciones ligadas a su proyecto",
     ).toBe(true);
-    for (const [quien, nombre] of [
-      [uniB.sid, "la universidad ligada"],
-      [stC.sid, "la Secretaría Técnica"],
-    ] as const) {
-      const ajeno = await api.pedir(`/projects/${proyecto.id}`, quien);
-      const ajenoInexistente = await api.pedir(`/projects/${randomUUID()}`, quien);
-      expect(ajeno.status, `para ${nombre}, el proyecto ajeno es indistinguible`).toBe(
-        ajenoInexistente.status,
-      );
-      expect(ajeno.status).toBe(404);
-      const editarAjeno = await api.enviar(
-        `/projects/${proyecto.id}/deliverables`,
-        quien,
-        { title: `${MARCA} entregable colado`, description: "No es de su ámbito." },
-      );
-      expect(editarAjeno.status, `${nombre} no escribe en el proyecto ajeno`).toBe(404);
-    }
+
+    // uniB es participante (colaboradora): lectura 200 tras 0128; escritura 404.
+    const lecturaUniB = await api.pedir(`/projects/${proyecto.id}`, uniB.sid);
+    expect(lecturaUniB.status, "la universidad ligada lee el proyecto compartido (0128)").toBe(200);
+    const escrituraUniB = await api.enviar(
+      `/projects/${proyecto.id}/deliverables`,
+      uniB.sid,
+      { title: `${MARCA} entregable colado`, description: "No es de su ámbito." },
+    );
+    expect(escrituraUniB.status, "la universidad ligada no escribe entregables").toBe(404);
+
+    // stC no es participante: lectura 404 indistinguible de inventado; escritura 404.
+    const lecturaStC = await api.pedir(`/projects/${proyecto.id}`, stC.sid);
+    const inventadoStC = await api.pedir(`/projects/${randomUUID()}`, stC.sid);
+    expect(lecturaStC.status, "para la ST, el proyecto ajeno es indistinguible").toBe(
+      inventadoStC.status,
+    );
+    expect(lecturaStC.status, "la ST no participa: sigue 404").toBe(404);
+    const escrituraStC = await api.enviar(
+      `/projects/${proyecto.id}/deliverables`,
+      stC.sid,
+      { title: `${MARCA} entregable colado`, description: "No es de su ámbito." },
+    );
+    expect(escrituraStC.status, "la Secretaría Técnica no escribe en el proyecto ajeno").toBe(404);
   });
 
   it("VT-M01-RF-009 · sustituir al Operador Regional sin pérdida de continuidad: sucesor puesto antes de revocar, acceso cortado al instante, sucesor operando y el traspaso quedó escrito con motivo y ambos extremos", async () => {

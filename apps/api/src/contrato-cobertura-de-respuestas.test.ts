@@ -151,8 +151,9 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         (GET assignment reports + scores) y propose-collaborative-project
  *         con filas. 229 + 6 + 4 = 239; el contrato declara 248 rutas (9 sin
  *         2xx JSON o aún no ejercidas fuera del trinquete de esquema).
+ *   238 · 16-12-2026 post-merge (Oleada A + B5): 238 validadas; 238 + 6 + 4 = 248.
  */
-const VALIDADAS = 229;
+const VALIDADAS = 238;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

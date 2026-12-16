@@ -56,6 +56,8 @@ describe("M09: reuniones por HTTP", () => {
   let baseUrl: string;
   let migrador: MigradorConTenant;
   let proyecto = "";
+  /** Proyecto de UnACh SIN fila en `project_organization` para Agrícola (negativo RF-002). */
+  let proyectoSoloUnach = "";
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -122,7 +124,8 @@ describe("M09: reuniones por HTTP", () => {
     // con el tenant de UnACh puesto.
 
     // Un proyecto de UnACh con Agrícola como co-ejecutora: es lo que hace
-    // alcanzable a Rodrigo desde una reunión de UnACh.
+    // alcanzable a Rodrigo desde una reunión de UnACh. Desde la 0128 (D13) el
+    // participante SÍ lee el proyecto compartido vía `project_organization`.
     const p = (
       await migrador.query(
         `INSERT INTO project (organization_id, created_by, title)
@@ -136,11 +139,23 @@ describe("M09: reuniones por HTTP", () => {
        VALUES ($1, $2, 'coejecutora')`,
       [proyecto, ORG_AGRICOLA_LAS_VEGAS],
     );
+
+    // Segundo proyecto de UnACh sin participación de Agrícola: sirve al negativo
+    // RF-002 (tras 0128 el compartido ya no es 404 para la co-ejecutora).
+    const pSolo = (
+      await migrador.query(
+        `INSERT INTO project (organization_id, created_by, title)
+         VALUES ($1, $2, 'Proyecto solo UnACh (sin Agrícola)') RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY],
+      )
+    ).rows[0] as { id: string };
+    proyectoSoloUnach = pSolo.id;
   });
 
   afterAll(async () => {
     await migrador.query(`DELETE FROM meeting WHERE organization_id = $1`, [ORG_UNACH]);
     await migrador.query(`DELETE FROM project WHERE id = $1`, [proyecto]);
+    await migrador.query(`DELETE FROM project WHERE id = $1`, [proyectoSoloUnach]);
     // El colega se retira en orden inverso al que se sembró, y eso incluye lo
     // que APUNTA a él. Las dos veces que este afterAll se rompió, el archivo
     // salió ROJO con todos sus tests en verde —«Tests 18 passed / Test Files 1
@@ -172,13 +187,15 @@ describe("M09: reuniones por HTTP", () => {
   });
 
   it("y de un proyecto que no se ve, no (RF-002)", async () => {
-    // El proyecto EXISTE y es de UnACh: desde Agrícola no se ve. Con un uuid
+    // Tras 0128 Agrícola SÍ ve el proyecto compartido (co-ejecutora). El negativo
+    // usa un segundo proyecto de UnACh SIN fila en project_organization para
+    // Agrícola: existe, pero desde Agrícola es 404 indistinguible. Con un uuid
     // inventado el 404 vendría de que no existe y el test no probaría nada.
     const res = await crearReunion(SID_AGRICOLA, {
       title: "Intrusa",
       heldAt: "2026-09-01T15:00:00.000Z",
       subjectType: "project",
-      subjectId: proyecto,
+      subjectId: proyectoSoloUnach,
     });
     expect(res.status).toBe(404);
   });
