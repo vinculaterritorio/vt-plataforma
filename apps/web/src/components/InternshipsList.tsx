@@ -478,8 +478,11 @@ export function InternshipsList({
     if (abierta) await cargarPostulaciones(oportunidadId);
   };
 
-  const cargarSeguimiento = async (assignmentId: string) => {
-    if (checkpoints[assignmentId] !== undefined) return;
+  const cargarSeguimiento = async (assignmentId: string, forzar = false) => {
+    // Sin `forzar`, no repite si ya hay lista o error. Tras guardar un
+    // checkpoint hay que forzar: setState es asíncrono y el early-return
+    // miraba el valor viejo y dejaba la UI sin el resumen recién guardado.
+    if (!forzar && checkpoints[assignmentId] !== undefined) return;
     try {
       const lista = await listCheckpoints(assignmentId);
       setCheckpoints((prev) => ({ ...prev, [assignmentId]: lista }));
@@ -1454,8 +1457,7 @@ export function InternshipsList({
                               setSegFecha('');
                               setSegResumen('');
                               setSegNota('');
-                              setCheckpoints((prev) => ({ ...prev, [a.id]: undefined }));
-                              await cargarSeguimiento(a.id);
+                              await cargarSeguimiento(a.id, true);
                             });
                           }}
                         >

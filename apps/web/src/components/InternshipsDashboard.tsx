@@ -24,11 +24,11 @@ export function InternshipsDashboard({
       testId="practicas-dashboard"
       totalTenant={totalTenant}
       tarjetas={[
-        { valor: oportunidadesPublicadas, rotulo: 'Oportunidades publicadas' },
-        { valor: postulacionesPendientes, rotulo: 'Postulaciones por revisar' },
-        { valor: practicasEnCurso, rotulo: 'Prácticas en curso' },
-        { valor: informesPendientes, rotulo: 'Informes por firmar o recibir' },
-        { valor: ancladasADesafioOProyecto, rotulo: 'Ancladas a un desafío o proyecto' },
+        { valor: oportunidadesPublicadas, rotulo: 'Publicadas' },
+        { valor: postulacionesPendientes, rotulo: 'Por revisar' },
+        { valor: practicasEnCurso, rotulo: 'En curso' },
+        { valor: informesPendientes, rotulo: 'Informes' },
+        { valor: ancladasADesafioOProyecto, rotulo: 'Ancladas' },
       ]}
     />
   );

@@ -45,34 +45,35 @@
  * ESTANDAR_PRESENTACION.md §cifras — el resumen no debe ocupar la 1.ª pantalla.
  */
 @media (max-width: 640px) {
+  /* Tres por fila → a lo sumo dos renglones; la lista queda en el 1.er viewport. */
   .rejilla {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--vt-space-2xs, 4px);
     margin-bottom: var(--vt-space-2xs, 4px);
   }
 
   .tarjeta {
-    flex-direction: row;
-    align-items: baseline;
-    gap: var(--vt-space-2xs, 4px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
     min-width: 0;
     max-width: none;
-    padding: var(--vt-space-2xs, 4px) var(--vt-space-sm);
+    padding: 2px var(--vt-space-2xs, 4px);
   }
 
   .valor {
     font-size: var(--vt-type-ui);
     line-height: 1.1;
-    flex: 0 0 auto;
   }
 
   .rotulo {
     font-size: var(--vt-type-micro);
-    line-height: 1.2;
+    line-height: 1.15;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    max-width: 100%;
   }
 
   .aviso {
