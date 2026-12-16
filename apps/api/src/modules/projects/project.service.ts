@@ -446,17 +446,33 @@ const marcarActividad = async (t: Tx, projectId: string): Promise<void> => {
 };
 
 /**
- * Proyecto visible o 404. Se usa antes de crear cualquier hijo.
+ * Proyecto visible o 404. Sirve para LECTURA (listados) y como base de la
+ * escritura. Desde la 0128 (D13) el participante también lo ve.
  *
- * Desde la 0109 (#377) la base también lo exige: el hito, el entregable y el
- * riesgo son de la organización de su proyecto (claves compuestas
- * `<tabla>_misma_organizacion_que_su_proyecto`, 23503). No se traduce: esta
- * comprobación va antes y responde 404 al proyecto ajeno, y el hijo se escribe
- * con `ctx.organizationId`; quien escriba sin ella recibe un 500, no un hijo
- * colgado de un proyecto ajeno (`m05-el-hijo-es-de-su-proyecto.sql`).
+ * Desde la 0109 (#377) la base también exige que el hito, el entregable y el
+ * riesgo sean de la organización de su proyecto (claves compuestas
+ * `<tabla>_misma_organizacion_que_su_proyecto`, 23503). Esa FK sola daría 500:
+ * las escrituras usan `exigirProyectoPropio` para responder 404 antes.
  */
 const exigirProyecto = async (t: Tx, projectId: string): Promise<Row> =>
   (await leerProyecto(t, projectId)) ?? noEncontrado();
+
+/**
+ * Proyecto de la organización activa, o 404 indistinguible.
+ *
+ * Tras 0128 el participante LEE el proyecto compartido; los hijos siguen
+ * siendo sólo de la dueña. Sin esta comprobación, `exigirProyecto` deja pasar
+ * al colaborador y el INSERT revienta en 500 por la FK de la 0109.
+ */
+const exigirProyectoPropio = async (
+  t: Tx,
+  projectId: string,
+  organizationId: string,
+): Promise<Row> => {
+  const proyecto = await exigirProyecto(t, projectId);
+  if (String(proyecto.organization_id) !== organizationId) noEncontrado();
+  return proyecto;
+};
 
 /** RF-005. `planned_on` es lo comprometido; `met_on`, lo ocurrido. */
 export const crearHito = async (
@@ -476,7 +492,7 @@ export const crearHito = async (
     if (!esFecha(String(input.plannedOn))) {
       validacion("La fecha comprometida del hito no es una fecha: escríbela como aaaa-mm-dd.");
     }
-    await exigirProyecto(t, projectId);
+    await exigirProyectoPropio(t, projectId, ctx.organizationId);
 
     const fila = rows(
       await t.query(
@@ -560,7 +576,7 @@ export const crearEntregable = async (
     validarCamposDeTexto(input, ["title", "description"]);
     const title = String(input.title ?? "").trim();
     if (!title) validacion("El entregable necesita un título.");
-    await exigirProyecto(t, projectId);
+    await exigirProyectoPropio(t, projectId, ctx.organizationId);
 
     const fila = rows(
       await t.query(
@@ -673,7 +689,7 @@ export const registrarRiesgo = async (
     if (!(IMPACTOS as readonly string[]).includes(String(input.impact))) {
       validacion(`Impacto inválido. Válidos: ${IMPACTOS.join(", ")}.`);
     }
-    await exigirProyecto(t, projectId);
+    await exigirProyectoPropio(t, projectId, ctx.organizationId);
 
     const fila = rows(
       await t.query(

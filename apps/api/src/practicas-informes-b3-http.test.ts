@@ -227,7 +227,7 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
     const est = await pedir("/internships/students", SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
-        fullName: "Estudiante Informe B3",
+        fullName: "b3-informe Estudiante",
         programId,
         period: "2027-1",
         consentConfirmed: true,
