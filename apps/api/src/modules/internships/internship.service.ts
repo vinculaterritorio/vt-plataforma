@@ -43,6 +43,7 @@ import {
 import { registrarEvento } from "../audit/audit.service";
 import { esFecha, esFechaOVacia } from "../../common/fecha";
 import { ES_UUID } from "../../common/uuid";
+import { leerPoliticas, MENSAJE_CANAL_UNIVERSIDAD_APAGADO } from "./politicas.service";
 import { traducirRestricciones } from "../../common/errores-pg";
 
 type Row = Record<string, unknown>;
@@ -533,6 +534,11 @@ export const registrarPostulacion = async (
     ]);
   }
   return withTenantContext(tx, ctx, async (t) => {
+    // #477: canal B apagable desde súper admin.
+    const politicas = await leerPoliticas(t);
+    if (!politicas.allowUniversityApply) {
+      throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_CANAL_UNIVERSIDAD_APAGADO);
+    }
     // B2 · D14: la universidad postula por una inscripción que sólo ella ve.
     if (ctx.organizationKind !== "universidad") {
       throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_POSTULACION_CERRADA);
