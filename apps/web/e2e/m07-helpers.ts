@@ -22,6 +22,17 @@ export async function pestana(page: Page, nombre: RegExp | string) {
     .click();
 }
 
+/** Fila de oportunidad (tabla) o de asignación/plantilla (lista). */
+export function filaPorTexto(page: Page, texto: string | RegExp) {
+  const porTexto =
+    typeof texto === "string"
+      ? new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")
+      : texto;
+  return page
+    .locator('[data-testid^="op-"], [data-testid^="asig-"], [data-testid^="tpl-"]')
+    .filter({ hasText: porTexto });
+}
+
 export async function elegirOpcion(page: Page, selector: string, texto: string) {
   const valorOpt = await page.locator(`${selector} option`).evaluateAll(
     (opts, nombre) => {

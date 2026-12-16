@@ -89,7 +89,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await page.getByLabel("Descripción").fill("Empaque y cadena de frío en temporada.");
     await page.getByLabel("Vacantes").fill("2");
     await page.getByRole("button", { name: "Guardar oportunidad" }).click();
-    const fila = page.getByRole("listitem").filter({ hasText: titulo });
+    const fila = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(fila).toBeVisible();
     await expect(fila).toContainText("Borrador");
 
@@ -114,7 +114,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await context.clearCookies();
     await entrarComo(context, "maria");
     await abrirPracticas(page);
-    const filaU = page.getByRole("listitem").filter({ hasText: titulo });
+    const filaU = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(filaU).toBeVisible();
     await filaU.getByRole("button", { name: /ver postulaciones/i }).click();
     await expect(filaU.getByRole("button", { name: /seleccionar/i })).toHaveCount(0);
@@ -174,7 +174,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
 
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
-    const fila = page.getByRole("listitem").filter({ hasText: titulo });
+    const fila = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(fila).toBeVisible();
     await fila.getByRole("button", { name: /ver postulaciones/i }).click();
     await expect(fila.getByRole("button", { name: /seleccionar/i })).toBeVisible({
@@ -187,7 +187,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await fila.getByRole("button", { name: /registrar inicio$/i }).click();
 
     await page.getByRole("tab", { name: /asignaciones/i }).click();
-    const asig = page.getByRole("listitem").filter({ hasText: titulo });
+    const asig = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(asig).toBeVisible();
     await expect(asig.getByRole("button", { name: /^cerrar$/i })).toBeVisible();
 
@@ -196,7 +196,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await entrarComo(context, "maria");
     await abrirPracticas(page);
     await page.getByRole("tab", { name: /asignaciones/i }).click();
-    const asigU = page.getByRole("listitem").filter({ hasText: titulo });
+    const asigU = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(asigU).toBeVisible();
     await expect(asigU.getByRole("button", { name: /^cerrar$/i })).toHaveCount(0);
     await asigU.getByRole("button", { name: /registrar seguimiento/i }).click();
@@ -209,7 +209,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
     await page.getByRole("tab", { name: /asignaciones/i }).click();
-    const asigE = page.getByRole("listitem").filter({ hasText: titulo });
+    const asigE = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await asigE.getByRole("button", { name: /^cerrar$/i }).click();
     await asigE.getByLabel("Nota de cierre").fill("Completó las horas y entregó el informe.");
     await asigE.getByRole("button", { name: /cerrar práctica/i }).click();

@@ -36,7 +36,7 @@ async function abrirPracticas(page: Page) {
 async function crearOportunidad(page: Page, titulo: string) {
   await page.getByRole("textbox", { name: "Nombre de la oportunidad" }).fill(titulo);
   await page.getByRole("button", { name: "Guardar oportunidad" }).click();
-  const fila = page.getByRole("listitem").filter({ hasText: titulo });
+  const fila = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
   await expect(fila, "la oportunidad no apareció en la lista").toBeVisible();
   return fila;
 }

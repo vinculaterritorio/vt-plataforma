@@ -7,6 +7,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, acunarSid } from "./sesion";
+import { filaPorTexto } from "./m07-helpers";
 import { URL_API } from "./entorno";
 import { MIN_RESUMEN_SEGUIMIENTO, MIN_NOTA_CIERRE_PRACTICA } from "@vt/contracts";
 
@@ -73,7 +74,7 @@ test.describe("M07 Oleada B · B1 oferta universitaria", () => {
     await page.getByLabel(/área de la empresa/i).fill("Packing frío");
     await elegirCarrera(page, "#op-carrera-dirigida", nombreCarrera);
     await page.getByRole("button", { name: /guardar oportunidad/i }).click();
-    const fila = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const fila = filaPorTexto(page, tituloOpp);
     await expect(fila).toBeVisible({ timeout: 15_000 });
 
     await fila.getByRole("button", { name: "Publicar" }).click();
@@ -85,7 +86,7 @@ test.describe("M07 Oleada B · B1 oferta universitaria", () => {
     await entrarComo(context, "maria");
     await abrirPracticas(page);
     await page.locator("#filtro-dirigidas").selectOption({ label: nombreCarrera });
-    await expect(page.getByRole("listitem").filter({ hasText: tituloOpp })).toBeVisible({
+    await expect(filaPorTexto(page, tituloOpp)).toBeVisible({
       timeout: 15_000,
     });
   });
@@ -126,7 +127,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await page.getByLabel(/área de la empresa/i).fill("Laboratorio");
     await elegirCarrera(page, "#op-carrera-dirigida", nombreCarrera);
     await page.getByRole("button", { name: /guardar oportunidad/i }).click();
-    const filaEmp = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const filaEmp = filaPorTexto(page, tituloOpp);
     await expect(filaEmp).toBeVisible({ timeout: 15_000 });
     await filaEmp.getByRole("button", { name: "Publicar" }).click();
     await filaEmp.getByLabel(/hasta cu[áa]ndo/i).fill("2030-12-31");
@@ -157,7 +158,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await context.clearCookies();
     await entrarComo(context, "maria");
     await abrirPracticas(page);
-    const filaUni = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const filaUni = filaPorTexto(page, tituloOpp);
     await expect(filaUni).toBeVisible({ timeout: 15_000 });
     await filaUni.getByRole("button", { name: /postular estudiante/i }).click();
     {
@@ -178,7 +179,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
-    const filaSel = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const filaSel = filaPorTexto(page, tituloOpp);
     await filaSel.getByRole("button", { name: /ver postulaciones/i }).click();
     await filaSel.getByRole("button", { name: /seleccionar/i }).click();
     await expect(filaSel.getByText(/seleccionada/i).first()).toBeVisible({ timeout: 15_000 });
@@ -187,7 +188,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await filaSel.getByRole("button", { name: "Registrar inicio", exact: true }).click();
 
     // createAssignment cambia a la pestaña de asignaciones.
-    const asig = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const asig = filaPorTexto(page, tituloOpp);
     await expect(asig).toBeVisible({ timeout: 15_000 });
 
     await asig.getByRole("button", { name: /registrar seguimiento/i }).click();

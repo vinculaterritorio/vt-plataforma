@@ -957,8 +957,9 @@ export function InternshipsList({
                             );
                           }}
                           onSigned={(firmado) => {
+                            // Queda abierto en modo lectura: firmar no debe
+                            // hacer desaparecer el contenido que se firmó.
                             setInformeEnEdicion(firmado);
-                            setEditandoInformeDe(null);
                             void listReports(a.id).then((lista) =>
                               setInformes((prev) => ({ ...prev, [a.id]: lista })),
                             );
