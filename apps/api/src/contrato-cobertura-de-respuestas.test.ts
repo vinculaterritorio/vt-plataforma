@@ -155,8 +155,10 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *   240 · 16-12-2026 (M07 UX): se declaran y validan
  *         `GET /admin/practicas/politicas` y `PATCH /admin/practicas/politicas`
  *         (`practicas-politicas-http.test.ts`). 240 + 6 + 4 = 250.
+ *   244 · 16-12-2026: frameworks GET/POST/terminate + register-taken-student
+ *         (`practicas-frameworks-http.test.ts`). 244 + 6 + 4 = 254.
  */
-const VALIDADAS = 240;
+const VALIDADAS = 244;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

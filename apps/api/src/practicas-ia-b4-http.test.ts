@@ -161,7 +161,7 @@ describe("M07 B4: borrador de informe con IA", () => {
     const est = await pedir("/internships/students", SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
-        fullName: "Estudiante Borrador IA",
+        fullName: "b4-ia Estudiante Borrador",
         programId,
         period: "2027-1",
         consentConfirmed: true,
