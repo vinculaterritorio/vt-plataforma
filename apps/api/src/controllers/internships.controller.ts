@@ -67,6 +67,8 @@ const comoOportunidad = (f: Row) => ({
   hostArea: f.host_area ?? null,
   unitId: f.unit_id ?? null,
   frameworkId: f.framework_id ?? null,
+  hoursRequired: f.hours_required ?? null,
+  durationWeeks: f.duration_weeks ?? null,
   status: f.status,
 });
 
@@ -475,21 +477,51 @@ export class InternshipsController {
   /**
    * RF-005 · B2 · D14. La universidad postula con `{ enrollmentId, motivation }`.
    * `applicantPersonId` sigue siendo 400 (#364). Empresas y demás: 403 (guarda).
+   * #480: con `channel=student` y flag A, postula la persona de la sesión.
    */
   @Post("opportunities/:id/applications")
   @HttpCode(201)
   @RequirePolicy("internship.apply")
-  @UseGuards(PostulacionCerrada)
   async postular(
     @Param("id", IdDeRuta) id: string,
-    @Body() body: practicas.PostulacionInput,
+    @Body() body: practicas.PostulacionInput & { channel?: string },
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    await enTransaccion((tx) => practicas.registrarPostulacion(tx, ctx, id, body ?? {}));
+    const channel = String(body?.channel ?? "").trim();
+    if (channel === "student") {
+      await enTransaccion((tx) =>
+        practicas.postularComoEstudiante(tx, ctx, id, body ?? {}),
+      );
+    } else {
+      if (ctx.organizationKind !== "universidad") {
+        throw new DomainError(
+          ErrorCodes.AUTH_FORBIDDEN,
+          practicas.MENSAJE_POSTULACION_CERRADA,
+        );
+      }
+      await enTransaccion((tx) => practicas.registrarPostulacion(tx, ctx, id, body ?? {}));
+    }
     const filas = await enTransaccion((tx) => practicas.listarPostulaciones(tx, ctx, id));
     return filas.map(comoPostulacion);
+  }
+
+  /** #479 Modo C: empresa registra alumno ya tomado → seleccionada + assignment. */
+  @Post("opportunities/:id/actions/register-taken-student")
+  @HttpCode(201)
+  @RequirePolicy("internship.manage")
+  async registrarAlumnoTomado(
+    @Param("id", IdDeRuta) id: string,
+    @Body() body: practicas.RegistroEmpresaInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const fila = await enTransaccion((tx) =>
+      practicas.registrarAlumnoPorEmpresa(tx, ctx, id, body ?? {}),
+    );
+    return comoAsignacion(fila);
   }
 
   /** B2 · D19: estudiantes de la universidad. */
@@ -500,13 +532,23 @@ export class InternshipsController {
     @Query("programId") programId?: string,
     @Query("period") period?: string,
     @Query("status") status?: string,
+    @Query("cohortYear") cohortYear?: string,
+    @Query("programYear") programYear?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filtro: { programId?: string; period?: string; status?: string } = {};
+    const filtro: {
+      programId?: string;
+      period?: string;
+      status?: string;
+      cohortYear?: string;
+      programYear?: string;
+    } = {};
     if (programId !== undefined) filtro.programId = programId;
     if (period !== undefined) filtro.period = period;
     if (status !== undefined) filtro.status = status;
+    if (cohortYear !== undefined) filtro.cohortYear = cohortYear;
+    if (programYear !== undefined) filtro.programYear = programYear;
     const filas = await enTransaccion((tx) =>
       estudiantes.listarEstudiantes(tx, ctx, filtro),
     );
@@ -519,6 +561,9 @@ export class InternshipsController {
       period: f.period,
       status: f.status,
       consentRecordedAt: f.consent_recorded_at ?? null,
+      cohortYear: f.cohort_year ?? null,
+      programYear: f.program_year ?? null,
+      expectedGraduationYear: f.expected_graduation_year ?? null,
     }));
   }
 
@@ -540,6 +585,9 @@ export class InternshipsController {
       period: f.period,
       status: f.status,
       consentRecordedAt: f.consent_recorded_at ?? null,
+      cohortYear: f.cohort_year ?? null,
+      programYear: f.program_year ?? null,
+      expectedGraduationYear: f.expected_graduation_year ?? null,
     };
   }
 

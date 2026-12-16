@@ -48,6 +48,8 @@ import {
   listFrameworks,
   createFramework,
   terminateFramework,
+  registerTakenStudent,
+  applyAsStudent,
   setOpportunityPrograms,
   listStudents,
   createStudent,
@@ -153,6 +155,16 @@ export function InternshipsList({
   const [nombreEstudiante, setNombreEstudiante] = useState('');
   const [carreraEstudiante, setCarreraEstudiante] = useState('');
   const [periodoEstudiante, setPeriodoEstudiante] = useState('2027-1');
+  const [cohorteEstudiante, setCohorteEstudiante] = useState('');
+  const [anioCarreraEstudiante, setAnioCarreraEstudiante] = useState('');
+  const [titulacionEstudiante, setTitulacionEstudiante] = useState('');
+  const [filtroCohorte, setFiltroCohorte] = useState('');
+  const [horasOportunidad, setHorasOportunidad] = useState('180');
+  const [semanasOportunidad, setSemanasOportunidad] = useState('5');
+  const [registroNombre, setRegistroNombre] = useState('');
+  const [registroInicio, setRegistroInicio] = useState('');
+  const [registroOpp, setRegistroOpp] = useState('');
+  const esEmpresa = orgActiva?.organizationKind === 'empresa';
   const [plantillas, setPlantillas] = useState<ReportTemplate[]>([]);
   const [tituloPlantilla, setTituloPlantilla] = useState('');
   const [codigoPlantilla, setCodigoPlantilla] = useState('inf-final');
@@ -657,9 +669,20 @@ export function InternshipsList({
                       programId: carreraEstudiante,
                       period: periodoEstudiante,
                       consentConfirmed: true,
+                      cohortYear: cohorteEstudiante ? Number(cohorteEstudiante) : undefined,
+                      programYear: anioCarreraEstudiante
+                        ? Number(anioCarreraEstudiante)
+                        : undefined,
+                      expectedGraduationYear: titulacionEstudiante
+                        ? Number(titulacionEstudiante)
+                        : undefined,
                     });
                     setNombreEstudiante('');
-                    setEstudiantes(await listStudents());
+                    setEstudiantes(
+                      await listStudents(
+                        filtroCohorte ? { cohortYear: filtroCohorte } : undefined,
+                      ),
+                    );
                   })
                 }
               >
@@ -692,7 +715,43 @@ export function InternshipsList({
               value={periodoEstudiante}
               onChange={(e) => setPeriodoEstudiante(e.target.value)}
             />
+            <Input
+              id="est-cohorte"
+              label="Año cohorte (ingreso)"
+              type="number"
+              value={cohorteEstudiante}
+              onChange={(e) => setCohorteEstudiante(e.target.value)}
+            />
+            <Input
+              id="est-anio-carrera"
+              label="Año de carrera (1–15)"
+              type="number"
+              value={anioCarreraEstudiante}
+              onChange={(e) => setAnioCarreraEstudiante(e.target.value)}
+            />
+            <Input
+              id="est-titulacion"
+              label="Año esperado de titulación"
+              type="number"
+              value={titulacionEstudiante}
+              onChange={(e) => setTitulacionEstudiante(e.target.value)}
+            />
           </BloqueAlta>
+          <Input
+            id="filtro-cohorte"
+            label="Filtrar por cohorte"
+            type="number"
+            value={filtroCohorte}
+            onChange={(e) => {
+              const v = e.target.value;
+              setFiltroCohorte(v);
+              void listStudents(v ? { cohortYear: v } : undefined)
+                .then(setEstudiantes)
+                .catch((err) =>
+                  setError(err instanceof Error ? err.message : 'No se pudo filtrar.'),
+                );
+            }}
+          />
           <ul className={propio.lista} aria-label="Estudiantes inscritas">
             {estudiantes.map((e) => (
               <li key={e.id} className={propio.fila}>
@@ -700,6 +759,9 @@ export function InternshipsList({
                   <span className={propio.titulo}>{e.fullName ?? 'Sin nombre'}</span>
                   <span className={propio.meta}>
                     {e.programName ?? 'Carrera'} · {e.period} · {e.status}
+                    {e.cohortYear ? ` · cohorte ${e.cohortYear}` : ''}
+                    {e.programYear ? ` · ${e.programYear}º` : ''}
+                    {e.expectedGraduationYear ? ` · tit. ${e.expectedGraduationYear}` : ''}
                   </span>
                 </span>
                 {e.status !== 'retirada' && (
@@ -1780,6 +1842,94 @@ export function InternshipsList({
         </>
       )}
 
+      {pestana === 'oportunidades' && esEmpresa && (
+        <BloqueAlta
+          titulo="Registrar alumno ya tomado (canal C)"
+          descripcion="Alta directa a asignación, sin marketplace. Respeta el interruptor allow_company_register."
+          acciones={
+            <Button
+              type="button"
+              disabled={!registroOpp || registroNombre.trim().length < 3 || !registroInicio}
+              onClick={() =>
+                void accion(async () => {
+                  await registerTakenStudent(registroOpp, {
+                    fullName: registroNombre.trim(),
+                    startsOn: registroInicio,
+                  });
+                  setRegistroNombre('');
+                  setRegistroInicio('');
+                  setPestana('asignaciones');
+                })
+              }
+            >
+              Registrar y asignar
+            </Button>
+          }
+        >
+          <Select
+            id="reg-opp"
+            label="Oportunidad propia"
+            value={registroOpp}
+            onChange={(e) => setRegistroOpp(e.target.value)}
+            options={[
+              { value: '', label: 'Elige una oportunidad' },
+              ...oportunidades
+                .filter((o) => o.organizationId === organizationId)
+                .map((o) => ({ value: o.id, label: o.title })),
+            ]}
+          />
+          <Input
+            id="reg-nombre"
+            label="Nombre de la persona"
+            value={registroNombre}
+            onChange={(e) => setRegistroNombre(e.target.value)}
+          />
+          <Input
+            id="reg-inicio"
+            label="Fecha de inicio"
+            type="date"
+            value={registroInicio}
+            onChange={(e) => setRegistroInicio(e.target.value)}
+          />
+        </BloqueAlta>
+      )}
+
+      {pestana === 'oportunidades' && !esUniversidad && !esEmpresa && (
+        <BloqueAlta
+          titulo="Solicitar una práctica (canal A)"
+          descripcion="Disponible sólo si la plataforma activó allow_student_apply. Por defecto está apagado."
+          acciones={
+            <Button
+              type="button"
+              disabled={!registroOpp}
+              onClick={() =>
+                void accion(async () => {
+                  await applyAsStudent(registroOpp, {
+                    motivation: 'Solicitud directa del estudiante (canal A).',
+                  });
+                  setRegistroOpp('');
+                })
+              }
+            >
+              Solicitar
+            </Button>
+          }
+        >
+          <Select
+            id="sol-opp"
+            label="Oportunidad publicada"
+            value={registroOpp}
+            onChange={(e) => setRegistroOpp(e.target.value)}
+            options={[
+              { value: '', label: 'Elige una oportunidad' },
+              ...oportunidades
+                .filter((o) => o.status === 'publicada')
+                .map((o) => ({ value: o.id, label: o.title })),
+            ]}
+          />
+        </BloqueAlta>
+      )}
+
       {pestana === 'oportunidades' && (
         <BloqueAlta
           obligatorios
@@ -1794,6 +1944,8 @@ export function InternshipsList({
                 );
               }
               const vac = Number(vacantes);
+              const horas = Number(horasOportunidad);
+              const semanas = Number(semanasOportunidad);
               const creada = await createOpportunity({
                 kind: tipo,
                 title: titulo.trim(),
@@ -1804,6 +1956,8 @@ export function InternshipsList({
                 subjectType: anclaElegida?.subjectType,
                 subjectId: anclaElegida?.subjectId,
                 hostArea: areaEmpresa.trim() || undefined,
+                hoursRequired: Number.isFinite(horas) && horas > 0 ? horas : undefined,
+                durationWeeks: Number.isFinite(semanas) && semanas > 0 ? semanas : undefined,
               });
               if (carrerasDirigidas.length > 0) {
                 await setOpportunityPrograms(creada.id, carrerasDirigidas);
@@ -1864,6 +2018,32 @@ export function InternshipsList({
             label="Área de la empresa (dónde se hace la práctica)"
             value={areaEmpresa}
             onChange={(e) => setAreaEmpresa(e.target.value)}
+          />
+          <Input
+            id="op-horas"
+            label="Horas requeridas"
+            type="number"
+            value={horasOportunidad}
+            onChange={(e) => {
+              const v = e.target.value;
+              setHorasOportunidad(v);
+              const h = Number(v);
+              if (Number.isFinite(h) && h > 0) {
+                setSemanasOportunidad(String(Math.ceil(h / 40)));
+              }
+            }}
+          />
+          <p className={propio.meta}>
+            {Number(horasOportunidad) > 0
+              ? `${(Number(horasOportunidad) / 8).toLocaleString('es-CL', { maximumFractionDigits: 1 })} jornadas (8 h) · semanas sugeridas editables`
+              : 'Indica horas para ver jornadas (8 h = 1 jornada).'}
+          </p>
+          <Input
+            id="op-semanas"
+            label="Semanas de duración"
+            type="number"
+            value={semanasOportunidad}
+            onChange={(e) => setSemanasOportunidad(e.target.value)}
           />
           <Select
             id="op-carrera-dirigida"
