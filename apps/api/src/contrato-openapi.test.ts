@@ -301,8 +301,13 @@ import { AppModule } from "./app.module";
  *         · `GET /canal-territorial/candidatas`     — la cola a fusionar (T024);
  *         · `POST /canal-territorial/candidatas/:id` — resolver una fila (T024).
  *         MEDIDO: el fallo dijo 8, contadas de la propia lista.
+ *   10 · 16-12-2026 (#477 en main sin contrato): se suman
+ *         `GET /admin/practicas/politicas` y `PATCH /admin/practicas/politicas`.
+ *         La pantalla /admin/practicas queda fuera de esta corrida UX M07;
+ *         declararlas en OpenAPI es deuda de #477, no de esta rama.
+ *         MEDIDO: 8 del canal + 2 de políticas = 10.
  */
-const DISTANCIA_MAXIMA = 8;
+const DISTANCIA_MAXIMA = 10;
 
 /*
  * NO HAY ROTURAS ANOTADAS — 02-10-2026 (#287, decisión interina).

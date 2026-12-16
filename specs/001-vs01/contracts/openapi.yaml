@@ -1094,7 +1094,7 @@ paths:
                       type: object
                       required: [id, numerador, propuesta, nCelda, estado, ventana, frescura, exclusiones, fuente, ambito, grano, predicado]
                       properties:
-                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-07, M-08, M-12]}
+                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-07, M-08, M-12, PRAC-01, PRAC-02, PRAC-03, PRAC-04]}
                         numerador: {type: number}
                         denominador: {type: number, nullable: true}
                         valor:
