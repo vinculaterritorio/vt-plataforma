@@ -148,7 +148,7 @@ export function InternshipsList({
   const [informes, setInformes] = useState<Record<string, InternshipReport[] | null | undefined>>(
     {},
   );
-  const [criteriosPlantilla, setCriteriosPlantilla] = useState<RubricCriterion[]>([]);
+  const [, setCriteriosPlantilla] = useState<RubricCriterion[]>([]);
   const [plantillaInforme, setPlantillaInforme] = useState('');
   const [notaOficial, setNotaOficial] = useState('5.5');
   const [horasAsistencia, setHorasAsistencia] = useState('120');
@@ -1792,6 +1792,14 @@ export function InternshipsList({
         <BloqueAlta
           titulo="Proponer proyecto colaborativo"
           descripcion="Crea un proyecto y suma a otra organización como colaboradora (D24-b). Reutiliza desafíos, invitaciones y proyectos existentes; no abre un menú nuevo."
+          acciones={
+            <Button
+              type="submit"
+              disabled={tituloProyecto.trim().length < 3 || !contraParte}
+            >
+              Proponer proyecto
+            </Button>
+          }
           onSubmit={(e) => {
             e.preventDefault();
             void accion(async () => {
