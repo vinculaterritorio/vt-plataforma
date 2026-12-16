@@ -2,7 +2,8 @@
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Alcance:** 5 defectos. Sin merge / sin despliegue / sin migraciones (0138 espera decisión).
+**Alcance:
+**Hash publicado:** `6fa8994e`  ** 5 defectos. Sin merge / sin despliegue / sin migraciones (0138 espera decisión).
 
 ---
 
