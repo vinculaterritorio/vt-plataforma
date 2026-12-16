@@ -15,8 +15,11 @@ import {
   Body,
   Param,
   Req,
-  HttpCode,  Res,  Query,
+  HttpCode,
+  Res,
+  Query,
   Injectable,
+  UseGuards,
   type CanActivate,
 } from "@nestjs/common";
 import { DomainError, ErrorCodes } from "@vt/contracts";
@@ -142,14 +145,19 @@ const comoAsignacion = (f: Row) => ({
 });
 
 /**
- * B2 · D14: postular queda abierto SÓLO para universidades. Cualquier otro
- * tipo de organización recibe el mismo 403 de I-30. La universidad pasa y el
- * servicio exige enrollmentId (nunca applicantPersonId, #364).
+ * B2 · D14: postular institucional queda abierto SÓLO para universidades.
+ * Cualquier otro tipo recibe el mismo 403 de I-30 ANTES de validar el id
+ * (no debe filtrar existencia). #480: `channel=student` deja pasar; el
+ * servicio decide con allow_student_apply.
  */
 @Injectable()
 export class PostulacionCerrada implements CanActivate {
   canActivate(context: import("@nestjs/common").ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest<{ context?: { organizationKind?: string } }>();
+    const req = context.switchToHttp().getRequest<{
+      body?: { channel?: string };
+      context?: { organizationKind?: string };
+    }>();
+    if (String(req.body?.channel ?? "").trim() === "student") return true;
     if (req.context?.organizationKind === "universidad") return true;
     throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, practicas.MENSAJE_POSTULACION_CERRADA);
   }
@@ -481,6 +489,7 @@ export class InternshipsController {
   @Post("opportunities/:id/applications")
   @HttpCode(201)
   @RequirePolicy("internship.apply")
+  @UseGuards(PostulacionCerrada)
   async postular(
     @Param("id", IdDeRuta) id: string,
     @Body() body: practicas.PostulacionInput & { channel?: string },
@@ -494,12 +503,6 @@ export class InternshipsController {
         practicas.postularComoEstudiante(tx, ctx, id, body ?? {}),
       );
     } else {
-      if (ctx.organizationKind !== "universidad") {
-        throw new DomainError(
-          ErrorCodes.AUTH_FORBIDDEN,
-          practicas.MENSAJE_POSTULACION_CERRADA,
-        );
-      }
       await enTransaccion((tx) => practicas.registrarPostulacion(tx, ctx, id, body ?? {}));
     }
     const filas = await enTransaccion((tx) => practicas.listarPostulaciones(tx, ctx, id));

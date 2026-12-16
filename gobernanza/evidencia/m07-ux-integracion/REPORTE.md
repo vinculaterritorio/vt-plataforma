@@ -81,9 +81,10 @@ El cambio compartido en `NeedsList.module.css` fue **solo documentación en cabe
 | `InternshipsList` unit | **17/17** | |
 | `contrato-openapi` | **3/3** | `DISTANCIA_MAXIMA=8` |
 | `practicas-politicas-http` | **2/2** | GET/PATCH validados; `VALIDADAS=240` |
-| `pnpm gate` | *re-corrida tras absorber 0138–0141* | Huella RLS + TABLAS=90 + typecheck marco/univ + SQL canal C |
+| `pnpm gate` | *re-corrida tras OpenAPI M07 + 0141* | Distancia=8; campos framework/horas/cohorte; PostulacionCerrada; SQL canal C |
+| `practicas-http` + contrato + cobertura + aceptación | **pasan** (medido 16-12) | Tras declarar frameworks/register-taken y limpiar persona suelta |
 | Migración **0137** | Dependencia de main | UI tenant no edita políticas; `leerPoliticas` / apply univ **sí** requieren la fila |
-| Migraciones **0138–0141** | Absorbidas de `origin/main` | Marco, canales C/A; SQL 314-B7/C19 actualizados a LEGÍTIMO canal C |
+| Migraciones **0138–0141** | Absorbidas de `origin/main` | Marco, horas, trayectoria, canales C/A; SQL 314-B7/C19 = LEGÍTIMO canal C |
 
 ---
 
