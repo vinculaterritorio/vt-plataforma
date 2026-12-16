@@ -26,3 +26,13 @@ Medido (local, antes de la puerta):
   eslint internship.service + practicas-http → exit 0
 
 Sin merge / sin despliegue / sin tocar producción.
+
+Puerta (pnpm gate, PSQL_BIN=docker exec vt_postgres, PGPORT_APP=55432):
+  · migraciones 115 ok · esquema 79 · huella RLS ok · 58 suites SQL todas en verde
+  · autor que despliega ok · sellos ok
+  · 4 rojos (3 preexistentes en main/Oleada A + 1 del contador de suites, corregido a 58):
+      1. pruebas de los guiones: 57→58 (arreglado en este commit)
+      2. rutas sin pantalla: 5 rutas M07 de Oleada A aún en SIN_PANTALLA (main)
+      3. audit critical cross-spawn vía eslint (preexistente)
+      4. @vt/web#test: mocks de «prácticas asociadas» en ficha proyecto/desafío (main)
+  Log: gobernanza/evidencia/m07-d13-rls/DESPUES-gate.log
