@@ -102,3 +102,11 @@ test('el árbol real cumple la regla', () => {
   const r = spawnSync(process.execPath, [GUION], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
+
+test('una migración posterior a 0138 sin línea ni motivo sigue fallando', () => {
+  conMigraciones({ '0142_nueva_sin_linea.sql': FK }, (dir) => {
+    const r = revisar(dir);
+    assert.equal(r.fallos.length, 1);
+    assert.match(r.fallos[0], /^0142_nueva_sin_linea\.sql:/);
+  });
+});

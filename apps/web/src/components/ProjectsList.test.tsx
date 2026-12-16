@@ -113,7 +113,8 @@ describe("ProjectsList: filtros", () => {
     render(<ProjectsList />);
     await screen.findByText("Cadena de frio en Nuble");
 
-    fireEvent.change(screen.getByLabelText(/Estado/i), { target: { value: "suspendido" } });
+    const filtros = within(screen.getByRole("group", { name: /Filtrar por estado/i }));
+    fireEvent.click(filtros.getByRole("button", { name: "Suspendido" }));
 
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith({ status: "suspendido", q: "" }));
   });
@@ -124,11 +125,11 @@ describe("ProjectsList: filtros", () => {
     render(<ProjectsList />);
     await screen.findByText("Cadena de frio en Nuble");
 
-    const selector = screen.getByLabelText(/Estado/i);
-    fireEvent.change(selector, { target: { value: "suspendido" } });
+    const filtros = within(screen.getByRole("group", { name: /Filtrar por estado/i }));
+    fireEvent.click(filtros.getByRole("button", { name: "Suspendido" }));
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith({ status: "suspendido", q: "" }));
 
-    fireEvent.change(selector, { target: { value: "" } });
+    fireEvent.click(filtros.getByRole("button", { name: "Todos" }));
     await waitFor(() => expect(mock).toHaveBeenLastCalledWith({ status: "", q: "" }));
   });
 
@@ -139,7 +140,8 @@ describe("ProjectsList: filtros", () => {
     render(<ProjectsList />);
     await waitFor(() => expect(screen.getByText(/No hay proyectos/)).toBeDefined());
 
-    fireEvent.change(screen.getByLabelText(/Estado/i), { target: { value: "cierre" } });
+    const filtros = within(screen.getByRole("group", { name: /Filtrar por estado/i }));
+    fireEvent.click(filtros.getByRole("button", { name: "Cerrado" }));
     await waitFor(() => expect(screen.getByText(/con ese filtro/i)).toBeDefined());
   });
 

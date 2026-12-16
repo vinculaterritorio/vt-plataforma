@@ -49,7 +49,6 @@ describe('Directorio de organizaciones', () => {
     fireEvent.change(screen.getByLabelText(/buscar por nombre/i), {
       target: { value: 'biobío' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /buscar/i }));
     // La firma cambió el 10-09-2026: ahora se pide también el total, para poder
     // decir cuántas hay. Lo que esta prueba defiende no cambia — que el texto
     // viaje al API y no se filtre aquí dentro.
@@ -120,7 +119,6 @@ describe('Directorio · el buscador no miente', () => {
     const llamadasAntes = directorio.mock.calls.length;
 
     fireEvent.change(screen.getByLabelText(/Buscar por nombre/i), { target: { value: 'u' } });
-    fireEvent.submit(screen.getByRole('button', { name: /^Buscar$/ }).closest('form')!);
 
     await screen.findByText(/al menos dos letras/i);
     // Y sobre todo: NO se preguntó. Preguntar y enseñar el cero es la mentira.
@@ -131,7 +129,6 @@ describe('Directorio · el buscador no miente', () => {
     directorio.mockResolvedValue({ total: 0, filas: [] });
     render(<OrganizationsDirectoryPage />);
     fireEvent.change(screen.getByLabelText(/Buscar por nombre/i), { target: { value: 'zzzz' } });
-    fireEvent.submit(screen.getByRole('button', { name: /^Buscar$/ }).closest('form')!);
 
     const vacio = await screen.findByText(/entre las palabras de su nombre/i);
     // Ni «contenga» ni «contiene»: el buscador no busca trozos dentro de una

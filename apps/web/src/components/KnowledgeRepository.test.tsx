@@ -155,12 +155,9 @@ describe("KnowledgeRepository", () => {
     await screen.findByTestId("k-k-1");
 
     fireEvent.change(screen.getByLabelText(/tema/i), { target: { value: "frio" } });
-    fireEvent.click(screen.getByRole("button", { name: /buscar/i }));
 
     await waitFor(() => expect(activos).toHaveBeenCalledWith({ topic: "frio" }));
-    // Y una sola vez: el montaje y el clic, no el clic dos veces. La version
-    // anterior recargaba ademas dentro de `accion`, asi que el filtro llegaba
-    // por un segundo camino y el boton podia estar roto sin que se notara.
+    // El montaje y el cambio de filtro en vivo: dos llamadas, no una recarga extra.
     expect(activos).toHaveBeenCalledTimes(2);
   });
 
@@ -182,9 +179,10 @@ describe("#223 — obligatorio en el alta de activo", () => {
   it("el título sí (knowledge.service «El activo necesita un título»); el tema del buscador no", async () => {
     activos.mockResolvedValue({ activos: [], total: 0 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nuevo activo de conocimiento/i }));
     const titulo = await screen.findByLabelText("Título");
     esperaObligatorio(titulo);
-    esperaOpcional(screen.getByLabelText("Tema"));
+    esperaOpcional(screen.getByLabelText("Buscar por tema"));
     expect(leyendaEn(titulo.closest("section")!)).not.toBeNull();
   });
 });
@@ -196,6 +194,7 @@ describe("#274 — el mínimo del título es el del API", () => {
   it("lo anuncia y no deja guardar por debajo; en el mínimo, sí", async () => {
     activos.mockResolvedValue({ activos: [], total: 0 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nuevo activo de conocimiento/i }));
     const titulo = await screen.findByLabelText("Título");
     const guardar = screen.getByRole("button", { name: "Guardar activo" }) as HTMLButtonElement;
 
@@ -218,6 +217,7 @@ describe("#274 — el mínimo del título es el del API", () => {
     vi.mocked(createAsset).mockClear();
     activos.mockResolvedValue({ activos: [], total: 0 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nuevo activo de conocimiento/i }));
     const titulo = await screen.findByLabelText("Título");
     fireEvent.change(titulo, { target: { value: corto } });
     fireEvent.submit(titulo.closest("form")!);
@@ -230,6 +230,7 @@ describe("#274 — el mínimo del título es el del API", () => {
   it("pasa axe con el alta por debajo del mínimo", async () => {
     activos.mockResolvedValue({ activos: [], total: 0 });
     const { container } = render(<KnowledgeRepository organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nuevo activo de conocimiento/i }));
     fireEvent.change(await screen.findByLabelText("Título"), { target: { value: corto } });
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -239,6 +240,7 @@ describe("#276 — la nota del mínimo se ata al campo, no sólo al botón", () 
   it("el campo Título apunta a la nota mientras falta, y deja de hacerlo al llegar", async () => {
     activos.mockResolvedValue({ activos: [], total: 0 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nuevo activo de conocimiento/i }));
     const titulo = await screen.findByLabelText("Título");
 
     fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_ACTIVO - 1) } });

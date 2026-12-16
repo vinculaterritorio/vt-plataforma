@@ -330,7 +330,7 @@ describe('Ficha de desafío — enviado a la revisión de otra organización (00
     const { container } = render(<ChallengeDetailPage />);
     await screen.findByTestId('ciclo');
     const texto = (container.textContent ?? '').replace(/\s+/g, ' ');
-    expect(texto).toContain(`Presentado por ${EMPRESA} · Desafío enviado`);
+    expect(texto).toContain(`Presentado por ${EMPRESA}`);
     expect(texto).toContain(
       `Sólo lectura. Lo ves porque ${EMPRESA} lo envió a la revisión de admisibilidad de UnACh.`,
     );

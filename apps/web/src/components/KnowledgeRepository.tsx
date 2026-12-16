@@ -111,23 +111,6 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
     }
   };
 
-  /**
-   * Buscar NO pasa por `accion`. `accion` es para lo que cambia algo y despues
-   * recarga; usarla aqui disparaba DOS peticiones por clic —la primera sin el
-   * filtro— y ademas tapaba el error: saboteando el boton para que ignorara el
-   * tema, el test seguia en verde porque la recarga de `accion` volvia a pedir
-   * con el tema correcto. Un control con dos caminos correctos no se puede
-   * probar por ninguno.
-   */
-  const buscar = async () => {
-    setError(null);
-    try {
-      await cargar(tema || undefined);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo buscar.');
-    }
-  };
-
   if (loading) return <Cargando>Cargando activos…</Cargando>;
 
   /*

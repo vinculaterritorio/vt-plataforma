@@ -61,6 +61,21 @@ const cerrar = (frase: string): string => {
   return t ? `${t}.` : "";
 };
 
+const esNombrePropioPalabra = (w: string): boolean =>
+  /^[A-ZÁÉÍÓÚÑ][\p{L}'-]+$/u.test(w);
+
+/** Empieza con 1..4 palabras capitalizadas seguidas de «de»/«del» (sin regex anidada). */
+const empiezaConNombrePropioDe = (t: string): boolean => {
+  const palabras = t.split(/\s+/);
+  let k = 0;
+  while (k < 4 && k < palabras.length && esNombrePropioPalabra(palabras[k]!)) {
+    k += 1;
+  }
+  if (k === 0 || k + 1 >= palabras.length) return false;
+  const prep = (palabras[k] ?? "").toLowerCase();
+  return prep === "de" || prep === "del";
+};
+
 /**
  * Hecho de un tercero (otra persona marcada, tutora, visita externa).
  * No debe presentarse como actividad realizada por [persona].
@@ -72,9 +87,7 @@ export const esHechoDeTercero = (hecho: string): boolean => {
   if (/^visita de\b/i.test(t)) return true;
   if (/^la tutora\b/i.test(t)) return true;
   // Empieza con un nombre propio distinto del marcador de la estudiante.
-  if (/^[A-ZÁÉÍÓÚÑ][\p{L}'-]+(?:\s+[A-ZÁÉÍÓÚÑ][\p{L}'-]+){0,3}\s+(?:de|del)\s+/u.test(t)) {
-    return true;
-  }
+  if (empiezaConNombrePropioDe(t)) return true;
   return false;
 };
 
@@ -167,13 +180,23 @@ export const predicadoDeActividad = (hecho: string): string => {
     .trim();
   if (!t) return "avanzó las tareas del plan acordado";
 
-  // «Inducción en bodega completada; comienza a registrar…»
-  const participio = t.match(
-    /^(.+?)\s+(completad[oa]s?|realizad[oa]s?|finalizad[oa]s?)\s*(?:;|,|$)\s*(.*)$/i,
-  );
-  if (participio) {
-    const nucleo = minPrimera(participio[1]!);
-    const resto = (participio[3] ?? "").trim();
+  // «Inducción en bodega completada; comienza a registrar…» — sin .+? anidado.
+  const participios = ["completada", "completado", "completadas", "completados", "realizada", "realizado", "realizadas", "realizados", "finalizada", "finalizado", "finalizadas", "finalizados"] as const;
+  const lowT = t.toLowerCase();
+  let participioHit: { nucleo: string; resto: string } | null = null;
+  for (const p of participios) {
+    const idx = lowT.lastIndexOf(` ${p}`);
+    if (idx <= 0) continue;
+    const after = t.slice(idx + 1 + p.length);
+    const sep = after[0] ?? "";
+    if (sep && sep !== ";" && sep !== "," && !/\s/.test(sep)) continue;
+    const resto = after.replace(/^[;,\s]+/, "").trim();
+    participioHit = { nucleo: t.slice(0, idx).trim(), resto };
+    break;
+  }
+  if (participioHit) {
+    const nucleo = minPrimera(participioHit.nucleo);
+    const resto = participioHit.resto;
     const cola = resto
       ? `; ${resto.replace(/\bcomienza a\b/gi, "comenzó a").replace(/\bcomienza\b/gi, "comenzó")}`
       : "";
@@ -208,16 +231,118 @@ const INFINITIVO_DE: Record<string, string> = {
 
 /** Convierte el primer verbo conjugado conocido en «al + infinitivo». */
 const alInfinitivo = (resto: string): string | null => {
-  const m = resto
-    .trim()
-    .match(
-      /^(avanzó|avanzo|revisó|reviso|completó|completo|presentó|presento|registró|registro|propuso|entregó|entrego|entrega|propone)\b\s*(.*)$/i,
-    );
-  if (!m) return null;
-  const inf = INFINITIVO_DE[m[1]!.toLowerCase()];
+  const r = resto.trim();
+  const primera = (r.split(/\s+/)[0] ?? "").toLowerCase();
+  const inf = INFINITIVO_DE[primera];
   if (!inf) return null;
-  const cola = (m[2] ?? "").trim();
+  const cola = r.slice(primera.length).trim();
   return cola ? `al ${inf} ${cola}` : `al ${inf}`;
+};
+
+/** «visita de X: (la estudiante)? Y» sin cuantificadores anidados. */
+const partirVisitaDe = (t: string): { quien: string; que: string } | null => {
+  if (!/^visita de\b/i.test(t)) return null;
+  const idx = t.indexOf(":");
+  if (idx === -1) return null;
+  const quien = t.slice("visita de".length, idx).trim();
+  let que = t.slice(idx + 1).trim();
+  if (/^la estudiante\s+/i.test(que)) {
+    que = que.replace(/^la estudiante\s+/i, "").trim();
+  }
+  if (!quien || !que) return null;
+  return { quien, que };
+};
+
+/** Extrae un marcador `[organización]` o `[organización:…]` al inicio. */
+const leerMarcadorOrganizacion = (
+  t: string,
+): { marcador: string; resto: string } | null => {
+  if (!t.toLowerCase().startsWith("[organización")) return null;
+  const cierre = t.indexOf("]");
+  if (cierre === -1) return null;
+  const marcador = t.slice(0, cierre + 1);
+  const cuerpo = marcador.slice(1, -1); // organización | organización:foo
+  if (cuerpo !== "organización" && !cuerpo.toLowerCase().startsWith("organización:")) {
+    return null;
+  }
+  return { marcador, resto: t.slice(cierre + 1) };
+};
+
+/** Prefijo «de/del/en/con» + marcador de organización al inicio. */
+const leerPrepOrganizacion = (
+  t: string,
+): { prefijo: string; marcador: string; resto: string } | null => {
+  const low = t.toLowerCase();
+  for (const prep of ["de", "del", "en", "con"] as const) {
+    if (!low.startsWith(`${prep} `) && !low.startsWith(`${prep}\t`)) continue;
+    const tras = t.slice(prep.length).replace(/^\s+/, "");
+    const org = leerMarcadorOrganizacion(tras);
+    if (!org) continue;
+    return {
+      prefijo: t.slice(0, t.length - tras.length),
+      marcador: org.marcador,
+      resto: org.resto,
+    };
+  }
+  return null;
+};
+
+/** Quita prefijo «de/del/en/con [organización…]» al inicio. */
+const quitarPrepOrganizacionInicial = (t: string): string => {
+  const m = leerPrepOrganizacion(t);
+  if (m) return m.resto.replace(/^\s+/, "");
+  if (/^(?:de|del)\s+[A-ZÁÉÍÓÚÑ]/u.test(t)) {
+    return t.replace(/^(?:de|del)\s+/i, "").trim();
+  }
+  return t;
+};
+
+const esSujetoInstitucional = (t: string): boolean => {
+  const low = t.toLowerCase();
+  return (
+    low.startsWith("universidad") ||
+    low.startsWith("empresa") ||
+    low.startsWith("organización") ||
+    low.startsWith("la universidad") ||
+    low.startsWith("la empresa") ||
+    low.startsWith("la organización")
+  );
+};
+
+/** Parte «[persona:N] (de [organización…])? resto» o sujeto institucional + resto. */
+const partirSujetoObservacion = (
+  t: string,
+): { sujeto: string; resto: string } | null => {
+  const persona = t.match(/^(\[persona:\d+\])/i);
+  if (persona) {
+    let resto = t.slice(persona[1]!.length).trim();
+    let sujeto = persona[1]!;
+    const deOrg = leerPrepOrganizacion(resto);
+    if (deOrg && deOrg.prefijo.trim().toLowerCase() === "de") {
+      sujeto = `${sujeto} de ${deOrg.marcador}`;
+      resto = deOrg.resto.trim();
+    }
+    if (!resto) return null;
+    return { sujeto, resto };
+  }
+  const sujetos = [
+    "la tutora académica",
+    "tutora académica",
+    "la tutora",
+    "tutora",
+    "la universidad",
+    "universidad",
+    "la empresa",
+    "empresa",
+  ];
+  const low = t.toLowerCase();
+  for (const s of sujetos) {
+    if (!low.startsWith(s)) continue;
+    const resto = t.slice(s.length).trim();
+    if (!resto) return null;
+    return { sujeto: t.slice(0, s.length), resto };
+  }
+  return null;
 };
 
 /**
@@ -229,12 +354,9 @@ export const sustanciaAprendizaje = (hecho: string): { texto: string; plantilla:
   let t = sinPuntoFinal(hecho);
 
   // Visita de tutora / de [persona:N] / de Nombre: conservar quién observa.
-  const trasVisita = t.match(
-    /^visita de\s+([^:]+):\s*(?:la estudiante\s+)?(.+)$/i,
-  );
+  const trasVisita = partirVisitaDe(t);
   if (trasVisita) {
-    const quien = trasVisita[1]!.trim();
-    const que = trasVisita[2]!.trim();
+    const { quien, que } = trasVisita;
     if (/\bse recomienda\b|\bbuen desempeño\b|\breforzar\b/i.test(que)) {
       return { texto: minPrimera(que), plantilla: "con" };
     }
@@ -249,10 +371,15 @@ export const sustanciaAprendizaje = (hecho: string): { texto: string; plantilla:
     .trim();
 
   // «de [organización:…]» / «de Universidad…» al inicio tras quitar el sujeto.
-  t = t
-    .replace(/^(?:de|del|en|con)\s+(\[organización(?::[^\]]+)?\])/i, "$1")
-    .replace(/^(?:de|del)\s+(?=[A-ZÁÉÍÓÚÑ])/u, "")
-    .trim();
+  // Si era «de [organización…]», conservar el marcador (no borrarlo).
+  {
+    const mOrg = leerPrepOrganizacion(t);
+    if (mOrg) {
+      t = `${mOrg.marcador}${mOrg.resto}`.trim();
+    } else {
+      t = quitarPrepOrganizacionInicial(t);
+    }
+  }
 
   // Si sigue un tercero ([persona:N] …), el aprendizaje es DE esa observación.
   if (/^\[persona:\d+\]/i.test(t)) {
@@ -272,13 +399,14 @@ export const sustanciaAprendizaje = (hecho: string): { texto: string; plantilla:
     .replace(/\bpresentó\b/gi, "presentar")
     .replace(/\bcompletó\b/gi, "completar")
     .replace(/\brevisó\b/gi, "revisar")
-    .replace(/\bregistra(?:r)?\b/gi, "registrar")
+    .replace(/\bregistrar\b/gi, "registrar")
+    .replace(/\bregistra\b/gi, "registrar")
     .replace(/\bcomienza a\b/gi, "")
     .replace(/\s+/g, " ")
     .trim();
 
   // «aprendió a la universidad revisó» — si quedó un sujeto institucional + verbo.
-  if (/^(la\s+)?(universidad|empresa|organización)\b/i.test(inf) || /^(la\s+)?(universidad|empresa|organización)\b/i.test(t)) {
+  if (esSujetoInstitucional(inf) || esSujetoInstitucional(t)) {
     return { texto: minPrimera(t), plantilla: "de" };
   }
 
@@ -331,16 +459,9 @@ const fraseAprendizaje = (parte: ReturnType<typeof sustanciaAprendizaje>): strin
   }
   // «de»: no concatenar una oración cruda («aprendió a partir de la universidad revisó…»).
   const t = parte.texto;
-  const sujetoTer =
-    t.match(
-      /^(\[persona:\d+\](?:\s+de\s+\[organización(?::[^\]]+\])?)?)\s+(.+)$/i,
-    ) ??
-    t.match(
-      /^((?:la\s+)?tutora(?:\s+académica)?|(?:la\s+)?universidad|(?:la\s+)?empresa)\s+(.+)$/i,
-    );
+  const sujetoTer = partirSujetoObservacion(t);
   if (sujetoTer) {
-    const sujeto = sujetoTer[1]!;
-    const resto = sujetoTer[2]!.trim();
+    const { sujeto, resto } = sujetoTer;
     const al = alInfinitivo(resto);
     if (al) {
       return `[persona] aprendió a partir de lo observado por ${sujeto} ${al}, en el contexto de [organización]`;
@@ -377,15 +498,13 @@ const prosaAprendizajes = (cesta: string[]): string => {
     .map((p) => {
       if (p.plantilla === "a") return `también a ${p.texto}`;
       if (p.plantilla === "con") return `también a partir de lo observado: ${p.texto}`;
-      const sujetoTer = p.texto.match(
-        /^(\[persona:\d+\](?:\s+de\s+\[organización(?::[^\]]+\])?)?)\s+(.+)$/i,
-      );
+      const sujetoTer = partirSujetoObservacion(p.texto);
       if (sujetoTer) {
-        const al = alInfinitivo(sujetoTer[2]!.trim());
+        const al = alInfinitivo(sujetoTer.resto);
         if (al) {
-          return `también a partir de lo observado por ${sujetoTer[1]!} ${al}`;
+          return `también a partir de lo observado por ${sujetoTer.sujeto} ${al}`;
         }
-        return `también a partir de lo observado por ${sujetoTer[1]!}: ${minPrimera(sujetoTer[2]!)}`;
+        return `también a partir de lo observado por ${sujetoTer.sujeto}: ${minPrimera(sujetoTer.resto)}`;
       }
       return `también a partir de lo observado (${p.texto})`;
     })

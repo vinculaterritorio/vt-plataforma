@@ -23,8 +23,80 @@ const noEncontrado = (q: string): never => {
 const esPalabraPropia = (t: string): boolean =>
   /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,40}$/.test(t);
 
-const escaparRegExp = (s: string): string =>
-  s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const esCaracterPalabra = (c: string | undefined): boolean =>
+  c !== undefined && /[\p{L}\p{N}_]/u.test(c);
+
+/** Reemplazo literal insensible a mayúsculas sin `new RegExp` dinámico. */
+const reemplazarInsensible = (
+  texto: string,
+  aguja: string,
+  reemplazo: string,
+  soloPalabraCompleta = false,
+): string => {
+  if (!aguja) return texto;
+  const lower = texto.toLowerCase();
+  const target = aguja.toLowerCase();
+  const len = target.length;
+  let out = "";
+  let pos = 0;
+  while (pos < texto.length) {
+    const idx = lower.indexOf(target, pos);
+    if (idx === -1) {
+      out += texto.slice(pos);
+      break;
+    }
+    const okBorde =
+      !soloPalabraCompleta ||
+      (!esCaracterPalabra(texto[idx - 1]) && !esCaracterPalabra(texto[idx + len]));
+    if (okBorde) {
+      out += texto.slice(pos, idx) + reemplazo;
+      pos = idx + len;
+    } else {
+      out += texto.slice(pos, idx + 1);
+      pos = idx + 1;
+    }
+  }
+  return out;
+};
+
+const esMarcadorAnon = (t: string): boolean => {
+  const low = t.toLowerCase();
+  return (
+    low === "[organización]" ||
+    low === "[organización:pedidora]" ||
+    low === "[persona]" ||
+    /^\[persona:\d+\]$/.test(low)
+  );
+};
+
+/** Colapsa sólo marcadores idénticos adyacentes (sin backreference regex). */
+const colapsarMarcadoresAdyacentes = (texto: string): string => {
+  const partes = texto.split(/(\s+)/);
+  const res: string[] = [];
+  let prevMarcador: string | null = null;
+  for (let idx = 0; idx < partes.length; idx += 1) {
+    const parte = partes[idx] ?? "";
+    if (/^\s+$/.test(parte)) {
+      res.push(parte);
+      continue;
+    }
+    if (esMarcadorAnon(parte)) {
+      const low = parte.toLowerCase();
+      if (prevMarcador === low) {
+        if (res.length && /^\s+$/.test(res[res.length - 1] ?? "")) {
+          res.pop();
+        }
+        continue;
+      }
+      prevMarcador = low;
+      res.push(parte);
+    } else {
+      prevMarcador = null;
+      res.push(parte);
+    }
+  }
+  return res.join("").trim();
+};
 
 /** Identidades con rol para anonimizar el texto hacia el modelo. */
 export type IdentidadesParaAnon = {
@@ -49,12 +121,12 @@ export type IdentidadesParaAnon = {
  */
 export const sinIdentidades = (
   texto: string,
-  identidades: IdentidadesParaAnon | string[] = { persona: "", organizacion: "" },
+  identidades: Partial<IdentidadesParaAnon> | string[] = {},
   /** Contador/mapa compartido entre varios seguimientos del mismo borrador. */
   estado?: { siguientePersona: number; terceros: Record<string, string> },
 ): { texto: string; terceros: Record<string, string> } => {
   // Compat: suites antiguas pasaban sólo orgs conocidas como string[].
-  const idents: IdentidadesParaAnon = Array.isArray(identidades)
+  const idents: Partial<IdentidadesParaAnon> = Array.isArray(identidades)
     ? {
         persona: "",
         organizacion: identidades[0] ?? "",
@@ -80,7 +152,7 @@ export const sinIdentidades = (
   }
   orgsRol.sort((a, b) => b.nombre.length - a.nombre.length);
   for (const { nombre, marcador } of orgsRol) {
-    base = base.replace(new RegExp(escaparRegExp(nombre), "gi"), marcador);
+    base = reemplazarInsensible(base, nombre, marcador);
   }
 
   // 2) Alias cortos tipados (UnACh → pedidora, Agrícola → acogida).
@@ -90,12 +162,12 @@ export const sinIdentidades = (
   for (const [alias, rol] of aliases) {
     if (!alias || alias.length < 3) continue;
     const marcador = rol === "pedidora" ? "[organización:pedidora]" : "[organización]";
-    base = base.replace(new RegExp(`\\b${escaparRegExp(alias)}\\b`, "gi"), marcador);
+    base = reemplazarInsensible(base, alias, marcador, true);
   }
 
   // 3) Nombre del estudiante → [persona] (antes del heurístico de terceros).
   if (personaEst.length >= 3) {
-    base = base.replace(new RegExp(escaparRegExp(personaEst), "gi"), "[persona]");
+    base = reemplazarInsensible(base, personaEst, "[persona]");
   }
 
   // 4) Otras secuencias capitalizadas → [persona:N] con mapa al original.
@@ -135,11 +207,7 @@ export const sinIdentidades = (
   base = out.join("");
 
   // Colapsa sólo marcadores idénticos adyacentes (no cruza roles).
-  base = base
-    .replace(/(\[organización\])(\s+\1)+/gi, "$1")
-    .replace(/(\[organización:pedidora\])(\s+\1)+/gi, "$1")
-    .replace(/(\[persona(?::\d+)?\])(\s+\1)+/gi, "$1")
-    .trim();
+  base = colapsarMarcadoresAdyacentes(base);
 
   if (estado) {
     estado.siguientePersona = siguientePersona;

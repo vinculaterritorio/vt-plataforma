@@ -368,7 +368,7 @@ button.titleLink {
   cursor: pointer;
 }
 .enlaceFiltro:hover {
-  color: var(--vt-sem-text-link-hover, var(--vt-sem-text-link));
+  color: var(--vt-sem-int-active);
 }
 .enlaceFiltro:focus-visible {
   outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);

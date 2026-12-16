@@ -144,7 +144,7 @@
 
 /* Fila de tabla seleccionada (cola de validación). */
 tr.filaActiva td {
-  background: var(--vt-sem-fb-info-surface, var(--vt-sem-bg-subtle));
+  background: var(--vt-sem-fb-info-surface, var(--vt-sem-bg-sunken));
 }
 
 .filaTitulo {

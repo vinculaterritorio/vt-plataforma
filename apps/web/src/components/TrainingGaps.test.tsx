@@ -245,6 +245,7 @@ describe("TrainingGaps", () => {
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
     await waitFor(() => expect(screen.getByText(/No hay brechas/i)).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: /\+ Nueva brecha/i }));
 
     // Los rótulos cambiaron con el bloque de alta del 15-09-2026: el título del
     // bloque es «Nueva brecha formativa» y los campos dicen lo que piden. Antes
@@ -366,6 +367,8 @@ describe("#223 — obligatorio en el alta de brecha", () => {
   it("título, etiqueta del ámbito y personas afectadas sí; con la leyenda", async () => {
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nueva brecha/i }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ Nuevo grupo/i }));
     const titulo = await screen.findByLabelText("Qué no se sabe hacer");
     esperaObligatorio(titulo);
     // training.service: «Una brecha de sector se identifica con una etiqueta».
@@ -388,6 +391,7 @@ describe("#274 — los mínimos de título son los del API", () => {
   it("brecha: lo anuncia y no deja registrar por debajo; en el mínimo, sí", async () => {
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nueva brecha/i }));
     const titulo = await screen.findByLabelText("Qué no se sabe hacer");
     rellenarElResto();
     const registrar = screen.getByRole("button", { name: "Registrar brecha" }) as HTMLButtonElement;
@@ -405,6 +409,7 @@ describe("#274 — los mínimos de título son los del API", () => {
   it("brecha: si el envío llega igual por debajo, dice qué hacer y no viaja", async () => {
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nueva brecha/i }));
     const titulo = await screen.findByLabelText("Qué no se sabe hacer");
     rellenarElResto();
     fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_BRECHA - 1) } });
@@ -418,6 +423,7 @@ describe("#274 — los mínimos de título son los del API", () => {
     vi.mocked(createCluster).mockClear();
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nuevo grupo/i }));
     const nombre = await screen.findByLabelText("Nombre del grupo");
     const crearGrupo = screen.getByRole("button", { name: "Crear grupo" }) as HTMLButtonElement;
 
@@ -439,6 +445,8 @@ describe("#274 — los mínimos de título son los del API", () => {
   it("pasa axe con los dos altas por debajo del mínimo", async () => {
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     const { container } = render(<TrainingGaps organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nueva brecha/i }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ Nuevo grupo/i }));
     fireEvent.change(await screen.findByLabelText("Qué no se sabe hacer"), {
       target: { value: "x" },
     });
@@ -451,6 +459,7 @@ describe("#276 — la nota del mínimo se ata al campo, no sólo al botón", () 
   it("brecha: el campo apunta a la nota mientras el título es corto", async () => {
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nueva brecha/i }));
     const titulo = await screen.findByLabelText("Qué no se sabe hacer");
 
     fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_BRECHA - 1) } });
@@ -466,6 +475,7 @@ describe("#276 — la nota del mínimo se ata al campo, no sólo al botón", () 
   it("grupo: el campo apunta a la nota mientras el nombre es corto", async () => {
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nuevo grupo/i }));
     const nombre = await screen.findByLabelText("Nombre del grupo");
 
     fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_GRUPO - 1) } });

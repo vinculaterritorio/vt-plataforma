@@ -473,6 +473,7 @@ describe("registrar un convenio (RF-001)", () => {
     todos.mockResolvedValue({ convenios: [], total: 0 });
     render(<AgreementsList />);
     await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: /\+ Nuevo convenio/i }));
 
     fireEvent.change(screen.getByLabelText(/Nombre del convenio/i), {
       target: { value: "Convenio marco con la cooperativa" },
@@ -501,6 +502,7 @@ describe("registrar un convenio (RF-001)", () => {
     todos.mockResolvedValue({ convenios: [], total: 0 });
     render(<AgreementsList />);
     await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: /\+ Nuevo convenio/i }));
     fireEvent.change(screen.getByLabelText(/Nombre del convenio/i), {
       target: { value: "Solo el titulo" },
     });
@@ -578,6 +580,7 @@ describe("#223 — obligatorio en el alta de convenio", () => {
   it("nombre sí (agreement.service «El convenio necesita un título»); firma y resumen no", async () => {
     todos.mockResolvedValue({ convenios: [], total: 0 });
     render(<AgreementsList />);
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Nuevo convenio/i }));
     const nombre = await screen.findByLabelText("Nombre del convenio");
     esperaObligatorio(nombre);
     esperaOpcional(screen.getByLabelText("Fecha de firma"));

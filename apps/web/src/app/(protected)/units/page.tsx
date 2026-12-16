@@ -15,7 +15,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, EmptyState, Input, RequiredLegend, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { canManageUnits } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
