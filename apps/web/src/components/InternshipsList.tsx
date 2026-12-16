@@ -122,6 +122,12 @@ export function InternshipsList({
   const { session } = useSession();
   const orgActiva = session ? workingOrganization(session) : null;
   const esUniversidad = orgActiva?.organizationKind === 'universidad';
+  /** D25 / policy.guard: oferta, inscripciones y plantillas = gestor institucional. */
+  const esGestorUniv =
+    esUniversidad && orgActiva?.role === 'gestor_institucional';
+  const MENSAJE_SOLO_GESTOR_UNIV =
+    'Administrar la oferta universitaria, las inscripciones o las plantillas de informe ' +
+    'corresponde a quien gestiona la universidad. Cambia de contexto o pídeselo a un gestor institucional.';
 
   const [pestana, setPestana] = useState<Pestana>('oportunidades');
   const [carreras, setCarreras] = useState<AcademicProgram[]>([]);
@@ -393,24 +399,27 @@ export function InternshipsList({
         >
           Oportunidades
         </Button>
-        <Button
-          variant={pestana === 'oferta' ? 'secondary' : 'tertiary'}
-          role="tab"
-          aria-selected={pestana === 'oferta'}
-          onClick={() => {
-            setPestana('oferta');
-            void Promise.all([listPrograms(), listSupply()])
-              .then(([p, s]) => {
-                setCarreras(p);
-                setCupos(s);
-              })
-              .catch((err) => {
-                setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
-              });
-          }}
-        >
-          Oferta universitaria
-        </Button>
+        {esUniversidad && (
+          <Button
+            variant={pestana === 'oferta' ? 'secondary' : 'tertiary'}
+            role="tab"
+            aria-selected={pestana === 'oferta'}
+            onClick={() => {
+              setPestana('oferta');
+              if (!esGestorUniv) return;
+              void Promise.all([listPrograms(), listSupply()])
+                .then(([p, s]) => {
+                  setCarreras(p);
+                  setCupos(s);
+                })
+                .catch((err) => {
+                  setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
+                });
+            }}
+          >
+            Oferta universitaria
+          </Button>
+        )}
         {esUniversidad && (
           <Button
             role="tab"
@@ -418,6 +427,7 @@ export function InternshipsList({
             aria-selected={pestana === 'estudiantes'}
             onClick={() => {
               setPestana('estudiantes');
+              if (!esGestorUniv) return;
               void Promise.all([listStudents(), listPrograms()])
                 .then(([e, p]) => {
                   setEstudiantes(e);
@@ -439,6 +449,8 @@ export function InternshipsList({
           aria-selected={pestana === 'plantillas'}
           onClick={() => {
             setPestana('plantillas');
+            // Empresa y gestor univ. leen vigentes; univ. sin gestor no llama al API.
+            if (esUniversidad && !esGestorUniv) return;
             void listTemplates()
               .then(setPlantillas)
               .catch((err) => {
@@ -468,7 +480,14 @@ export function InternshipsList({
             versión nueva. La nota oficial 1,0–7,0 la pone la universidad (D20). La asistencia
             va como horas en el informe (D22).
           </p>
-          {esUniversidad ? (
+          {esUniversidad && !esGestorUniv ? (
+            <EmptyState
+              headingLevel={2}
+              icon={<Briefcase aria-hidden="true" focusable="false" />}
+              title="Se necesita un gestor institucional"
+              description={MENSAJE_SOLO_GESTOR_UNIV}
+            />
+          ) : esGestorUniv ? (
             <BloqueAlta
               titulo="Nueva plantilla"
               descripcion="Borrador con un criterio de rúbrica. Publícala cuando esté lista."
@@ -540,13 +559,14 @@ export function InternshipsList({
               práctica en común.
             </p>
           )}
-          {plantillas.length === 0 ? (
+          {!(esUniversidad && !esGestorUniv) &&
+            (plantillas.length === 0 ? (
             <EmptyState
               headingLevel={2}
               icon={<Briefcase aria-hidden="true" focusable="false" />}
               title="No hay plantillas todavía"
               description={
-                esUniversidad
+                esGestorUniv
                   ? 'Crea la primera plantilla de informe final o parcial.'
                   : 'Cuando la universidad publique una plantilla y haya una práctica en común, aparecerá aquí.'
               }
@@ -563,7 +583,7 @@ export function InternshipsList({
                       {t.code} · {t.audience} · {t.reportKind} · {t.status}
                     </span>
                   </span>
-                  {esUniversidad && t.organizationId === organizationId && t.status === 'borrador' && (
+                  {esGestorUniv && t.organizationId === organizationId && t.status === 'borrador' && (
                     <Button
                       type="button"
                       size="compact"
@@ -577,7 +597,7 @@ export function InternshipsList({
                       Publicar
                     </Button>
                   )}
-                  {esUniversidad && t.organizationId === organizationId && t.status === 'vigente' && (
+                  {esGestorUniv && t.organizationId === organizationId && t.status === 'vigente' && (
                     <Button
                       type="button"
                       size="compact"
@@ -595,11 +615,20 @@ export function InternshipsList({
                 </li>
               ))}
             </ul>
-          )}
+          ))}
         </section>
       )}
 
-      {pestana === 'estudiantes' && esUniversidad && (
+      {pestana === 'estudiantes' && esUniversidad && !esGestorUniv && (
+        <EmptyState
+          headingLevel={2}
+          icon={<Briefcase aria-hidden="true" focusable="false" />}
+          title="Se necesita un gestor institucional"
+          description={MENSAJE_SOLO_GESTOR_UNIV}
+        />
+      )}
+
+      {pestana === 'estudiantes' && esGestorUniv && (
         <div>
           <BloqueAlta
             titulo="Inscribir estudiante con consentimiento"
@@ -692,56 +721,58 @@ export function InternshipsList({
         </div>
       )}
 
-      {pestana === 'oferta' && (
+      {pestana === 'oferta' && esUniversidad && !esGestorUniv && (
+        <EmptyState
+          headingLevel={2}
+          icon={<Briefcase aria-hidden="true" focusable="false" />}
+          title="Se necesita un gestor institucional"
+          description={MENSAJE_SOLO_GESTOR_UNIV}
+        />
+      )}
+
+      {pestana === 'oferta' && esGestorUniv && (
         <section aria-labelledby="oferta-titulo">
           <h2 id="oferta-titulo">Oferta universitaria</h2>
-          {esUniversidad ? (
-            <BloqueAlta
-              titulo="Declarar una carrera"
-              acciones={
-                <Button
-                  type="button"
-                  onClick={() =>
-                    void accion(async () => {
-                      await createProgram({
-                        name: nombreCarrera.trim(),
-                        level: nivelCarrera,
-                      });
-                      setNombreCarrera('');
-                      setCarreras(await listPrograms());
-                    })
-                  }
-                  disabled={nombreCarrera.trim().length < MIN_NOMBRE_CARRERA}
-                >
-                  Guardar carrera
-                </Button>
-              }
-            >
-              <Input
-                id="carrera-nombre"
-                label="Nombre de la carrera"
-                value={nombreCarrera}
-                onChange={(e) => setNombreCarrera(e.target.value)}
-                required
-              />
-              <Select
-                id="carrera-nivel"
-                label="Nivel"
-                value={nivelCarrera}
-                onChange={(e) => setNivelCarrera(e.target.value)}
-                options={[
-                  { value: 'tecnico', label: 'Técnico' },
-                  { value: 'profesional', label: 'Profesional' },
-                  { value: 'postgrado', label: 'Postgrado' },
-                ]}
-              />
-            </BloqueAlta>
-          ) : (
-            <p className={propio.fundamento}>
-              Aquí ves las carreras activas y los cupos publicados del ecosistema. Sólo una
-              universidad administra los suyos.
-            </p>
-          )}
+          <BloqueAlta
+            titulo="Declarar una carrera"
+            acciones={
+              <Button
+                type="button"
+                onClick={() =>
+                  void accion(async () => {
+                    await createProgram({
+                      name: nombreCarrera.trim(),
+                      level: nivelCarrera,
+                    });
+                    setNombreCarrera('');
+                    setCarreras(await listPrograms());
+                  })
+                }
+                disabled={nombreCarrera.trim().length < MIN_NOMBRE_CARRERA}
+              >
+                Guardar carrera
+              </Button>
+            }
+          >
+            <Input
+              id="carrera-nombre"
+              label="Nombre de la carrera"
+              value={nombreCarrera}
+              onChange={(e) => setNombreCarrera(e.target.value)}
+              required
+            />
+            <Select
+              id="carrera-nivel"
+              label="Nivel"
+              value={nivelCarrera}
+              onChange={(e) => setNivelCarrera(e.target.value)}
+              options={[
+                { value: 'tecnico', label: 'Técnico' },
+                { value: 'profesional', label: 'Profesional' },
+                { value: 'postgrado', label: 'Postgrado' },
+              ]}
+            />
+          </BloqueAlta>
           <ul className={propio.lista} aria-label="Carreras">
             {carreras.map((c) => (
               <li key={c.id} className={propio.fila}>
@@ -752,7 +783,7 @@ export function InternshipsList({
                     {c.organizationName ? ` · ${c.organizationName}` : ''}
                   </span>
                 </span>
-                {esUniversidad && c.organizationId === organizationId && c.status === 'activa' && (
+                {c.organizationId === organizationId && c.status === 'activa' && (
                   <Button
                     variant="tertiary"
                     type="button"
@@ -769,8 +800,7 @@ export function InternshipsList({
               </li>
             ))}
           </ul>
-          {esUniversidad && (
-            <BloqueAlta
+          <BloqueAlta
               titulo="Publicar cupos del período"
               acciones={
                 <Button
@@ -827,7 +857,6 @@ export function InternshipsList({
                 onChange={(e) => setCupoMax(e.target.value)}
               />
             </BloqueAlta>
-          )}
           <ul className={propio.lista} aria-label="Cupos">
             {cupos.map((s) => (
               <li key={s.id} className={propio.fila}>
