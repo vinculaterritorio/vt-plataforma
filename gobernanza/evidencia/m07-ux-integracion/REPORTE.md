@@ -27,7 +27,7 @@
 - Rótulos cortos: Publicadas / Por revisar / En curso / Informes / Ancladas.
 - `PageHeader` ≤767: bajada a 2 renglones (`-webkit-line-clamp: 2`) y menos margen.
 
-**Qué muestran las capturas nuevas:** en `univ-oportunidades-390` se ven título (bajada recortada), franja de cifras en una fila, SegmentedFilter, filtro de carrera, chips de orden y el encabezado «TÍTULO» de la tabla en el primer viewport. La fila de datos completa queda al borde inferior del viewport (viewport 844 con barra inferior fija); ya no ocupa toda la pantalla el resumen.
+**Qué muestran las capturas nuevas:** en `univ-oportunidades-390` / `internships-oportunidades-390` se ven título (bajada a 2 renglones), franja de cifras en **una** fila, SegmentedFilter, filtro, chips de orden y la primera fila de la lista (**«Práctica B4 IA»** + etiqueta ORGANIZACIÓN) dentro del primer viewport. El resumen ya no empuja toda la lista fuera de pantalla.
 
 ---
 
@@ -75,15 +75,14 @@ No hay pantalla de referencia de la plataforma que presente este tipo de datos c
 
 | Prueba | Resultado |
 |---|---|
-| `CI=1 pnpm e2e` M07 (chromium) — specs `m07-practicas`, `m07-oleada-b`, `m07-ciclo-dos-partes`, `m07-recorrido-funcional` | **11 passed** (55.8 s) · exit del Playwright **0** · log `/tmp/m07-e2e8.log` |
-| `pnpm gate` (corrida con `--vt-space-2xs` huérfano) | exit **3** · 3 fallos: tokens (arreglado), + **0138** ×2 (guiones + migraciones a ciegas) · API **3321** · web **2606** · `@vt/ui` **524** · SQL suites en verde · log `/tmp/m07-gate-final.log` |
-| `pnpm gate` (punta con tokens `xs`/`hair`) | *re-corrida en curso → §8b* |
+| `CI=1 pnpm e2e` M07 (chromium) — specs `m07-practicas`, `m07-oleada-b`, `m07-ciclo-dos-partes`, `m07-recorrido-funcional` | **11 passed** (55.8 s) · exit Playwright **0** · `/tmp/m07-e2e8.log` |
+| `pnpm gate` punta `56e44e11`+ (tokens `xs`/`hair`) | exit **2** · **2** fallos, ambos **0138** (guiones + migraciones a ciegas) · tokens **ok** · API **3321** (+11 skipped) · web **2606** · `@vt/ui` **524** · landing **14** · contraste AA ok · OpenAPI ok · build front ok · `/tmp/m07-gate2.log` |
 
 Specs e2e M07 en el árbol: solo esos cuatro ficheros.
 
 ### 8b. `pnpm gate` — detalle 0138
 
-Los dos fallos de 0138 (`check-migraciones-rls`: «el árbol real cumple la regla» y «migraciones no validan a ciegas») existen igual sobre `origin/main` (0138 sin `SET LOCAL` ni `-- rls-no-aplica`). **No se reedita 0138** en esta PR (rompe sello si ya se aplicó). Propuesta: PR aparte de base con comentario `-- rls-no-aplica: …` o `SET LOCAL` + re-sello coordinado.
+Los dos fallos son el mismo hallazgo: `0138_marco_de_practicas_univ_empresa.sql` añade FK sin `SET LOCAL row_security = off` ni `-- rls-no-aplica`. **Idéntico en `origin/main`**. No se reedita 0138 aquí (rompe sello si ya se aplicó). Propuesta: PR aparte de base con comentario `-- rls-no-aplica: …` o `SET LOCAL` + re-sello coordinado.
 
 ---
 
