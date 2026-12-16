@@ -68,9 +68,9 @@ ai_agent|0|0
 ai_interaction|1|1
 ai_suggestion|1|1
 audit_event|1|1
+authentication_identity|0|0
 auth_event|0|0
 auth_transaction|0|0
-authentication_identity|0|0
 canal_carga|1|1
 canal_carga_fila|1|1
 canal_validador|0|0
@@ -98,6 +98,7 @@ indicator_measurement|1|1
 internship_application|1|1
 internship_assignment|1|1
 internship_checkpoint|1|1
+internship_framework|1|1
 internship_opportunity|1|1
 internship_opportunity_area|1|1
 internship_opportunity_program|1|1
