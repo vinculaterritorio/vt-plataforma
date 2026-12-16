@@ -17,6 +17,8 @@
  * Tres clases (.grupo .segmento.segmento) ganan a .button.variant-*:
  * si no, el fondo del activo lo pisa la variante y se lee como texto
  * subrayado en vez de segmento (mismo aspecto que Necesidades).
+ * Sin media query que separe cajas en móvil: Necesidades en 390 px es un
+ * grupo unido; cajas sueltas era un cambio compartido que la rompía.
  */
 .grupo .segmento.segmento {
   border-radius: 0;
@@ -40,40 +42,4 @@
 
 .grupo .segmento.segmento[aria-pressed="true"]:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--vt-sem-int-selected-bg);
-}
-
-/*
- * Móvil: cada segmento conserva caja (borde + fondo) al envolver, como en
- * Necesidades. Sin el border-left sólo entre hermanos: al pasar a 2 filas
- * el primero de la segunda fila perdía el aspecto de segmento.
- * 47.9375rem = 767px del estándar de apilado; sin literales px (DoD del paquete).
- */
-@media (max-width: 47.9375rem) {
-  .grupo {
-    display: flex;
-    flex-wrap: wrap;
-    width: 100%;
-    gap: var(--vt-border-hair);
-    border: none;
-    background: transparent;
-    overflow: visible;
-    border-radius: 0;
-  }
-
-  .grupo > * + * {
-    border-left: none;
-  }
-
-  .grupo .segmento.segmento {
-    flex: 1 1 calc(33.333% - var(--vt-border-hair));
-    justify-content: center;
-    border: var(--vt-border-hair) solid var(--vt-sem-border-control);
-    border-radius: var(--vt-radius-sm);
-    background: var(--vt-sem-bg-surface);
-  }
-
-  .grupo .segmento.segmento[aria-pressed="true"] {
-    background: var(--vt-sem-int-selected-bg);
-    box-shadow: inset 0 calc(-1 * var(--vt-border-thick)) 0 var(--vt-sem-int-selected-border);
-  }
 }

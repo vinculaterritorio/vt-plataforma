@@ -5,7 +5,7 @@
  * Roles: universidad (María), empresa (Rodrigo).
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, copyFileSync } from "node:fs";
+import { mkdirSync, copyFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -70,8 +70,35 @@ async function nombresLegiblesEnBd() {
         await c.query(`UPDATE academic_program SET name = $2 WHERE id = $1`, [r.id, nombre]);
       }
     }
+    // Plantillas con el mismo título de prueba → nombres distintos en la tabla.
+    const plantillas = await c.query(
+      `SELECT id, title, audience, report_kind, version
+         FROM internship_report_template
+        WHERE organization_id = $1
+        ORDER BY created_at NULLS LAST, title, version`,
+      [MARIA.organizationId],
+    );
+    const vistos = new Map();
+    let renombradas = 0;
+    for (const t of plantillas.rows) {
+      const clave = `${t.title}|${t.version}`;
+      const n = (vistos.get(clave) ?? 0) + 1;
+      vistos.set(clave, n);
+      if (n === 1 && !/^Informe B4 IA$/i.test(String(t.title))) continue;
+      const audiencia = t.audience === "empresa" ? "empresa" : "universidad";
+      const tipo = t.report_kind === "parcial" ? "parcial" : "final";
+      const nuevo =
+        n === 1 && /^Informe B4 IA$/i.test(String(t.title))
+          ? `Informe ${tipo} · ${audiencia}`
+          : `Informe ${tipo} · ${audiencia} (${n})`;
+      await c.query(`UPDATE internship_report_template SET title = $2 WHERE id = $1`, [
+        t.id,
+        nuevo,
+      ]);
+      renombradas += 1;
+    }
     await c.query("COMMIT");
-    console.log("carreras legibles:", i);
+    console.log("carreras legibles:", i, "plantillas renombradas:", renombradas);
   } catch (e) {
     await c.query("ROLLBACK");
     console.warn("no se pudieron renombrar carreras:", e instanceof Error ? e.message : e);
@@ -145,6 +172,31 @@ async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas
   await page.goto("/needs", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(800);
   await shot(page, `${prefijo}-needs-390`);
+  // Medición SegmentedFilter 390: Necesidades vs Prácticas (mismo componente).
+  const estilosNeeds = await page.evaluate(() => {
+    const g = document.querySelector('[role="group"][aria-label*="estado" i], [role="group"][aria-label*="Filtrar" i]');
+    if (!g) return null;
+    const cs = getComputedStyle(g);
+    const btn = g.querySelector("button");
+    const bcs = btn ? getComputedStyle(btn) : null;
+    return {
+      grupo: {
+        display: cs.display,
+        borderTopWidth: cs.borderTopWidth,
+        borderStyle: cs.borderTopStyle,
+        gap: cs.gap,
+        background: cs.backgroundColor,
+      },
+      segmento: bcs
+        ? {
+            borderTopWidth: bcs.borderTopWidth,
+            borderRadius: bcs.borderRadius,
+            flex: `${bcs.flexGrow} ${bcs.flexShrink} ${bcs.flexBasis}`,
+          }
+        : null,
+    };
+  });
+  console.log("estilos needs-390", JSON.stringify(estilosNeeds));
 
   await page.goto("/internships", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(800);
@@ -152,13 +204,70 @@ async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas
     const grupo = page.getByRole("group", { name: /secciones de pr[áa]cticas/i });
     await grupo.getByRole("button", { name: re }).click();
     await page.waitForTimeout(700);
+    if (name === "oportunidades") {
+      const estilosPract = await page.evaluate(() => {
+        const g = document.querySelector('[role="group"][aria-label*="pr" i]');
+        if (!g) return null;
+        const cs = getComputedStyle(g);
+        const btn = g.querySelector("button");
+        const bcs = btn ? getComputedStyle(btn) : null;
+        return {
+          grupo: {
+            display: cs.display,
+            borderTopWidth: cs.borderTopWidth,
+            borderStyle: cs.borderTopStyle,
+            gap: cs.gap,
+            background: cs.backgroundColor,
+          },
+          segmento: bcs
+            ? {
+                borderTopWidth: bcs.borderTopWidth,
+                borderRadius: bcs.borderRadius,
+                flex: `${bcs.flexGrow} ${bcs.flexShrink} ${bcs.flexBasis}`,
+              }
+            : null,
+        };
+      });
+      console.log("estilos practicas-390", JSON.stringify(estilosPract));
+    }
     await shot(page, `${prefijo}-${name}-390`);
+  }
+
+  // Plantillas: el botón «+ Nueva plantilla» queda bajo la tabla; forzar scroll.
+  if (pestanasEscritorio.some(([n]) => n === "plantillas")) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/internships", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(600);
+    const grupo = page.getByRole("group", { name: /secciones de pr[áa]cticas/i });
+    await grupo.getByRole("button", { name: /^plantillas$/i }).click();
+    await page.waitForTimeout(700);
+    const btn = page.getByRole("button", { name: /\+?\s*Nueva plantilla/i });
+    if (await btn.count()) {
+      await btn.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const dest = path.join(OUT, `${prefijo}-plantillas-boton-nueva.png`);
+      const art = path.join(ART, `m07-${prefijo}-plantillas-boton-nueva.png`);
+      await page.screenshot({ path: dest, fullPage: false });
+      copyFileSync(dest, art);
+      console.log("ok", `${prefijo}-plantillas-boton-nueva`);
+    }
   }
 
   await context.close();
 }
 
 await nombresLegiblesEnBd();
+
+// Conserva Necesidades 390 de la punta anterior (con media query de cajas) como «antes».
+{
+  const prev = path.join(OUT, "needs-390.png");
+  const antes = path.join(OUT, "needs-390-antes-segmented.png");
+  if (existsSync(prev) && !existsSync(antes)) {
+    copyFileSync(prev, antes);
+    copyFileSync(prev, path.join(ART, "m07-needs-390-antes-segmented.png"));
+    console.log("ok needs-390-antes-segmented (copia de captura previa)");
+  }
+}
 
 const browser = await chromium.launch({
   channel: "chrome",
@@ -179,6 +288,7 @@ const browser = await chromium.launch({
     ["needs-escritorio", "/needs"],
     ["projects-escritorio", "/projects"],
     ["challenges-escritorio", "/challenges"],
+    ["agreements-escritorio", "/agreements"],
     ["mi-trabajo-escritorio", "/mi-trabajo"],
     ["indicators-escritorio", "/indicators"],
     ["territorio-cifras-escritorio", "/territorio/cifras"],
@@ -189,9 +299,16 @@ const browser = await chromium.launch({
     await shot(page, name);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/needs", { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(800);
-  await shot(page, "needs-390");
+  for (const [name, ruta] of [
+    ["needs-390", "/needs"],
+    ["projects-390", "/projects"],
+    ["challenges-390", "/challenges"],
+    ["agreements-390", "/agreements"],
+  ]) {
+    await page.goto(ruta, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(800);
+    await shot(page, name);
+  }
   await context.close();
 }
 

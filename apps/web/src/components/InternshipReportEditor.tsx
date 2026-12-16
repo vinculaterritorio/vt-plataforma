@@ -240,7 +240,15 @@ export function InternshipReportEditor({
         templateId: template.id,
         // Sin aceptar: sólo propuesta, no persiste.
       });
-      setPropuesta(out.sections);
+      // Nunca pintar el prompt al modelo ni códigos «Secciones pedidas».
+      setPropuesta(
+        out.sections.map((s) => ({
+          ...s,
+          draft: /Secciones pedidas/i.test(s.draft)
+            ? `Borrador propuesto para «${s.title}». Revisa y completa antes de firmar.`
+            : s.draft,
+        })),
+      );
       if (out.aviso) {
         // El aviso informa; no es error de fallo.
       }
@@ -371,7 +379,7 @@ export function InternshipReportEditor({
           className={styles.seccion}
           data-testid={`informe-seccion-${s.code}`}
         >
-          <h3 className={styles.seccionTitulo}>{s.title?.trim() || 'Sección'}</h3>
+          {/* Un solo rótulo visible: el del Textarea (asociado al campo). */}
           <Textarea
             id={`informe-sec-${assignment.id}-${s.code}`}
             label={s.title?.trim() || 'Sección'}

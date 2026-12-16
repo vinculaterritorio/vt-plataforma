@@ -82,7 +82,70 @@ export type ContextoBorrador = {
   periodLabel: string;
   secciones: { code: string; title: string }[];
   description: string;
+  /** Seguimientos ya sin identidades, una línea por hecho. */
+  resumenSeguimientos: string;
 };
+
+/**
+ * True si el texto es el prompt al modelo (o un eco suyo), no prosa de sección.
+ * La UI nunca debe mostrar esto como «propuesta».
+ */
+export const parecePromptDeBorrador = (texto: string): boolean => {
+  const t = String(texto ?? "").trim();
+  if (!t) return false;
+  if (/Secciones pedidas/i.test(t)) return true;
+  if (/Seguimientos \(sin nombres\)/i.test(t)) return true;
+  return false;
+};
+
+/** Prosa legible por sección a partir de los seguimientos (arnés / red de seguridad). */
+export const prosaBorradorDeSeccion = (
+  seccion: { code: string; title: string },
+  resumenSeguimientos: string,
+): string => {
+  const titulo = String(seccion.title ?? "").trim() || "esta sección";
+  const lineas = String(resumenSeguimientos ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const hechos = lineas.length
+    ? lineas.map((l) => l.replace(/^•\s*/, "")).join(" ")
+    : "todavía no hay hechos concretos en los seguimientos";
+  const esAsistencia =
+    /asist/i.test(seccion.code) || /asist/i.test(seccion.title);
+  if (esAsistencia) {
+    return (
+      `Durante el período de la práctica, según los seguimientos (sin datos personales), ` +
+      `${hechos}. ` +
+      `Indica aquí las horas efectivas, las ausencias justificadas y cualquier ajuste ` +
+      `de calendario. La asistencia no asigna nota ni firma.`
+    );
+  }
+  return (
+    `Síntesis de «${titulo}»: con base en los seguimientos registrados ` +
+    `(sin datos personales), se observa lo siguiente. ${hechos}. ` +
+    `Completa el matiz, los logros y los pendientes antes de firmar. ` +
+    `La asistencia no asigna nota ni firma.`
+  );
+};
+
+/**
+ * Une sugerencias del modelo con las secciones. Si una sugerencia es el prompt
+ * (o está vacía), sustituye por prosa simulada legible.
+ */
+export const mapearSugerenciasABorradores = (
+  secciones: { code: string; title: string }[],
+  suggestions: { text?: string | null }[],
+  resumenSeguimientos: string,
+): BorradorPorSeccion[] =>
+  secciones.map((s, i) => {
+    const crudo = sinIdentidades(String(suggestions[i]?.text ?? ""));
+    const draft =
+      !crudo || parecePromptDeBorrador(crudo)
+        ? prosaBorradorDeSeccion(s, resumenSeguimientos)
+        : crudo;
+    return { code: s.code, title: s.title, draft };
+  });
 
 /** Lee asignación, plantilla y seguimientos; arma el texto sin identidades. */
 export const prepararContextoBorrador = async (
@@ -160,6 +223,8 @@ export const prepararContextoBorrador = async (
       })
       .join("\n");
 
+    // El prompt al modelo incluye códigos de sección; la UI nunca los muestra
+    // (mapearSugerenciasABorradores / arnés mock sustituyen ecos del prompt).
     const titulos = secciones.map((s) => `- ${s.code}: ${s.title}`).join("\n");
     const description = `Secciones pedidas:\n${titulos}\n\nSeguimientos (sin nombres):\n${resumenSeguimientos}`;
     registrarContextoAlModeloEnPrueba(description);
@@ -170,6 +235,7 @@ export const prepararContextoBorrador = async (
       periodLabel: String(input.periodLabel ?? "final").trim() || "final",
       secciones,
       description,
+      resumenSeguimientos,
     };
   });
 

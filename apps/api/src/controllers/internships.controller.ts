@@ -918,19 +918,12 @@ export class InternshipsController {
         throw e;
       }
 
-      const drafts: informesIa.BorradorPorSeccion[] = ctxBorrador.secciones.map(
-        (s, i) => {
-          const sug = resultado.suggestions[i];
-          const draft = sug
-            ? informesIa.sinIdentidades(String(sug.text ?? ""))
-            : `Borrador pendiente de revisión humana para «${s.title}».`;
-          return {
-            code: s.code,
-            title: s.title,
-            draft: draft || `Borrador de «${s.title}».`,
-          };
-        },
-      );
+      const drafts: informesIa.BorradorPorSeccion[] =
+        informesIa.mapearSugerenciasABorradores(
+          ctxBorrador.secciones,
+          resultado.suggestions,
+          ctxBorrador.resumenSeguimientos,
+        );
       const content: Record<string, string> = {};
       for (const d of drafts) content[d.code] = d.draft;
 

@@ -252,6 +252,12 @@ describe("M07 B4: borrador de informe con IA", () => {
     expect(prop.sections.length).toBeGreaterThanOrEqual(1);
     expect(prop.aviso.toLowerCase()).toMatch(/acept|descart/);
     expect(prop.provider).toBe("mock");
+    // La UI debe ver prosa por sección, nunca el prompt al modelo.
+    for (const s of prop.sections) {
+      expect(s.draft, s.code).not.toMatch(/Secciones pedidas/i);
+      expect(s.draft).not.toMatch(/^-\s+[a-z0-9_-]+\s*:/im);
+      expect(s.draft.length).toBeGreaterThan(40);
+    }
 
     const ctxModelo = ultimoContextoAlModeloEnPrueba();
     expect(ctxModelo, "debe haberse capturado el contexto al modelo").toBeTruthy();
