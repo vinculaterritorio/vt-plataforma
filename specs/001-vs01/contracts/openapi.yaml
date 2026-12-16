@@ -3699,7 +3699,7 @@ paths:
                       code: {type: string}
                       label: {type: string, minLength: 3}
                       descriptor: {type: string}
-                      weight: {type: number, exclusiveMinimum: 0, maximum: 100}
+                      weight: {type: number, exclusiveMinimum: true, minimum: 0, maximum: 100}
                       position: {type: integer, minimum: 1}
       responses:
         "201":

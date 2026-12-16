@@ -54,6 +54,10 @@
 # internship_supply, internship_opportunity_program e
 # internship_opportunity_area, todas 1|1 (FORCE RLS).
 # 15-12-2026 · 83 -> 84 (Oleada B B2, 0131): student_enrollment 1|1.
+# 16-12-2026 · 84 -> 88 (Oleada B B3, 0133/0134): internship_report_template,
+# internship_rubric_criterion, internship_report e internship_report_score,
+# todas 1|1 (FORCE RLS).
+
 academic_program|1|1
 agreement|1|1
 agreement_organization|1|1
@@ -95,7 +99,11 @@ internship_checkpoint|1|1
 internship_opportunity|1|1
 internship_opportunity_area|1|1
 internship_opportunity_program|1|1
+internship_report|1|1
+internship_report_score|1|1
+internship_report_template|1|1
 internship_requirement|1|1
+internship_rubric_criterion|1|1
 internship_supply|1|1
 knowledge_asset|1|1
 knowledge_lesson|1|1

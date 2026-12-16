@@ -799,7 +799,7 @@ export class InternshipsController {
       } catch (e) {
         if (
           e instanceof AiNoDisponible ||
-          (e instanceof Error && /AI_PROVIDER|mock|GEMINI/i.test(e.message))
+          (e instanceof Error && /AI_PROVIDER|GEMINI/i.test(e.message))
         ) {
           await registrarInteraccion(tx, ctx, {
             purpose: "AI-06",

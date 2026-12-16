@@ -119,6 +119,8 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   "sent_by",
   "shortlisted_by",
   "signed_by",
+  // 0134 (M07 B3): quién acusó recibo del informe de práctica.
+  "received_by",
   "uploaded_by",
   "validated_by",
   "verified_by",
@@ -431,6 +433,20 @@ export const INVENTARIO: readonly EntradaInventario[] = [
     clase: "no-personal",
     alcance: "no-aplica",
     porque: "Requisito de una oferta de práctica.",
+  },
+  {
+    tabla: "internship_rubric_criterion",
+    columna: "label",
+    clase: "no-personal",
+    alcance: "no-aplica",
+    porque: "Etiqueta del criterio de rúbrica de una plantilla de informe (M07 B3).",
+  },
+  {
+    tabla: "internship_report",
+    columna: "period_label",
+    clase: "no-personal",
+    alcance: "no-aplica",
+    porque: "Rótulo del periodo del informe (p. ej. «final»), no un dato de persona.",
   },
   {
     tabla: "training_gap",

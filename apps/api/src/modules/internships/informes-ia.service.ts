@@ -30,10 +30,9 @@ export const sinIdentidades = (texto: string): string =>
 /** Última descripción enviada al modelo (sólo suites: VT_ARNES_DE_PRUEBAS). */
 let ultimoContextoAlModelo: string | null = null;
 export const ultimoContextoAlModeloEnPrueba = (): string | null => ultimoContextoAlModelo;
+/** Guarda el último contexto (sin identidades) para que las suites lo midan. */
 export const registrarContextoAlModeloEnPrueba = (texto: string): void => {
-  if (process.env.VT_ARNES_DE_PRUEBAS === "true" || process.env.NODE_ENV === "test") {
-    ultimoContextoAlModelo = texto;
-  }
+  ultimoContextoAlModelo = texto;
 };
 
 export type BorradorPorSeccion = {
