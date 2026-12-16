@@ -65,6 +65,11 @@ import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
 import { importarOrganizaciones } from "../modules/organizaciones/ingesta.service";
 import { enPlataforma } from "./plataforma";
 import {
+  actualizarPoliticas,
+  leerPoliticas,
+  type PoliticaPatch,
+} from "../modules/internships/politicas.service";
+import {
   leerObservacion,
   otorgarObservacion,
   revocarObservacion,
@@ -1161,5 +1166,18 @@ export class PlatformAdminController {
       const all = await listPersonsAll(tx);
       return all.find((p) => p.personId === personId);
     });
+  }
+
+  /** M07 #477: interruptores de canal A/B/C y mercado/marco. */
+  @Get("practicas/politicas")
+  @RequirePolicy("platform.admin")
+  async leerPoliticasPracticas(@Req() req: Request) {
+    return enPlataforma(req, (tx) => leerPoliticas(tx));
+  }
+
+  @Patch("practicas/politicas")
+  @RequirePolicy("platform.admin")
+  async parchearPoliticasPracticas(@Req() req: Request, @Body() body: PoliticaPatch) {
+    return enPlataforma(req, (tx, ctx) => actualizarPoliticas(tx, ctx, body ?? {}));
   }
 }

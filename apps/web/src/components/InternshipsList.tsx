@@ -124,6 +124,12 @@ export function InternshipsList({
   /** Operador / estado (gestor regional): sólo lectura; sin formularios de alta. */
   const soloLectura =
     orgActiva?.organizationKind === 'operador' || orgActiva?.organizationKind === 'estado';
+  /** D25 / policy.guard: oferta, inscripciones y plantillas = gestor institucional. */
+  const esGestorUniv =
+    esUniversidad && orgActiva?.role === 'gestor_institucional';
+  const MENSAJE_SOLO_GESTOR_UNIV =
+    'Administrar la oferta universitaria, las inscripciones o las plantillas de informe ' +
+    'corresponde a quien gestiona la universidad. Cambia de contexto o pídeselo a un gestor institucional.';
 
   const [pestana, setPestana] = useState<Pestana>('oportunidades');
   const [carreras, setCarreras] = useState<AcademicProgram[]>([]);
@@ -546,6 +552,15 @@ export function InternshipsList({
       {pestana === 'plantillas' && esUniversidad && (
         <section aria-labelledby="plantillas-titulo">
           <h2 id="plantillas-titulo">Plantillas y rúbricas de informe</h2>
+          {!esGestorUniv ? (
+            <EmptyState
+              headingLevel={2}
+              icon={<Briefcase aria-hidden="true" focusable="false" />}
+              title="Sólo quien gestiona la universidad"
+              description={MENSAJE_SOLO_GESTOR_UNIV}
+            />
+          ) : (
+            <>
           <p className={styles.bajada}>
             Una plantilla publicada no se modifica: para cambiar secciones o rúbrica crea una
             versión nueva. La universidad registra la nota oficial (1,0–7,0) y las horas de
@@ -617,10 +632,21 @@ export function InternshipsList({
               ))}
             </ul>
           )}
+            </>
+          )}
         </section>
       )}
 
-      {pestana === 'estudiantes' && esUniversidad && (
+      {pestana === 'estudiantes' && esUniversidad && !esGestorUniv && (
+        <EmptyState
+          headingLevel={2}
+          icon={<Briefcase aria-hidden="true" focusable="false" />}
+          title="Sólo quien gestiona la universidad"
+          description={MENSAJE_SOLO_GESTOR_UNIV}
+        />
+      )}
+
+      {pestana === 'estudiantes' && esGestorUniv && (
         <div>
           <BloqueAlta
             titulo="Inscribir estudiante con consentimiento"
@@ -713,10 +739,19 @@ export function InternshipsList({
         </div>
       )}
 
-      {pestana === 'oferta' && (
+      {pestana === 'oferta' && esUniversidad && !esGestorUniv && (
+        <EmptyState
+          headingLevel={2}
+          icon={<Briefcase aria-hidden="true" focusable="false" />}
+          title="Sólo quien gestiona la universidad"
+          description={MENSAJE_SOLO_GESTOR_UNIV}
+        />
+      )}
+
+      {pestana === 'oferta' && (esGestorUniv || !esUniversidad) && (
         <section aria-labelledby="oferta-titulo">
           <h2 id="oferta-titulo">Oferta universitaria</h2>
-          {esUniversidad ? (
+          {esGestorUniv ? (
             <BloqueAlta
               titulo="Declarar una carrera"
               acciones={
