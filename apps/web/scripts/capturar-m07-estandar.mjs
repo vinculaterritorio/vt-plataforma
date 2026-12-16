@@ -88,7 +88,7 @@ for (const [name, ruta] of rutas) {
 await page.goto("/internships", { waitUntil: "domcontentloaded" });
 await page.waitForTimeout(1000);
 const pestanas = [
-  ["internships-oferta-escritorio", /oferta universitaria/i],
+  ["internships-oferta-escritorio", /oferta/i],
   ["internships-estudiantes-escritorio", /^estudiantes$/i],
   ["internships-asignaciones-escritorio", /asignaciones/i],
   ["internships-plantillas-escritorio", /plantillas/i],
@@ -109,7 +109,7 @@ await page.waitForTimeout(800);
 await shot(page, "internships-oportunidades-390");
 await page
   .getByRole("group", { name: /secciones de pr[áa]cticas/i })
-  .getByRole("button", { name: /oferta universitaria/i })
+  .getByRole("button", { name: /oferta/i })
   .click();
 await page.waitForTimeout(600);
 await shot(page, "internships-oferta-390");

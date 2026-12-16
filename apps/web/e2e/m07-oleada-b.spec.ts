@@ -29,7 +29,7 @@ async function elegirCarrera(page: Page, selector: string, nombreCarrera: string
   await page.locator(selector).selectOption(valor);
 }
 
-test.describe("M07 Oleada B · B1 oferta universitaria", () => {
+test.describe("M07 Oleada B · B1 oferta", () => {
   test("universidad crea carrera y cupo; empresa dirige oportunidad con área a esa carrera", async ({
     page,
     context,
@@ -39,7 +39,7 @@ test.describe("M07 Oleada B · B1 oferta universitaria", () => {
 
     await entrarComo(context, "maria");
     await abrirPracticas(page);
-    await pestana(page, /oferta universitaria/i);
+    await pestana(page, /oferta/i);
 
     await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
@@ -95,7 +95,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
 
     await entrarComo(context, "maria");
     await abrirPracticas(page);
-    await pestana(page, /oferta universitaria/i);
+    await pestana(page, /oferta/i);
     await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
@@ -152,7 +152,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await abrirPracticas(page);
     const filaUni = filaPorTexto(page, tituloOpp);
     await expect(filaUni).toBeVisible({ timeout: 15_000 });
-    await filaUni.getByRole("button", { name: /postular estudiante/i }).click();
+    await filaUni.getByRole("button", { name: /postular/i }).click();
     {
       const sel = filaUni.locator(`select[id^="postula-est-"]`);
       const valor = await sel.locator("option").evaluateAll((opts, nombre) => {
@@ -172,7 +172,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
     const filaSel = filaPorTexto(page, tituloOpp);
-    await filaSel.getByRole("button", { name: /ver postulaciones/i }).click();
+    await filaSel.getByRole("button", { name: /ver detalle/i }).click();
     await filaSel.getByRole("button", { name: /seleccionar/i }).click();
     await expect(filaSel.getByText(/seleccionada/i).first()).toBeVisible({ timeout: 15_000 });
     await filaSel.getByRole("button", { name: /registrar inicio de pr[áa]ctica/i }).click();

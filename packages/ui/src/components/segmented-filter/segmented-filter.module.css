@@ -13,18 +13,36 @@
   border-left: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
 }
 
-/* Inactivo en secundario: lo que destaca es la opción que manda, no las otras. */
-.segmento {
+/*
+ * Especificidad sobre .variant-secondary / .variant-tertiary del Button:
+ * sin el .grupo delante, el fondo del activo lo pisa la variante y el
+ * control se lee como texto subrayado en vez de segmento.
+ */
+.grupo .segmento {
   border-radius: 0;
   border-color: transparent;
+  background: var(--vt-sem-bg-surface);
   color: var(--vt-sem-text-secondary);
   font-weight: 500;
 }
 
-/* La barra inferior sostiene el estado cuando el color no basta. */
-.segmento[aria-pressed="true"] {
+.grupo .segmento[aria-pressed="true"] {
   background: var(--vt-sem-int-selected-bg);
   color: var(--vt-sem-text-link);
   font-weight: 600;
   box-shadow: inset 0 calc(-1 * var(--vt-border-thick)) 0 var(--vt-sem-int-selected-border);
+}
+
+/* En móvil el grupo ocupa el ancho; los rótulos cortos caben sin parecer links.
+ * 47.9375rem = 767px del estándar de apilado; sin literales px (DoD del paquete). */
+@media (max-width: 47.9375rem) {
+  .grupo {
+    display: flex;
+    width: 100%;
+  }
+
+  .grupo .segmento {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }

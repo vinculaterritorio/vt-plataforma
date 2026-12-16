@@ -77,7 +77,7 @@ test.describe("M07 recorrido funcional", () => {
     await entrarComo(context, "maria");
     await abrirPracticas(page);
     await foto(page, "01-univ-practicas-vacio");
-    await pestana(page, /oferta universitaria/i);
+    await pestana(page, /oferta/i);
     await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
@@ -273,7 +273,7 @@ test.describe("M07 recorrido funcional", () => {
     const filaUni = filaPorTexto(page, tituloOpp);
     await expect(filaUni).toBeVisible({ timeout: 15_000 });
     await foto(page, "07-univ-ve-oferta");
-    await filaUni.getByRole("button", { name: /postular estudiante/i }).click();
+    await filaUni.getByRole("button", { name: /postular/i }).click();
     {
       const sel = filaUni.locator(`select[id^="postula-est-"]`);
       const valorSel = await sel.locator("option").evaluateAll((opts, nombre) => {
@@ -295,7 +295,7 @@ test.describe("M07 recorrido funcional", () => {
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
     const filaSel = filaPorTexto(page, tituloOpp);
-    await filaSel.getByRole("button", { name: /ver postulaciones/i }).click();
+    await filaSel.getByRole("button", { name: /ver detalle/i }).click();
     await foto(page, "09-empresa-postulaciones");
     await filaSel.getByRole("button", { name: /seleccionar/i }).click();
     await expect(filaSel.getByText(/seleccionada/i).first()).toBeVisible({

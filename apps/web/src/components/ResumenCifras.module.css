@@ -40,12 +40,35 @@
   color: var(--vt-sem-text-tertiary);
 }
 
+/*
+ * Móvil: franja compacta (no empuja la lista fuera del primer viewport).
+ * ESTANDAR_PRESENTACION.md §cifras.
+ */
 @media (max-width: 640px) {
   .rejilla {
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--vt-space-2xs, 4px);
+    overflow-x: auto;
+    padding-bottom: var(--vt-space-2xs, 4px);
+    grid-template-columns: unset;
+  }
+
+  .tarjeta {
+    flex: 0 0 auto;
+    min-width: 4.75rem;
+    max-width: 6.5rem;
+    padding: var(--vt-space-2xs, 4px) var(--vt-space-sm);
+    gap: 0;
   }
 
   .valor {
-    font-size: var(--vt-type-lead);
+    font-size: var(--vt-type-ui);
+    line-height: 1.15;
+  }
+
+  .rotulo {
+    font-size: var(--vt-type-micro);
+    line-height: 1.25;
   }
 }

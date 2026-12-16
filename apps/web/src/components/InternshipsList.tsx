@@ -177,6 +177,8 @@ export function InternshipsList({
   /** Oferta: el formulario de alta no tapa la lista. */
   const [altaCarreraAbierta, setAltaCarreraAbierta] = useState(false);
   const [altaCupoAbierta, setAltaCupoAbierta] = useState(false);
+  const [altaEstudianteAbierta, setAltaEstudianteAbierta] = useState(false);
+  const [detalleAsignacion, setDetalleAsignacion] = useState<string | null>(null);
   const [periodoCupo, setPeriodoCupo] = useState('2027-1');
   const [cupoMin, setCupoMin] = useState('2');
   const [cupoMax, setCupoMax] = useState('5');
@@ -534,7 +536,7 @@ export function InternshipsList({
           options={
             esUniversidad
               ? ([
-                  { value: 'oferta', label: 'Oferta universitaria' },
+                  { value: 'oferta', label: 'Oferta' },
                   { value: 'estudiantes', label: 'Estudiantes' },
                   { value: 'oportunidades', label: 'Oportunidades' },
                   { value: 'asignaciones', label: 'Asignaciones' },
@@ -543,7 +545,7 @@ export function InternshipsList({
               : ([
                   { value: 'oportunidades', label: 'Oportunidades' },
                   { value: 'asignaciones', label: 'Asignaciones' },
-                  { value: 'oferta', label: 'Oferta universitaria' },
+                  { value: 'oferta', label: 'Oferta' },
                 ] as const)
           }
           value={pestana}
@@ -633,40 +635,57 @@ export function InternshipsList({
               description="Crea la primera plantilla de informe final o parcial."
             />
           ) : (
-            <ul className={styles.lista} aria-label="Plantillas de informe">
-              {plantillas.map((t) => (
-                <li key={t.id} className={styles.fila} data-testid={`tpl-${t.id}`}>
-                  <span className={styles.texto}>
-                    <span className={styles.titulo}>
-                      {t.title} · v{t.version}
-                    </span>
-                    <span className={styles.meta}>
-                      {t.audience === 'universidad' ? 'Universidad' : 'Empresa'} ·{' '}
-                      {t.reportKind === 'final' ? 'Final' : 'Parcial'} ·{' '}
-                      {t.status === 'vigente'
-                        ? 'Publicada'
-                        : t.status === 'borrador'
-                          ? 'Borrador'
-                          : 'Retirada'}
-                    </span>
-                  </span>
-                  <span className={styles.acciones}>
-                    {!soloLectura &&
+            <table className={listStyles.table} aria-label="Plantillas de informe">
+              <thead>
+                <tr>
+                  <th scope="col">Título</th>
+                  <th scope="col">Audiencia</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plantillas.map((t) => (
+                  <tr key={t.id} data-testid={`tpl-${t.id}`}>
+                    <td data-label="Título">
+                      <span className={styles.tituloFila}>
+                        {t.title} · v{t.version}
+                      </span>
+                    </td>
+                    <td data-label="Audiencia">
+                      {t.audience === 'universidad' ? 'Universidad' : 'Empresa'}
+                    </td>
+                    <td data-label="Tipo">{t.reportKind === 'final' ? 'Final' : 'Parcial'}</td>
+                    <td data-label="Estado">
+                      <Badge status={t.status === 'vigente' ? 'converted' : 'draft'}>
+                        {t.status === 'vigente'
+                          ? 'Publicada'
+                          : t.status === 'borrador'
+                            ? 'Borrador'
+                            : 'Retirada'}
+                      </Badge>
+                    </td>
+                    <td data-label="Acciones">
+                      {!soloLectura &&
                       t.organizationId === organizationId &&
-                      (t.status === 'borrador' || t.status === 'vigente') && (
+                      (t.status === 'borrador' || t.status === 'vigente') ? (
                         <Button
                           type="button"
                           size="compact"
                           variant="secondary"
                           onClick={() => setEditorPlantilla(t)}
                         >
-                          {t.status === 'borrador' ? 'Editar' : 'Ver / nueva versión'}
+                          {t.status === 'borrador' ? 'Editar' : 'Nueva versión'}
                         </Button>
+                      ) : (
+                        '—'
                       )}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
             </>
           )}
@@ -684,92 +703,6 @@ export function InternshipsList({
 
       {pestana === 'estudiantes' && esGestorUniv && (
         <div>
-          <BloqueAlta
-            titulo="Inscribir estudiante con consentimiento"
-            descripcion="La universidad registra el nombre, la carrera y el período, y declara el consentimiento de la estudiante. Sin menores en esta oleada."
-            acciones={
-              <Button
-                type="button"
-                disabled={
-                  nombreEstudiante.trim().length < MIN_NOMBRE_ESTUDIANTE ||
-                  !carreraEstudiante ||
-                  !periodoEstudiante
-                }
-                onClick={() =>
-                  void accion(async () => {
-                    await createStudent({
-                      fullName: nombreEstudiante.trim(),
-                      programId: carreraEstudiante,
-                      period: periodoEstudiante,
-                      consentConfirmed: true,
-                      cohortYear: cohorteEstudiante ? Number(cohorteEstudiante) : undefined,
-                      programYear: anioCarreraEstudiante
-                        ? Number(anioCarreraEstudiante)
-                        : undefined,
-                      expectedGraduationYear: titulacionEstudiante
-                        ? Number(titulacionEstudiante)
-                        : undefined,
-                    });
-                    setNombreEstudiante('');
-                    setEstudiantes(
-                      await listStudents(
-                        filtroCohorte ? { cohortYear: filtroCohorte } : undefined,
-                      ),
-                    );
-                  })
-                }
-              >
-                Inscribir con consentimiento
-              </Button>
-            }
-          >
-            <Input
-              id="est-nombre"
-              label="Nombre de la estudiante"
-              value={nombreEstudiante}
-              onChange={(e) => setNombreEstudiante(e.target.value)}
-              required
-            />
-            <Select
-              id="est-carrera"
-              label="Carrera"
-              value={carreraEstudiante}
-              onChange={(e) => setCarreraEstudiante(e.target.value)}
-              options={[
-                { value: '', label: 'Elige una carrera' },
-                ...carreras
-                  .filter((c) => c.organizationId === organizationId && c.status === 'activa')
-                  .map((c) => ({ value: c.id, label: c.name })),
-              ]}
-            />
-            <Input
-              id="est-periodo"
-              label="Período"
-              value={periodoEstudiante}
-              onChange={(e) => setPeriodoEstudiante(e.target.value)}
-            />
-            <Input
-              id="est-cohorte"
-              label="Año cohorte (ingreso)"
-              type="number"
-              value={cohorteEstudiante}
-              onChange={(e) => setCohorteEstudiante(e.target.value)}
-            />
-            <Input
-              id="est-anio-carrera"
-              label="Año de carrera (1–15)"
-              type="number"
-              value={anioCarreraEstudiante}
-              onChange={(e) => setAnioCarreraEstudiante(e.target.value)}
-            />
-            <Input
-              id="est-titulacion"
-              label="Año esperado de titulación"
-              type="number"
-              value={titulacionEstudiante}
-              onChange={(e) => setTitulacionEstudiante(e.target.value)}
-            />
-          </BloqueAlta>
           <Input
             id="filtro-cohorte"
             label="Filtrar por cohorte"
@@ -785,42 +718,167 @@ export function InternshipsList({
                 );
             }}
           />
-          <ul className={styles.lista} aria-label="Estudiantes inscritas">
-            {estudiantes.map((e) => (
-              <li key={e.id} className={styles.fila}>
-                <span className={styles.texto}>
-                  <span className={styles.titulo}>{e.fullName ?? 'Sin nombre'}</span>
-                  <span className={styles.meta}>
-                    {e.programName ?? 'Carrera'} · {e.period} · {e.status}
-                    {e.cohortYear ? ` · cohorte ${e.cohortYear}` : ''}
-                    {e.programYear ? ` · ${e.programYear}º` : ''}
-                    {e.expectedGraduationYear ? ` · tit. ${e.expectedGraduationYear}` : ''}
-                  </span>
-                </span>
-                {e.status !== 'retirada' && (
-                  <Button
-                    variant="tertiary"
-                    type="button"
-                    onClick={() =>
-                      void accion(async () => {
-                        await withdrawStudent(e.id);
-                        setEstudiantes(await listStudents());
-                      })
-                    }
-                  >
-                    Retirar
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {estudiantes.length === 0 && (
+          {estudiantes.length === 0 ? (
             <EmptyState
               headingLevel={2}
               icon={<Briefcase aria-hidden="true" focusable="false" />}
               title="Aún no hay estudiantes inscritas"
               description="Inscribe a quien tendrá práctica, con su consentimiento registrado."
             />
+          ) : (
+            <table className={listStyles.table} aria-label="Estudiantes inscritas">
+              <thead>
+                <tr>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Carrera</th>
+                  <th scope="col">Período</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {estudiantes.map((e) => (
+                  <tr key={e.id}>
+                    <td data-label="Nombre">
+                      <span className={styles.tituloFila}>{e.fullName ?? 'Sin nombre'}</span>
+                    </td>
+                    <td data-label="Carrera">
+                      {e.programName ?? 'Carrera'}
+                      {e.cohortYear ? ` · cohorte ${e.cohortYear}` : ''}
+                      {e.programYear ? ` · ${e.programYear}º` : ''}
+                      {e.expectedGraduationYear ? ` · tit. ${e.expectedGraduationYear}` : ''}
+                    </td>
+                    <td data-label="Período" className={listStyles.date}>
+                      {e.period}
+                    </td>
+                    <td data-label="Estado">
+                      <Badge status={e.status === 'disponible' ? 'converted' : 'draft'}>
+                        {e.status}
+                      </Badge>
+                    </td>
+                    <td data-label="Acciones">
+                      {e.status !== 'retirada' ? (
+                        <Button
+                          variant="tertiary"
+                          size="compact"
+                          type="button"
+                          onClick={() =>
+                            void accion(async () => {
+                              await withdrawStudent(e.id);
+                              setEstudiantes(await listStudents());
+                            })
+                          }
+                        >
+                          Retirar
+                        </Button>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <div className={styles.toolbar}>
+            <Button
+              type="button"
+              variant="primary"
+              size="compact"
+              aria-expanded={altaEstudianteAbierta}
+              onClick={() => setAltaEstudianteAbierta((v) => !v)}
+            >
+              {altaEstudianteAbierta ? 'Ocultar formulario' : '+ Inscribir estudiante'}
+            </Button>
+          </div>
+          {altaEstudianteAbierta && (
+            <BloqueAlta
+              titulo="Inscribir estudiante con consentimiento"
+              descripcion="La universidad registra el nombre, la carrera y el período, y declara el consentimiento de la estudiante. Sin menores en esta oleada."
+              acciones={
+                <Button
+                  type="button"
+                  disabled={
+                    nombreEstudiante.trim().length < MIN_NOMBRE_ESTUDIANTE ||
+                    !carreraEstudiante ||
+                    !periodoEstudiante
+                  }
+                  onClick={() =>
+                    void accion(async () => {
+                      await createStudent({
+                        fullName: nombreEstudiante.trim(),
+                        programId: carreraEstudiante,
+                        period: periodoEstudiante,
+                        consentConfirmed: true,
+                        cohortYear: cohorteEstudiante ? Number(cohorteEstudiante) : undefined,
+                        programYear: anioCarreraEstudiante
+                          ? Number(anioCarreraEstudiante)
+                          : undefined,
+                        expectedGraduationYear: titulacionEstudiante
+                          ? Number(titulacionEstudiante)
+                          : undefined,
+                      });
+                      setNombreEstudiante('');
+                      setAltaEstudianteAbierta(false);
+                      setEstudiantes(
+                        await listStudents(
+                          filtroCohorte ? { cohortYear: filtroCohorte } : undefined,
+                        ),
+                      );
+                    })
+                  }
+                >
+                  Inscribir con consentimiento
+                </Button>
+              }
+            >
+              <Input
+                id="est-nombre"
+                label="Nombre de la estudiante"
+                value={nombreEstudiante}
+                onChange={(e) => setNombreEstudiante(e.target.value)}
+                required
+              />
+              <Select
+                id="est-carrera"
+                label="Carrera"
+                value={carreraEstudiante}
+                onChange={(e) => setCarreraEstudiante(e.target.value)}
+                options={[
+                  { value: '', label: 'Elige una carrera' },
+                  ...carreras
+                    .filter((c) => c.organizationId === organizationId && c.status === 'activa')
+                    .map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+              <Input
+                id="est-periodo"
+                label="Período"
+                value={periodoEstudiante}
+                onChange={(e) => setPeriodoEstudiante(e.target.value)}
+              />
+              <Input
+                id="est-cohorte"
+                label="Año cohorte (ingreso)"
+                type="number"
+                value={cohorteEstudiante}
+                onChange={(e) => setCohorteEstudiante(e.target.value)}
+              />
+              <Input
+                id="est-anio-carrera"
+                label="Año de carrera (1–15)"
+                type="number"
+                value={anioCarreraEstudiante}
+                onChange={(e) => setAnioCarreraEstudiante(e.target.value)}
+              />
+              <Input
+                id="est-titulacion"
+                label="Año esperado de titulación"
+                type="number"
+                value={titulacionEstudiante}
+                onChange={(e) => setTitulacionEstudiante(e.target.value)}
+              />
+            </BloqueAlta>
           )}
         </div>
       )}
@@ -843,17 +901,26 @@ export function InternshipsList({
               universidad administra los suyos.
             </p>
           )}
-          <ul className={styles.lista} aria-label="Carreras">
-            {carreras.length === 0 ? (
-              <li className={styles.fila}>
-                <span className={styles.meta}>Todavía no hay carreras declaradas.</span>
-              </li>
-            ) : (
-              carreras.map((c) => (
-                <li key={c.id} className={styles.fila}>
-                  <span className={styles.texto}>
-                    <span className={styles.titulo}>{c.name}</span>
-                    <span className={styles.meta}>
+          {carreras.length === 0 ? (
+            <p className={styles.meta}>Todavía no hay carreras declaradas.</p>
+          ) : (
+            <table className={listStyles.table} aria-label="Carreras">
+              <thead>
+                <tr>
+                  <th scope="col">Carrera</th>
+                  <th scope="col">Nivel</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Organización</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {carreras.map((c) => (
+                  <tr key={c.id}>
+                    <td data-label="Carrera">
+                      <span className={styles.tituloFila}>{c.name}</span>
+                    </td>
+                    <td data-label="Nivel">
                       {c.level === 'tecnico'
                         ? 'Técnico'
                         : c.level === 'profesional'
@@ -861,29 +928,45 @@ export function InternshipsList({
                           : c.level === 'postgrado'
                             ? 'Postgrado'
                             : c.level}
-                      {' · '}
-                      {c.status === 'activa' ? 'Activa' : c.status === 'archivada' ? 'Archivada' : c.status}
-                      {c.organizationName ? ` · ${c.organizationName}` : ''}
-                    </span>
-                  </span>
-                  {esUniversidad && c.organizationId === organizationId && c.status === 'activa' && (
-                    <Button
-                      variant="tertiary"
-                      type="button"
-                      onClick={() =>
-                        void accion(async () => {
-                          await archiveProgram(c.id);
-                          setCarreras(await listPrograms());
-                        })
-                      }
-                    >
-                      Archivar
-                    </Button>
-                  )}
-                </li>
-              ))
-            )}
-          </ul>
+                    </td>
+                    <td data-label="Estado">
+                      <Badge status={c.status === 'activa' ? 'converted' : 'draft'}>
+                        {c.status === 'activa'
+                          ? 'Activa'
+                          : c.status === 'archivada'
+                            ? 'Archivada'
+                            : c.status}
+                      </Badge>
+                    </td>
+                    <td data-label="Organización" className={listStyles.organizacion}>
+                      {c.organizationName ?? '—'}
+                    </td>
+                    <td data-label="Acciones">
+                      {esUniversidad &&
+                      c.organizationId === organizationId &&
+                      c.status === 'activa' ? (
+                        <Button
+                          variant="tertiary"
+                          size="compact"
+                          type="button"
+                          onClick={() =>
+                            void accion(async () => {
+                              await archiveProgram(c.id);
+                              setCarreras(await listPrograms());
+                            })
+                          }
+                        >
+                          Archivar
+                        </Button>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           {esGestorUniv && (
             <div className={styles.toolbar}>
               <Button
@@ -941,26 +1024,46 @@ export function InternshipsList({
               />
             </BloqueAlta>
           )}
-          <ul className={styles.lista} aria-label="Cupos">
-            {cupos.length === 0 ? (
-              <li className={styles.fila}>
-                <span className={styles.meta}>Todavía no hay cupos publicados.</span>
-              </li>
-            ) : (
-              cupos.map((s) => (
-                <li key={s.id} className={styles.fila}>
-                  <span className={styles.texto}>
-                    <span className={styles.titulo}>
-                      {s.programName ?? 'Carrera'} · {s.period}
-                    </span>
-                    <span className={styles.meta}>
-                      {s.studentsMin}–{s.studentsMax} estudiantes · {s.status}
-                    </span>
-                  </span>
-                </li>
-              ))
-            )}
-          </ul>
+          {cupos.length === 0 ? (
+            <p className={styles.meta}>Todavía no hay cupos publicados.</p>
+          ) : (
+            <table className={listStyles.table} aria-label="Cupos del período">
+              <thead>
+                <tr>
+                  <th scope="col">Carrera</th>
+                  <th scope="col">Período</th>
+                  <th scope="col">Cupos</th>
+                  <th scope="col">Horas</th>
+                  <th scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cupos.map((s) => (
+                  <tr key={s.id}>
+                    <td data-label="Carrera">
+                      <span className={styles.tituloFila}>{s.programName ?? 'Carrera'}</span>
+                    </td>
+                    <td data-label="Período" className={listStyles.date}>
+                      {s.period}
+                    </td>
+                    <td data-label="Cupos">
+                      {s.studentsMin}–{s.studentsMax}
+                    </td>
+                    <td data-label="Horas" className={listStyles.date}>
+                      {s.hoursRequired
+                        ? `${s.hoursRequired} h${s.durationWeeks ? ` · ${s.durationWeeks} sem.` : ''}`
+                        : '—'}
+                    </td>
+                    <td data-label="Estado">
+                      <Badge status={s.status === 'publicada' ? 'converted' : 'draft'}>
+                        {s.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           {esUniversidad && esGestorUniv && (
             <div className={styles.toolbar}>
               <Button
@@ -1066,24 +1169,6 @@ export function InternshipsList({
               />
             </BloqueAlta>
           )}
-          <ul className={styles.lista} aria-label="Cupos">
-            {cupos.map((s) => (
-              <li key={s.id} className={styles.fila}>
-                <span className={styles.texto}>
-                  <span className={styles.titulo}>
-                    {s.programName ?? 'Carrera'} · {s.period}
-                  </span>
-                  <span className={styles.meta}>
-                    {s.studentsMin}–{s.studentsMax} estudiantes · {s.status}
-                    {s.hoursRequired
-                      ? ` · ${s.hoursRequired} h (${(s.hoursRequired / 8).toLocaleString('es-CL', { maximumFractionDigits: 1 })} jornadas)`
-                      : ''}
-                    {s.durationWeeks ? ` · ${s.durationWeeks} sem.` : ''}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
           <BloqueAlta
             titulo="Marco de prácticas con empresa"
             acciones={
@@ -1113,32 +1198,54 @@ export function InternshipsList({
               está activo en políticas).
             </p>
           </BloqueAlta>
-          <ul className={styles.lista} aria-label="Marcos de prácticas">
-            {marcos.map((m) => (
-              <li key={m.id} className={styles.fila}>
-                <span className={styles.texto}>
-                  <span className={styles.titulo}>
-                    {m.companyName ?? m.companyOrganizationId}
-                  </span>
-                  <span className={styles.meta}>{m.status}</span>
-                </span>
-                {m.status === 'vigente' && (
-                  <Button
-                    type="button"
-                    variant="tertiary"
-                    onClick={() =>
-                      void accion(async () => {
-                        await terminateFramework(m.id);
-                        setMarcos(await listFrameworks());
-                      })
-                    }
-                  >
-                    Terminar
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          {marcos.length === 0 ? (
+            <p className={styles.meta}>Todavía no hay marcos registrados.</p>
+          ) : (
+            <table className={listStyles.table} aria-label="Marcos de prácticas">
+              <thead>
+                <tr>
+                  <th scope="col">Empresa</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {marcos.map((m) => (
+                  <tr key={m.id}>
+                    <td data-label="Empresa">
+                      <span className={styles.tituloFila}>
+                        {m.companyName ?? m.companyOrganizationId}
+                      </span>
+                    </td>
+                    <td data-label="Estado">
+                      <Badge status={m.status === 'vigente' ? 'converted' : 'draft'}>
+                        {m.status}
+                      </Badge>
+                    </td>
+                    <td data-label="Acciones">
+                      {m.status === 'vigente' ? (
+                        <Button
+                          type="button"
+                          size="compact"
+                          variant="tertiary"
+                          onClick={() =>
+                            void accion(async () => {
+                              await terminateFramework(m.id);
+                              setMarcos(await listFrameworks());
+                            })
+                          }
+                        >
+                          Terminar
+                        </Button>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
       )}
 
@@ -1155,28 +1262,94 @@ export function InternshipsList({
               description={MENSAJE_POSTULACION_CERRADA}
             />
           ) : (
-            <ul className={styles.lista}>
+            <table className={listStyles.table} aria-label="Asignaciones de prácticas">
+              <thead>
+                <tr>
+                  <th scope="col">Práctica</th>
+                  <th scope="col">Participante</th>
+                  <th scope="col">Inicio</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
               {asignaciones.map((a) => {
                 const esPublicadora = a.publisherOrganizationId === organizationId;
                 const enCurso = a.status === 'en_curso';
                 const segs = checkpoints[a.id];
+                const detalleAbierto = detalleAsignacion === a.id;
                 return (
-                  <li key={a.id} className={styles.fila} data-testid={`asig-${a.id}`}>
-                    <span className={styles.texto}>
-                      <span className={styles.titulo}>
+                  <Fragment key={a.id}>
+                  <tr data-testid={`asig-${a.id}`}>
+                    <td data-label="Práctica">
+                      <span className={styles.tituloFila}>
                         {a.opportunityTitle?.trim() || 'Práctica sin título'}
-                        {' · '}
-                        {a.applicantName?.trim() || 'Participante'}
                       </span>
-                      <span className={styles.meta}>
-                        Desde {fechaDeCalendario(a.startsOn) || '—'}
-                        {a.endsOn && fechaDeCalendario(a.endsOn)
-                          ? ` · hasta ${fechaDeCalendario(a.endsOn)}`
-                          : ''}
-                        {a.closingNote?.trim()
-                          ? ` · Nota de cierre: ${a.closingNote.trim()}`
-                          : ''}
+                    </td>
+                    <td data-label="Participante">
+                      {a.applicantName?.trim() || 'Participante'}
+                    </td>
+                    <td data-label="Inicio" className={listStyles.date}>
+                      {fechaDeCalendario(a.startsOn) || '—'}
+                      {a.endsOn && fechaDeCalendario(a.endsOn)
+                        ? ` · ${fechaDeCalendario(a.endsOn)}`
+                        : ''}
+                    </td>
+                    <td data-label="Estado">
+                      <Badge status={enCurso ? 'converted' : 'draft'}>
+                        {a.status === 'en_curso'
+                          ? 'En curso'
+                          : a.status === 'completada'
+                            ? 'Completada'
+                            : 'Interrumpida'}
+                      </Badge>
+                    </td>
+                    <td data-label="Acciones">
+                      <span className={styles.accionesCelda}>
+                        {enCurso ? (
+                          <Button
+                            variant="primary"
+                            size="compact"
+                            onClick={() => {
+                              setDetalleAsignacion(a.id);
+                              setSeguimientoDe(a.id);
+                              void cargarSeguimiento(a.id);
+                            }}
+                          >
+                            Registrar seguimiento
+                          </Button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className={styles.enlaceAccion}
+                          aria-expanded={detalleAbierto}
+                          onClick={() => {
+                            const abrir = !detalleAbierto;
+                            setDetalleAsignacion(abrir ? a.id : null);
+                            if (abrir) {
+                              void cargarSeguimiento(a.id);
+                              void listReports(a.id)
+                                .then((r) => setInformes((prev) => ({ ...prev, [a.id]: r })))
+                                .catch(() =>
+                                  setInformes((prev) => ({ ...prev, [a.id]: null })),
+                                );
+                            }
+                          }}
+                        >
+                          {detalleAbierto ? 'Ocultar detalle' : 'Ver detalle'}
+                        </button>
                       </span>
+                    </td>
+                  </tr>
+                  {detalleAbierto && (
+                  <tr>
+                    <td colSpan={5}>
+                    <div className={styles.detalleExpandido}>
+                      {a.closingNote?.trim() ? (
+                        <span className={styles.meta}>
+                          Nota de cierre: {a.closingNote.trim()}
+                        </span>
+                      ) : null}
                       {segs === null && (
                         <span className={styles.fundamento} role="status">
                           No se pudo leer el seguimiento.
@@ -1422,90 +1595,67 @@ export function InternshipsList({
                           </Button>
                         </form>
                       )}
-                    </span>
-                    <span className={styles.acciones}>
-                      <Badge status={enCurso ? 'converted' : 'draft'}>
-                        {a.status === 'en_curso'
-                          ? 'En curso'
-                          : a.status === 'completada'
-                            ? 'Completada'
-                            : 'Interrumpida'}
-                      </Badge>
-                      <Button
-                        variant="tertiary"
-                        onClick={() => {
-                          void cargarSeguimiento(a.id);
-                          void listReports(a.id)
-                            .then((r) => setInformes((prev) => ({ ...prev, [a.id]: r })))
-                            .catch(() =>
-                              setInformes((prev) => ({ ...prev, [a.id]: null })),
-                            );
-                        }}
-                      >
-                        Ver seguimiento
-                      </Button>
-                      {enCurso && (
-                        <Button
-                          variant="secondary"
-                          onClick={() => {
-                            setSeguimientoDe(a.id);
-                            void cargarSeguimiento(a.id);
-                          }}
-                        >
-                          Registrar seguimiento
-                        </Button>
-                      )}
-                      {enCurso &&
-                        editandoInformeDe !== a.id &&
-                        (() => {
-                          const propios = Array.isArray(informes[a.id])
-                            ? (informes[a.id] as InternshipReport[]).filter(
-                                (r) =>
-                                  r.status === 'borrador' &&
-                                  r.authorOrganizationId === organizationId,
-                              )
-                            : [];
-                          const borradorPropio = propios[0] ?? null;
-                          return (
-                            <Button
-                              variant="secondary"
-                              onClick={() =>
-                                void (async () => {
-                                  if (informes[a.id] === undefined) {
-                                    try {
-                                      const lista = await listReports(a.id);
-                                      setInformes((prev) => ({ ...prev, [a.id]: lista }));
-                                      const propio =
-                                        lista.find(
-                                          (r) =>
-                                            r.status === 'borrador' &&
-                                            r.authorOrganizationId === organizationId,
-                                        ) ?? null;
-                                      await abrirEditorInforme(a, propio);
-                                      return;
-                                    } catch {
-                                      setInformes((prev) => ({ ...prev, [a.id]: null }));
+                      <span className={styles.accionesCelda}>
+                        {enCurso &&
+                          editandoInformeDe !== a.id &&
+                          (() => {
+                            const propios = Array.isArray(informes[a.id])
+                              ? (informes[a.id] as InternshipReport[]).filter(
+                                  (r) =>
+                                    r.status === 'borrador' &&
+                                    r.authorOrganizationId === organizationId,
+                                )
+                              : [];
+                            const borradorPropio = propios[0] ?? null;
+                            return (
+                              <Button
+                                variant="secondary"
+                                size="compact"
+                                onClick={() =>
+                                  void (async () => {
+                                    if (informes[a.id] === undefined) {
+                                      try {
+                                        const lista = await listReports(a.id);
+                                        setInformes((prev) => ({ ...prev, [a.id]: lista }));
+                                        const propio =
+                                          lista.find(
+                                            (r) =>
+                                              r.status === 'borrador' &&
+                                              r.authorOrganizationId === organizationId,
+                                          ) ?? null;
+                                        await abrirEditorInforme(a, propio);
+                                        return;
+                                      } catch {
+                                        setInformes((prev) => ({ ...prev, [a.id]: null }));
+                                      }
                                     }
-                                  }
-                                  await abrirEditorInforme(a, borradorPropio);
-                                })()
-                              }
-                            >
-                              {borradorPropio ? 'Editar informe' : 'Redactar informe'}
-                            </Button>
-                          );
-                        })()}
-                      {/* D7: sólo quien publicó. */}
-                      {enCurso && esPublicadora && (
-                        <Button variant="secondary" onClick={() => setCerrando(a.id)}>
-                          Cerrar
-                        </Button>
-                      )}
-                    </span>
-                  </li>
+                                    await abrirEditorInforme(a, borradorPropio);
+                                  })()
+                                }
+                              >
+                                {borradorPropio ? 'Editar informe' : 'Redactar informe'}
+                              </Button>
+                            );
+                          })()}
+                        {enCurso && esPublicadora && (
+                          <Button
+                            variant="secondary"
+                            size="compact"
+                            onClick={() => setCerrando(a.id)}
+                          >
+                            Cerrar práctica
+                          </Button>
+                        )}
+                      </span>
+                    </div>
+                    </td>
+                  </tr>
+                  )}
+                  </Fragment>
                 );
               })}
-            </ul>
+              </tbody>
+            </table>
           )}
         </section>
       ) : (
@@ -1612,14 +1762,14 @@ export function InternshipsList({
                   <td data-label="Plazo" className={listStyles.date}>
                     {o.applicationsCloseOn
                       ? cerrada
-                        ? `Cerró el ${fechaDeCalendario(o.applicationsCloseOn)}`
+                        ? `Cerró ${fechaDeCalendario(o.applicationsCloseOn)}`
                         : fechaDeCalendario(o.applicationsCloseOn)
-                      : 'Sin plazo definido'}
-                    {o.vacancies > 1 ? ` · ${o.vacancies} vacantes` : ''}
+                      : '—'}
                   </td>
                   <td data-label="Estado">
                     <Badge status={o.status === 'publicada' && !cerrada ? 'converted' : 'draft'}>
                       {cerrada ? 'Plazo cerrado' : internshipStatusLabel(o.status)}
+                      {o.vacancies > 1 ? ` · ${o.vacancies}` : ''}
                     </Badge>
                   </td>
                   <td data-label="Ancla">
@@ -1633,38 +1783,43 @@ export function InternshipsList({
                   </td>
                   <td data-label="Acciones">
                     <span className={styles.accionesCelda}>
-                      <Button
-                        variant="tertiary"
-                        size="compact"
+                      {esUniversidad &&
+                      o.status === 'publicada' &&
+                      !cerrada &&
+                      !esMia &&
+                      !soloLectura ? (
+                        <Button
+                          variant="primary"
+                          size="compact"
+                          onClick={() => {
+                            setPostulando(o.id);
+                            setExpandidas((prev) => ({ ...prev, [o.id]: true }));
+                            setInscripcionPostula('');
+                            setMotivacionPostula('');
+                            void listStudents({ status: 'disponible' })
+                              .then(setEstudiantes)
+                              .catch(() => undefined);
+                          }}
+                        >
+                          Postular
+                        </Button>
+                      ) : esMia && o.status === 'borrador' && !soloLectura ? (
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          onClick={() => setPublicando(o.id)}
+                        >
+                          Publicar
+                        </Button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className={styles.enlaceAccion}
                         aria-expanded={abierta}
                         onClick={() => void expandir(o.id)}
                       >
-                        {abierta ? 'Ocultar postulaciones' : 'Ver postulaciones'}
-                      </Button>
-                      {esUniversidad &&
-                        o.status === 'publicada' &&
-                        !cerrada &&
-                        !esMia &&
-                        !soloLectura && (
-                          <Button
-                            variant="primary"
-                            onClick={() => {
-                              setPostulando(o.id);
-                              setInscripcionPostula('');
-                              setMotivacionPostula('');
-                              void listStudents({ status: 'disponible' })
-                                .then(setEstudiantes)
-                                .catch(() => undefined);
-                            }}
-                          >
-                            Postular estudiante
-                          </Button>
-                        )}
-                      {esMia && o.status === 'borrador' && !soloLectura && (
-                        <Button variant="secondary" size="compact" onClick={() => setPublicando(o.id)}>
-                          Publicar
-                        </Button>
-                      )}
+                        {abierta ? 'Ocultar detalle' : 'Ver detalle'}
+                      </button>
                     </span>
                     {(abierta || postulando === o.id || publicando === o.id) && (
                       <div className={styles.detalleExpandido}>

@@ -117,7 +117,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await abrirPracticas(page);
     const filaU = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(filaU).toBeVisible();
-    await filaU.getByRole("button", { name: /ver postulaciones/i }).click();
+    await filaU.getByRole("button", { name: /ver detalle/i }).click();
     await expect(filaU.getByRole("button", { name: /seleccionar/i })).toHaveCount(0);
     await pestana(page, /asignaciones/i);
     await expect(page.getByRole("button", { name: /^cerrar$/i })).toHaveCount(0);
@@ -177,7 +177,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await abrirPracticas(page);
     const fila = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(fila).toBeVisible();
-    await fila.getByRole("button", { name: /ver postulaciones/i }).click();
+    await fila.getByRole("button", { name: /ver detalle/i }).click();
     await expect(fila.getByRole("button", { name: /seleccionar/i })).toBeVisible({
       timeout: 15_000,
     });

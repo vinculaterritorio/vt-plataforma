@@ -120,7 +120,7 @@ const post = (over: Record<string, unknown> = {}) => ({
 
 /** Oleada A: las postulaciones se cargan al expandir, no al montar. */
 async function verPostulaciones(fila: HTMLElement) {
-  await userEvent.click(within(fila).getByRole("button", { name: /ver postulaciones/i }));
+  await userEvent.click(within(fila).getByRole("button", { name: /ver detalle/i }));
 }
 
 beforeEach(() => {
@@ -192,7 +192,7 @@ describe("InternshipsList", () => {
       ], total: 1 });
       render(<InternshipsList organizationId={MI_ORG} />);
       const fila = await screen.findByTestId("op-vieja");
-      expect(fila.textContent).toMatch(/cerr[oó] el 01-01-2020/i);
+      expect(fila.textContent).toMatch(/cerr[oó] 01-01-2020/i);
     } finally {
       if (antes === undefined) delete process.env.TZ;
       else process.env.TZ = antes;

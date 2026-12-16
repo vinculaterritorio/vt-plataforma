@@ -173,7 +173,7 @@ describe('#289 · la alerta del envío forzado se trae a la vista y recibe el fo
       },
     ]);
     render(<InternshipsList organizationId={ORG} />);
-    fireEvent.click(await screen.findByRole('button', { name: /ver postulaciones/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /ver detalle/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
     const campo = screen.getByLabelText(/Por qué se descarta/);
     fireEvent.change(campo, { target: { value: 'corto' } });

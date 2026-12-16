@@ -148,6 +148,7 @@
   font-family: var(--vt-font-mono);
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-tertiary);
+  white-space: nowrap;
 }
 
 .visibility {
@@ -385,6 +386,7 @@
  */
 .organizacion {
   color: var(--vt-sem-text-secondary);
+  white-space: nowrap;
 }
 
 .propiedad {

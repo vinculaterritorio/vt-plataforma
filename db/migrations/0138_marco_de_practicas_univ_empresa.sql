@@ -8,9 +8,6 @@
 -- =============================================================================
 BEGIN;
 SET LOCAL lock_timeout = '5s';
--- #339: al añadir FK y políticas hay que ver el esquema entero; sin esto
--- vt_migrator valida a ciegas bajo RLS.
-SET LOCAL row_security = off;
 
 CREATE TABLE IF NOT EXISTS internship_framework (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
