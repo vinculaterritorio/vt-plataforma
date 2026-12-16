@@ -345,16 +345,31 @@ const browser = await chromium.launch({
   });
   await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
   const page = await context.newPage();
-  const refs = [
+  const refsEscritorio = [
     ["needs-escritorio", "/needs"],
     ["projects-escritorio", "/projects"],
     ["challenges-escritorio", "/challenges"],
     ["agreements-escritorio", "/agreements"],
+    ["capabilities-escritorio", "/capabilities"],
+    ["knowledge-escritorio", "/knowledge"],
+    ["training-escritorio", "/training"],
+    ["funding-escritorio", "/funding"],
+    ["organizations-escritorio", "/organizations"],
+    ["memberships-escritorio", "/memberships"],
+    ["structure-escritorio", "/structure"],
+    ["red-escritorio", "/red"],
+    ["procesos-escritorio", "/procesos"],
     ["mi-trabajo-escritorio", "/mi-trabajo"],
     ["indicators-escritorio", "/indicators"],
     ["territorio-cifras-escritorio", "/territorio/cifras"],
+    ["canal-validacion-escritorio", "/canal-territorial/validacion"],
+    ["candidatas-fusion-escritorio", "/canal-territorial/candidatas"],
+    ["cuenta-escritorio", "/cuenta"],
+    ["admin-hub-escritorio", "/admin"],
+    ["admin-practicas-escritorio", "/admin/practicas"],
+    ["admin-indicadores-escritorio", "/admin/indicadores"],
   ];
-  for (const [name, ruta] of refs) {
+  for (const [name, ruta] of refsEscritorio) {
     await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await page.waitForTimeout(1000);
     await shot(page, name);
@@ -365,8 +380,24 @@ const browser = await chromium.launch({
     ["projects-390", "/projects"],
     ["challenges-390", "/challenges"],
     ["agreements-390", "/agreements"],
+    ["capabilities-390", "/capabilities"],
+    ["knowledge-390", "/knowledge"],
+    ["training-390", "/training"],
+    ["funding-390", "/funding"],
+    ["organizations-390", "/organizations"],
+    ["memberships-390", "/memberships"],
+    ["structure-390", "/structure"],
+    ["red-390", "/red"],
+    ["procesos-390", "/procesos"],
+    ["indicators-390", "/indicators"],
+    ["territorio-cifras-390", "/territorio/cifras"],
+    ["canal-validacion-390", "/canal-territorial/validacion"],
+    ["candidatas-fusion-390", "/canal-territorial/candidatas"],
+    ["cuenta-390", "/cuenta"],
+    ["admin-hub-390", "/admin"],
+    ["admin-practicas-390", "/admin/practicas"],
   ]) {
-    await page.goto(ruta, { waitUntil: "domcontentloaded" });
+    await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await page.waitForTimeout(800);
     await shot(page, name);
   }

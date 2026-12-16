@@ -2,7 +2,7 @@
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Hash publicado:** `4b0be1c1`  
+**Hash publicado:** `5d0da35a`  
 **Alcance:** a11y SegmentedFilter · prosa IA · marca e2e · fallos e2e compartidos · estándar en módulos · cobertura funciones. Sin merge / sin despliegue / sin migraciones (0138 intacta).
 
 ---
@@ -29,7 +29,9 @@ Sufijo `Date.now().toString(36)` + secuencia por proceso (evita colisión en el 
 |---|---|---|
 | contexto-y-fichas, tardías, gestor-institucional, auto-activate | Specs con nombre viejo sin `· tipo` (#469) | Actualizados a `getRoleWithKindLabel` |
 | pantallas:231 | Carla tiene 2 membresías | Usa Rodrigo (1) |
-| red 403 / 0 regiones | Universidad sin `regional.analytics.view` | Ignora 403 esperado; mapa con `mariaRegional` |
+| red 403 / 0 regiones | Universidad / Secretaría (`operador`) sin observación vigente (#332/#355) | Consola ignora 403 esperado; seed `gobierno-regional-dev.sql` + persona `gore` para las 16 regiones y cruces mapa↔grafo |
+| m10 «Desafíos creados» ×2 | El texto también vive en «Qué se contó» | Filtro por `td[data-label=Indicador]` |
+| m13 RF-004 «comprobadas el…» | La tabla estándar muestra `Bases oficiales · DD-MM-AAAA` | Aserción al patrón de fecha en la fila |
 | alerta Descartar | Postulaciones lazy tras expandir | Abre «Ver detalle» antes |
 | alerta Proponer | Mock devolvía `[]` a `/audit/.../times`; `tiempos.tramos.length` tumbaba la ficha (#421) | Mock con `{ cicloHoras, tramos: [] }` + guarda en ChallengeLifecycle |
 | Playwright msedge | Sin Edge en Linux | Canal configurable / Chromium en CI |
@@ -70,8 +72,22 @@ Sufijo `Date.now().toString(36)` + secuencia por proceso (evita colisión en el 
 
 ## 7. Guiones
 
-`check-migraciones-rls` / 0138: no tocado (falla también en main).
+`check-migraciones-rls` / 0138: **no tocado**. Medido tras el tip: `en falta: 1` (sólo 0138), igual que en main.
 
 ## 8. Resultados de corrida
 
-Ver `/opt/cursor/artifacts/e2e-completo-CI.log`. Cifras finales al cerrar la entrega.
+| Corrida | Casos | Aprobados | Fallidos | Log |
+|---|---|---|---|---|
+| `CI=1 pnpm e2e` completo (tip `5d0da35a`) | **359** | **359** | **0** | `/opt/cursor/artifacts/e2e-completo-CI-3.log` |
+| Enfocado red+m10+m13 | 35 | 35 | 0 | `/opt/cursor/artifacts/e2e-red-m10-m13.log` |
+
+## 9. Capturas
+
+- Referencia + módulos estandarizados (escritorio y 390): `gobernanza/evidencia/m07-ux-integracion/despues-estandar/`
+- Guion: `capturar-estandar.mjs` (ampliado a funding, memberships, knowledge, training, orgs, structure, red, canal, candidatas, cuenta, admin).
+- Antes (compartido / punta previa): `antes/`, `antes-estandar/`, `antes-compartido/`.
+- Artefactos clave copiados a `/opt/cursor/artifacts/m07-*.png`.
+
+## 10. Fixture GORE (`db/seeds/gobierno-regional-dev.sql`)
+
+Organismo `estado` + `gestor_regional` + `regional_observation` vigente. Lo aplican `scripts/e2e.mjs` y la puerta (`verificacion-autoritativa.sh`) como SUPERUSUARIO. Persona e2e: `gore` en `sesion.ts`.
