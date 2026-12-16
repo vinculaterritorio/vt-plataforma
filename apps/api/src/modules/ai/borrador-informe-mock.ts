@@ -4,6 +4,11 @@
  * sección a partir de los seguimientos del prompt. Sin fechas ISO ni
  * instrucciones al redactor. Deja marcadores [persona]/[organización] para
  * que el servicio los rematerialice tras la respuesta.
+ *
+ * Cada sección tiene un propósito: Actividades narra lo hecho; Aprendizajes
+ * dice qué se aprendió; Evaluación juzga el desempeño. No copia literales ni
+ * repite el mismo párrafo en dos secciones; usa todos los seguimientos cuando
+ * hay varios.
  */
 import type { StructureSuggestion } from "./structure.adapter";
 
@@ -44,77 +49,133 @@ const conMayuscula = (frase: string): string => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
+const minPrimera = (frase: string): string => {
+  const t = sinPuntoFinal(frase);
+  if (!t) return t;
+  return t.charAt(0).toLowerCase() + t.slice(1);
+};
+
 /** Cierra con un solo punto. */
 const cerrar = (frase: string): string => {
   const t = sinPuntoFinal(frase);
   return t ? `${t}.` : "";
 };
 
-/**
- * Hecho asignado a la sección `indice`: reparte sin que el mismo seguimiento
- * primario alimente todas las secciones cuando hay más de uno.
- */
-const hechoDeSeccion = (hechos: string[], indice: number): string => {
-  if (!hechos.length) {
-    return "[persona] avanzó el plan acordado con [organización]";
+/** Une hechos con «y» / comas, en minúscula tras el primero. */
+const unirHechos = (hechos: string[]): string => {
+  const limpios = hechos.map((h) => sinPuntoFinal(h)).filter(Boolean);
+  if (!limpios.length) return "";
+  if (limpios.length === 1) return limpios[0]!;
+  if (limpios.length === 2) {
+    return `${limpios[0]!}, y ${minPrimera(limpios[1]!)}`;
   }
-  return hechos[indice % hechos.length]!;
+  const ultimo = limpios[limpios.length - 1]!;
+  const previos = limpios.slice(0, -1).map((h, i) => (i === 0 ? h : minPrimera(h)));
+  return `${previos.join("; ")}; y ${minPrimera(ultimo)}`;
 };
 
 /**
- * Prosa natural por sección: ancla al seguimiento asignado, sin rótulos de
- * sección ni frases de relleno («Trabajo de X en Y», «se valora según…»).
+ * Actividades: narra lo hecho (qué se realizó), sin juzgar ni hablar de aprendizaje.
+ */
+const prosaActividades = (hechos: string[]): string => {
+  if (!hechos.length) {
+    return cerrar("[persona] realizó las tareas acordadas con [organización]");
+  }
+  // Primera mitad de los hechos (al menos 1): el trabajo concreto.
+  const n = Math.max(1, Math.ceil(hechos.length / 2));
+  const foco = hechos.slice(0, n);
+  return cerrar(
+    `Durante el período en [organización], [persona] realizó lo siguiente: ${unirHechos(foco)}`,
+  );
+};
+
+/**
+ * Aprendizajes: dice qué se aprendió, anclado a hechos (segunda mitad o el 2.º).
+ */
+const prosaAprendizajes = (hechos: string[]): string => {
+  if (!hechos.length) {
+    return cerrar("[persona] consolidó aprendizajes del plan acordado con [organización]");
+  }
+  const desde = hechos.length === 1 ? 0 : Math.floor(hechos.length / 2);
+  const foco = hechos.slice(desde);
+  // Reformula como aprendizaje, no como eco literal del seguimiento.
+  const sustancia = unirHechos(foco);
+  return cerrar(
+    `[persona] aprendió a aplicar en [organización] lo registrado en el período: ${minPrimera(sustancia)}`,
+  );
+};
+
+/**
+ * Evaluación: juzga el desempeño a partir de todos los hechos, sin repetir
+ * los párrafos de Actividades/Aprendizajes.
+ */
+const prosaEvaluacion = (hechos: string[]): string => {
+  if (!hechos.length) {
+    return cerrar(
+      "El desempeño de [persona] en [organización] fue acorde al plan del período",
+    );
+  }
+  // Usa TODOS los hechos como evidencia, con voz evaluativa (no copia + «Después»).
+  const evidencia = unirHechos(hechos);
+  return cerrar(
+    `El desempeño de [persona] en [organización] se evalúa como cumplidor y sostenido, con base en ${hechos.length === 1 ? "lo registrado" : `los ${hechos.length} seguimientos`}: ${minPrimera(evidencia)}`,
+  );
+};
+
+const prosaAsistencia = (hechos: string[]): string => {
+  const ancla = hechos[0] ? ` ${conMayuscula(hechos[0]!)}` : "";
+  return cerrar(
+    `Se consignaron las horas de asistencia del período.${ancla ? ` ${minPrimera(ancla)}` : ""} Continuidad de [persona] en [organización]`,
+  );
+};
+
+const prosaResumen = (hechos: string[]): string => {
+  if (!hechos.length) {
+    return cerrar("[persona] avanzó el plan acordado con [organización]");
+  }
+  return cerrar(
+    `Resumen del período de [persona] en [organización]: ${unirHechos(hechos)}`,
+  );
+};
+
+const prosaGenerica = (hechos: string[], indice: number): string => {
+  if (!hechos.length) {
+    return cerrar("[persona] avanzó el plan acordado con [organización]");
+  }
+  const primario = hechos[indice % hechos.length]!;
+  const resto = hechos.filter((_, i) => i !== indice % hechos.length);
+  if (!resto.length) return cerrar(conMayuscula(primario));
+  return cerrar(
+    `${conMayuscula(primario)}. También se registró: ${unirHechos(resto)}`,
+  );
+};
+
+/**
+ * Prosa natural por sección según su propósito. Distinta entre secciones;
+ * fiel a los seguimientos; sin rótulos ni frases de relleno.
  */
 const prosa = (
   _titulo: string,
   code: string,
   hechos: string[],
-  indice: number,
 ): string => {
   const clave = `${code}`;
-  const primario = hechoDeSeccion(hechos, indice);
-  const foco = conMayuscula(primario);
-
   if (/asist/i.test(clave) || /asist/i.test(_titulo)) {
-    return cerrar(`Se consignaron las horas de asistencia del período. ${foco}`);
+    return prosaAsistencia(hechos);
   }
   if (/activ/i.test(clave) || /activ/i.test(_titulo)) {
-    return cerrar(foco);
+    return prosaActividades(hechos);
   }
   if (/aprend/i.test(clave) || /aprend/i.test(_titulo)) {
-    if (hechos.length > 1) {
-      return cerrar(conMayuscula(hechos[1]!));
-    }
-    return cerrar(foco);
+    return prosaAprendizajes(hechos);
   }
   if (/evalu|desempeñ/i.test(clave) || /evalu|desempeñ/i.test(_titulo)) {
-    // Evaluación usa los seguimientos (no una frase genérica de valoración).
-    if (hechos.length >= 3) {
-      return cerrar(conMayuscula(hechos[hechos.length - 1]!));
-    }
-    if (hechos.length === 2) {
-      const a = conMayuscula(hechos[0]!);
-      const b = sinPuntoFinal(hechos[1]!);
-      const bMin = b ? b.charAt(0).toLowerCase() + b.slice(1) : "";
-      return cerrar(`${a}. Después, ${bMin}`);
-    }
-    return cerrar(foco);
+    return prosaEvaluacion(hechos);
   }
   if (/resumen/i.test(clave) || /resumen/i.test(_titulo)) {
-    return cerrar(foco);
+    return prosaResumen(hechos);
   }
-  const apoyo =
-    hechos.length > 1 ? hechos[(indice + 1) % hechos.length]! : null;
-  if (
-    apoyo &&
-    sinPuntoFinal(apoyo).toLowerCase() !== sinPuntoFinal(primario).toLowerCase()
-  ) {
-    const apo =
-      sinPuntoFinal(apoyo).charAt(0).toLowerCase() +
-      sinPuntoFinal(apoyo).slice(1);
-    return cerrar(`${foco}. También: ${apo}`);
-  }
-  return cerrar(foco);
+  return prosaGenerica(hechos, 0);
 };
 
 /**
@@ -137,7 +198,7 @@ export const sugerenciasBorradorInformeDesdePrompt = (
   return secciones.map((s, i) => ({
     suggestionId: `sug-informe-${i + 1}`,
     kind: s.title,
-    text: prosa(s.title, s.code, hechos, i),
+    text: prosa(s.title, s.code, hechos),
     field: null,
     destino: null,
   }));

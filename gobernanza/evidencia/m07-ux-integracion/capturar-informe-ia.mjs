@@ -13,8 +13,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const requireFromWeb = createRequire(path.join(ROOT, "apps/web/package.json"));
 const { chromium } = requireFromWeb("@playwright/test");
-const requireFromApi = createRequire(path.join(ROOT, "apps/api/package.json"));
-const pg = requireFromApi("pg");
 
 const OUT = path.join(ROOT, "gobernanza/evidencia/m07-ux-integracion/despues");
 const ART = "/opt/cursor/artifacts";
@@ -24,9 +22,6 @@ mkdirSync(ART, { recursive: true });
 const WEB = process.env.URL_WEB || "http://127.0.0.1:3000";
 const API = process.env.URL_API || "http://127.0.0.1:3001/api/v1";
 const APPS_API = path.join(ROOT, "apps/api");
-const DATABASE_URL =
-  process.env.DATABASE_URL ||
-  "postgresql://vt_app:vt_password_dev@127.0.0.1:55432/vt";
 
 const MARIA = {
   identityId: "00000000-0000-4000-8000-000000000031",
@@ -51,30 +46,15 @@ const TITULOS = [
   "Borrador de informe final",
 ];
 
-/** Solo personas (sin tocar plantillas ni disparadores). */
-async function sembrarNombresPersona() {
-  const urlSuper = DATABASE_URL.replace(
-    /\/\/[^@]+@/,
-    `//postgres:${encodeURIComponent("vt_password_dev")}@`,
+/**
+ * Personas: el producto no expone PATCH de full_name (sólo alta en
+ * POST /internships/students). No se renombra por SQL ni con row_security=off.
+ * Las capturas usan el nombre que ya tenga la persona o el de una alta nueva.
+ */
+function explicarPersonasSinRename() {
+  console.log(
+    "personas: sin rename por API ni SQL (no hay endpoint; no se toca person)",
   );
-  const pool = new pg.Pool({ connectionString: urlSuper });
-  const c = await pool.connect();
-  try {
-    await c.query("BEGIN");
-    await c.query("SET LOCAL row_security = off");
-    await c.query(
-      `UPDATE person SET full_name = 'Camila Soto Rojas'
-        WHERE full_name ~* 'b4-ia|Estudiante Borrador|b3-informe'`,
-    );
-    await c.query("COMMIT");
-    console.log("semilla: nombres de persona (sin disparadores)");
-  } catch (e) {
-    await c.query("ROLLBACK");
-    console.warn("semilla persona falló:", e instanceof Error ? e.message : e);
-  } finally {
-    c.release();
-    await pool.end();
-  }
 }
 
 function acunarSid(quien) {
@@ -330,7 +310,7 @@ async function shot(page, name, fullPage = false) {
   console.log("ok", name);
 }
 
-await sembrarNombresPersona();
+explicarPersonasSinRename();
 const sid = acunarSid(MARIA);
 await sembrarPlantillasPorApi(sid);
 await asegurarSeguimientosConTercero(sid);

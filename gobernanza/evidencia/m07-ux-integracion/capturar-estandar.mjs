@@ -1,8 +1,12 @@
 /**
  * Capturas de pantallas de referencia + /internships (escritorio y 390).
- * Antes: renombra carreras de prueba a nombres legibles.
+ * Semilla de nombres legibles: sólo por API (carreras PATCH, plantillas
+ * new-version→PATCH→publish). Sin DISABLE TRIGGER ni SQL de personas.
+ *
+ * Personas: el producto no expone PATCH de full_name (sólo alta). No se
+ * renombran por SQL; las capturas usan los nombres que ya haya o los de altas
+ * nuevas vía POST /internships/students.
  * Cookie acuñada como e2e. API :3001, web :3000.
- * Roles: universidad (María), empresa (Rodrigo).
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, copyFileSync, existsSync } from "node:fs";
@@ -13,8 +17,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const requireFromWeb = createRequire(path.join(ROOT, "apps/web/package.json"));
 const { chromium } = requireFromWeb("@playwright/test");
-const requireFromApi = createRequire(path.join(ROOT, "apps/api/package.json"));
-const pg = requireFromApi("pg");
 
 const OUT = path.join(ROOT, "gobernanza/evidencia/m07-ux-integracion/despues-estandar");
 const ART = "/opt/cursor/artifacts";
@@ -22,10 +24,8 @@ mkdirSync(OUT, { recursive: true });
 mkdirSync(ART, { recursive: true });
 
 const WEB = process.env.URL_WEB || "http://127.0.0.1:3000";
+const API = process.env.URL_API || "http://127.0.0.1:3001/api/v1";
 const APPS_API = path.join(ROOT, "apps/api");
-const DATABASE_URL =
-  process.env.DATABASE_URL ||
-  "postgresql://vt_app:vt_password_dev@127.0.0.1:55432/vt";
 
 const MARIA = {
   identityId: "00000000-0000-4000-8000-000000000031",
@@ -46,131 +46,104 @@ const NOMBRES_LEGIBLES = [
   "Pedagogía en Educación Básica",
 ];
 
-async function nombresLegiblesEnBd() {
-  const urlSuper = DATABASE_URL.replace(
-    /\/\/[^@]+@/,
-    `//postgres:${encodeURIComponent("vt_password_dev")}@`,
-  );
-  const pool = new pg.Pool({ connectionString: urlSuper });
-  const c = await pool.connect();
+const TITULOS_UNICOS = [
+  "Informe final de práctica",
+  "Informe final con rúbrica de desempeño",
+  "Informe de cierre académico",
+  "Informe de seguimiento académico",
+  "Informe final de práctica profesional",
+  "Plantilla auxiliar de práctica",
+  "Informe parcial de práctica",
+  "Borrador de informe final",
+];
+
+const SECCIONES_TRES = [
+  { code: "actividades", title: "Actividades realizadas" },
+  { code: "aprendizajes", title: "Aprendizajes" },
+  { code: "evaluacion", title: "Evaluación del desempeño" },
+];
+
+async function api(sid, method, ruta, body) {
+  const res = await fetch(`${API}${ruta}`, {
+    method,
+    headers: {
+      cookie: `vt_sid=${sid}`,
+      "content-type": "application/json",
+      accept: "application/json",
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json = null;
   try {
-    await c.query("BEGIN");
-    await c.query("SET LOCAL row_security = off");
-    await c.query(
-      `ALTER TABLE internship_report_template DISABLE TRIGGER internship_report_template_vigente_inmutable`,
-    );
-    const { rows } = await c.query(
-      `SELECT id, name FROM academic_program
-        WHERE organization_id = $1
-        ORDER BY created_at NULLS LAST, name`,
-      [MARIA.organizationId],
-    );
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = text;
+  }
+  if (!res.ok) {
+    throw new Error(`${method} ${ruta} → ${res.status}: ${text.slice(0, 400)}`);
+  }
+  return json;
+}
+
+/** Semilla legible por API: sin DISABLE TRIGGER ni UPDATE de person. */
+async function nombresLegiblesPorApi(sid) {
+  let carreras = 0;
+  let plantillas = 0;
+  try {
+    const progs = (await api(sid, "GET", "/internships/programs")) ?? [];
     let i = 0;
-    for (const r of rows) {
+    for (const p of progs) {
       const nombre = NOMBRES_LEGIBLES[i % NOMBRES_LEGIBLES.length];
       i += 1;
-      if (/^Carrera\s/i.test(String(r.name)) || /B[0-9]|mx[a-z0-9]+/i.test(String(r.name))) {
-        try {
-          await c.query(`UPDATE academic_program SET name = $2 WHERE id = $1`, [
-            r.id,
-            nombre,
-          ]);
-        } catch {
-          /* nombre ya tomado: no aborta el resto de la semilla */
-        }
+      if (!/^Carrera\s/i.test(String(p.name)) && !/B[0-9]|mx[a-z0-9]+/i.test(String(p.name))) {
+        continue;
+      }
+      try {
+        await api(sid, "PATCH", `/internships/programs/${p.id}`, { name: nombre });
+        carreras += 1;
+      } catch (e) {
+        console.warn("carrera:", e instanceof Error ? e.message : e);
       }
     }
-    // Plantillas y personas de prueba → nombres realistas (nada de «B4 IA»).
-    const plantillas = await c.query(
-      `SELECT id, title, audience, report_kind, version
-         FROM internship_report_template
-        WHERE organization_id = $1
-        ORDER BY created_at NULLS LAST, title, version`,
-      [MARIA.organizationId],
-    );
-    // Títulos únicos y legibles — sin «· 2 · v1» ni «· versión N».
-    const TITULOS_UNICOS = [
-      "Informe final de práctica",
-      "Informe final con rúbrica de desempeño",
-      "Informe de cierre académico",
-      "Informe de seguimiento académico",
-      "Informe final de práctica profesional",
-      "Plantilla auxiliar de práctica",
-      "Informe parcial de práctica",
-      "Borrador de informe final",
-    ];
-    let renombradas = 0;
-    for (let ti = 0; ti < plantillas.rows.length; ti += 1) {
-      const t = plantillas.rows[ti];
-      const nuevo = TITULOS_UNICOS[ti] ?? `Plantilla de práctica ${ti + 1}`;
-      if (String(t.title) === nuevo) continue;
-      await c.query(`UPDATE internship_report_template SET title = $2 WHERE id = $1`, [
-        t.id,
-        nuevo,
-      ]);
-      renombradas += 1;
+
+    const tpls = (await api(sid, "GET", "/internships/templates")) ?? [];
+    const vigentes = tpls.filter((t) => t.status === "vigente");
+    let ti = 0;
+    for (const v of vigentes.slice(0, TITULOS_UNICOS.length)) {
+      const titulo = TITULOS_UNICOS[ti] ?? `Plantilla de práctica ${ti + 1}`;
+      ti += 1;
+      try {
+        const draft = await api(
+          sid,
+          "POST",
+          `/internships/templates/${v.id}/actions/new-version`,
+          {},
+        );
+        await api(sid, "PATCH", `/internships/templates/${draft.id}`, {
+          title: titulo,
+          sections:
+            v.audience === "universidad" && v.reportKind === "final"
+              ? SECCIONES_TRES
+              : undefined,
+          criteria: [{ code: "desempeno", label: "Desempeño general", weight: 100 }],
+        });
+        await api(sid, "POST", `/internships/templates/${draft.id}/actions/publish`, {});
+        plantillas += 1;
+      } catch (e) {
+        console.warn("plantilla:", e instanceof Error ? e.message : e);
+      }
     }
-    await c.query(
-      `UPDATE internship_report_template
-          SET sections = $2::jsonb
-        WHERE organization_id = $1
-          AND status = 'vigente'
-          AND audience = 'universidad'
-          AND report_kind = 'final'`,
-      [
-        MARIA.organizationId,
-        JSON.stringify([
-          { code: "actividades", title: "Actividades realizadas" },
-          { code: "aprendizajes", title: "Aprendizajes" },
-          { code: "evaluacion", title: "Evaluación del desempeño" },
-        ]),
-      ],
-    );
-    // Personas con nombres de arnés («b4-ia Estudiante…») → nombres reales.
-    const { rows: personas } = await c.query(
-      `SELECT id, full_name FROM person
-        WHERE full_name ~* 'b4-ia|Estudiante Borrador|Estudiante [A-Z]$'`,
-    );
-    const NOMBRES_PERSONA = [
-      "Camila Soto Rojas",
-      "Diego Muñoz Vera",
-      "Francisca Reyes Pino",
-      "Matías Contreras Díaz",
-    ];
-    let personasRen = 0;
-    for (let pi = 0; pi < personas.length; pi += 1) {
-      const p = personas[pi];
-      const nuevo = NOMBRES_PERSONA[pi % NOMBRES_PERSONA.length];
-      await c.query(`UPDATE person SET full_name = $2 WHERE id = $1`, [p.id, nuevo]);
-      personasRen += 1;
-    }
-    // Oportunidades de prueba con título de arnés.
-    const { rowCount: oppRen } = await c.query(
-      `UPDATE internship_opportunity
-          SET title = 'Práctica profesional en laboratorio de suelos'
-        WHERE title ~* 'B4 IA|Práctica B4'`,
-    );
-    await c.query(
-      `ALTER TABLE internship_report_template ENABLE TRIGGER internship_report_template_vigente_inmutable`,
-    );
-    await c.query("COMMIT");
-    console.log(
-      "carreras legibles:",
-      i,
-      "plantillas renombradas:",
-      renombradas,
-      "personas:",
-      personasRen,
-      "oportunidades:",
-      oppRen ?? 0,
-    );
   } catch (e) {
-    await c.query("ROLLBACK");
-    console.warn("no se pudieron renombrar carreras:", e instanceof Error ? e.message : e);
-  } finally {
-    c.release();
-    await pool.end();
+    console.warn("semilla API:", e instanceof Error ? e.message : e);
   }
+  console.log(
+    "semilla API: carreras",
+    carreras,
+    "plantillas",
+    plantillas,
+    "(personas: sin API de rename; no se tocan por SQL)",
+  );
 }
 
 function acunarSid(quien) {
@@ -341,7 +314,10 @@ async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas
   await context.close();
 }
 
-await nombresLegiblesEnBd();
+{
+  const sidSemilla = acunarSid(MARIA);
+  await nombresLegiblesPorApi(sidSemilla);
+}
 
 // Conserva Necesidades 390 de la punta anterior (con media query de cajas) como «antes».
 {

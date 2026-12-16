@@ -312,20 +312,31 @@ export const mapearSugerenciasABorradores = (
   return drafts;
 };
 
-/** Alias cortos tipados a partir de los nombres legales conocidos. */
+/**
+ * Alias cortos tipados. Prioriza la sigla/abbreviation registrada de cada org.
+ * «UnACh» sólo si la pedidora es la Adventista (o su abbreviation es UnACh);
+ * nunca por el solo hecho de contener «universidad».
+ */
 const aliasesDeOrgs = (
   acogida: string,
   pedidora: string,
+  opts: { abbreviationAcogida?: string; abbreviationPedidora?: string } = {},
 ): Record<string, "acogida" | "pedidora"> => {
   const out: Record<string, "acogida" | "pedidora"> = {};
+  const abbrA = String(opts.abbreviationAcogida ?? "").trim();
+  const abbrP = String(opts.abbreviationPedidora ?? "").trim();
+  if (abbrA.length >= 2) out[abbrA] = "acogida";
+  if (abbrP.length >= 2) out[abbrP] = "pedidora";
+  // Alias de nombre corto de la acogida (p. ej. «Agrícola» de «Agrícola Las Vegas Ltda.»).
   if (/agr[ií]cola/i.test(acogida)) {
     out.Agrícola = "acogida";
     out.Agricola = "acogida";
   }
-  if (/adventista|universidad/i.test(pedidora)) {
+  // UnACh: sólo Adventista (o si la sigla registrada ya lo dijo arriba).
+  if (/adventista/i.test(pedidora) && !out.UnACh) {
     out.UnACh = "pedidora";
   }
-  if (/\bUBB\b|del B[ií]o/i.test(pedidora)) {
+  if (/\bUBB\b|del B[ií]o/i.test(pedidora) && !out.UBB) {
     out.UBB = "pedidora";
   }
   return out;
@@ -346,7 +357,9 @@ export const prepararContextoBorrador = async (
         `SELECT asg.id, asg.status,
                 p.full_name AS applicant_name,
                 acogida.legal_name AS host_organization_name,
-                pedidora.legal_name AS requester_organization_name
+                acogida.abbreviation AS host_abbreviation,
+                pedidora.legal_name AS requester_organization_name,
+                pedidora.abbreviation AS requester_abbreviation
            FROM internship_assignment asg
            JOIN internship_application a ON a.id = asg.application_id
            JOIN internship_opportunity o ON o.id = a.opportunity_id
@@ -371,7 +384,10 @@ export const prepararContextoBorrador = async (
       persona,
       organizacion,
       organizacionPedidora,
-      aliasesOrg: aliasesDeOrgs(organizacion, organizacionPedidora),
+      aliasesOrg: aliasesDeOrgs(organizacion, organizacionPedidora, {
+        abbreviationAcogida: String(asg.host_abbreviation ?? ""),
+        abbreviationPedidora: String(asg.requester_abbreviation ?? ""),
+      }),
     };
     const estadoAnon = { siguientePersona: 2, terceros: {} as Record<string, string> };
 

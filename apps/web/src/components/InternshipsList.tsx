@@ -296,7 +296,26 @@ export function InternshipsList({
   }, [filtroCarrera]);
 
   const recargarAsignaciones = useCallback(async () => {
-    setAsignaciones(await listAssignments());
+    const lista = await listAssignments();
+    setAsignaciones(lista);
+    // El resumen «Informes» cuenta borradores y firmados: hay que cargarlos
+    // al montar, no sólo al expandir cada fila (si no, el contador queda en 0).
+    const entradas = await Promise.all(
+      lista.map(async (a) => {
+        try {
+          return [a.id, await listReports(a.id)] as const;
+        } catch {
+          return [a.id, null] as const;
+        }
+      }),
+    );
+    setInformes((prev) => {
+      const next: Record<string, InternshipReport[] | null | undefined> = { ...prev };
+      for (const [id, listaInformes] of entradas) {
+        next[id] = listaInformes;
+      }
+      return next;
+    });
   }, []);
 
   const cargar = useCallback(async () => {

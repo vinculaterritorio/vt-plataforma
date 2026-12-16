@@ -64,6 +64,27 @@ describe("informes-ia · prosa de borrador", () => {
     expect(out.includes("[")).toBe(false);
   });
 
+  it("UnACh no se asocia a una universidad genérica (sólo Adventista o sigla)", () => {
+    const { texto } = sinIdentidades(
+      "María González de UnACh avanzó el plan con Agrícola.",
+      {
+        persona: "Camila Soto Rojas",
+        organizacion: "Agrícola Las Vegas Ltda.",
+        organizacionPedidora: "Universidad del Bío-Bío",
+        aliasesOrg: {
+          // Sin UnACh: pedidora no es Adventista y no trae abbreviation UnACh.
+          Agrícola: "acogida",
+          Agricola: "acogida",
+          UBB: "pedidora",
+        },
+      },
+    );
+    // UnACh queda literal (no tipado como pedidora); Agrícola sí es acogida.
+    expect(texto).toMatch(/UnACh/i);
+    expect(texto).not.toMatch(/\[organización:pedidora\]/);
+    expect(texto).toMatch(/\[organización\]/);
+  });
+
   it("no atribuye a Camila/acogida un hecho de otra persona y la universidad", () => {
     const estado = { siguientePersona: 2, terceros: {} as Record<string, string> };
     const { texto, terceros } = sinIdentidades(
