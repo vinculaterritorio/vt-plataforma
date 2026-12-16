@@ -1,0 +1,128 @@
+
+> vinculaterritorio@ gate /agent/repos/vt-plataforma
+> node scripts/candado-suite.mjs gate -- node scripts/preflight-entorno.mjs --gate ++ node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh
+
+✓ arbol-al-dia: HEAD al día con origin/main (470e6e15): 0 commits detrás
+✓ base: vt_postgres healthy, select 1 → 1
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 0% (tope 85%)
+
+entorno (gate): LISTO
+════ Verificación autoritativa ════
+  bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
+  psql   : psql -h 127.0.0.1 -p 55432  (entorno)
+  app→db : 127.0.0.1:55432
+
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 116 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         ok  · 83 tablas y 3 vistas
+▸ huella RLS del esquema                   ok  · 83 tablas, huella RLS sin cambios
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     ok  · 58 suites, todas en verde
+    │ ✓ actores-publicos-aislamiento.sql: 77 PASA, 0 FALLA · mínimo declarado 77 en 17 casos
+    │ ✓ archivos-append-only.sql: 2 PASA, 0 FALLA · 5 de 5 bloques · mínimo declarado 7
+    │ ✓ bitacora-sin-texto-libre.sql: 6 de 6 bloques · mínimo declarado 6
+    │ ✓ canal-carga.sql: 26 PASA, 0 FALLA · mínimo declarado 26
+    │ ✓ canal-validacion.sql: 18 PASA, 0 FALLA · mínimo declarado 16
+    │ ✓ canal-validador.sql: 3 PASA, 0 FALLA · mínimo declarado 3
+    │ ✓ cobertura-territorial.sql: 3 PASA, 0 FALLA · 7 de 7 bloques · mínimo declarado 10
+    │ ✓ cross-tenant.sql: 81 PASA, 0 FALLA · mínimo declarado 81 en 23 casos · 2 PASA fuera del cauce de veredictos (no cuentan)
+    │ ✓ gobierno-regional-observa-su-region.sql: 88 PASA, 0 FALLA · mínimo declarado 88
+    │ ✓ hijos-de-proyecto-escritura.sql: 57 PASA, 0 FALLA · mínimo declarado 57 en 51 casos
+    │ ✓ idempotencia.sql: 11 de 11 bloques · mínimo declarado 11
+    │ ✓ la-comuna-y-la-cobertura-las-escribe-la-plataforma.sql: 39 PASA, 0 FALLA · mínimo declarado 39
+    │ ✓ la-ficha-exige-region-declarada.sql: 31 PASA, 0 FALLA · mínimo declarado 31
+    │ ✓ la-organizacion-la-escribe-su-duena.sql: 46 PASA, 0 FALLA · mínimo declarado 46
+    │ ✓ m01-auditoria-de-membresia.sql: 9 PASA, 0 FALLA · mínimo declarado 9
+    │ ✓ m01-sustitucion-del-puesto.sql: 13 de 13 bloques · mínimo declarado 13
+    │ ✓ m01-unidades-jerarquicas.sql: 14 de 14 bloques · 1 sin expectativa legible · mínimo declarado 14
+    │ ✓ m02-quien-edito-por-ultima-vez.sql: 22 PASA, 0 FALLA · mínimo declarado 22
+    │ ✓ m03-admisibilidad-entre-organizaciones.sql: 78 PASA, 0 FALLA · mínimo declarado 78
+    │ ✓ m03-admisibilidad-solo-lo-enviado.sql: 22 PASA, 0 FALLA · mínimo declarado 22
+    │ ✓ m03-el-desafio-es-de-su-necesidad.sql: 37 PASA, 0 FALLA · mínimo declarado 37
+    │ ✓ m03-el-documento-es-de-su-necesidad.sql: 27 PASA, 0 FALLA · mínimo declarado 27
+    │ ✓ m03-el-documento-es-de-su-sujeto.sql: 58 PASA, 0 FALLA · mínimo declarado 58
+    │ ✓ m03-la-aplicacion-no-borra-ni-reescribe.sql: 64 PASA, 0 FALLA · mínimo declarado 50
+    │ ✓ m03-la-historia-es-de-su-necesidad.sql: 76 PASA, 0 FALLA · mínimo declarado 76
+    │ ✓ m04-el-candidato-es-de-la-duena-del-desafio.sql: 14 PASA, 0 FALLA · mínimo declarado 14
+    │ ✓ m04-el-gobierno-regional-cuenta-sus-procesos.sql: 58 PASA, 0 FALLA · mínimo declarado 58
+    │ ✓ m04-la-empresa-lee-su-matching.sql: 67 PASA, 0 FALLA · mínimo declarado 67
+    │ ✓ m04-la-invitada-lee-y-responde.sql: 128 PASA, 0 FALLA · mínimo declarado 128
+    │ ✓ m04-la-secretaria-tecnica-gestiona-el-matching.sql: 122 PASA, 0 FALLA · mínimo declarado 122
+    │ ✓ m04-la-secretaria-tecnica-vence-lo-que-envia.sql: 41 PASA, 0 FALLA · mínimo declarado 41
+    │ ✓ m04-solo-en-plazo-y-despues-del-envio.sql: 28 PASA, 0 FALLA · mínimo declarado 28
+    │ ✓ m05-el-documento-apuntado-es-de-quien-apunta.sql: 51 PASA, 0 FALLA · mínimo declarado 51
+    │ ✓ m05-el-hijo-es-de-su-proyecto.sql: 89 PASA, 0 FALLA · mínimo declarado 89
+    │ ✓ m06-vencido-no-se-guarda.sql: 7 de 7 bloques · 4 sin expectativa legible · mínimo declarado 7
+    │ ✓ m07-cada-parte-su-transicion.sql: 55 PASA, 0 FALLA · mínimo declarado 55
+    │ ✓ m07-oferta-universitaria-aislamiento.sql: 6 PASA, 0 FALLA · 8 de 8 bloques · mínimo declarado 6
+    │ ✓ m07-quien-ve-una-postulacion.sql: 7 de 7 bloques · 5 sin expectativa legible · mínimo declarado 7
+    │ ✓ m08-brecha-compartida-y-resultado.sql: 12 de 12 bloques · 1 sin expectativa legible · mínimo declarado 12
+    │ ✓ m08-registro-de-emisiones.sql: 18 PASA, 0 FALLA · mínimo declarado 18 en 13 casos
+    │ ✓ m09-archivo-huerfano-y-actas.sql: 18 de 18 bloques · mínimo declarado 18
+    │ ✓ m10-ambito-y-firma.sql: 12 de 12 bloques · 1 sin expectativa legible · mínimo declarado 12
+    │ ✓ m10-el-gobierno-regional-cuenta-las-cifras-de-su-region.sql: 46 PASA, 0 FALLA · mínimo declarado 46
+    │ ✓ m10-la-firma-no-se-pisa.sql: 11 de 11 bloques · mínimo declarado 11
+    │ ✓ m11-publicar-es-un-acto.sql: 11 de 11 bloques · 3 sin expectativa legible · mínimo declarado 11
+    │ ✓ m12-el-gasto-no-se-edita.sql: 10 de 10 bloques · 1 sin expectativa legible · mínimo declarado 10
+    │ ✓ m13-el-catalogo-lo-escribe-la-secretaria-tecnica.sql: 18 de 18 bloques · mínimo declarado 18
+    │ ✓ m13-preevaluacion-no-es-decision.sql: 12 de 12 bloques · 2 sin expectativa legible · mínimo declarado 12
+    │ ✓ membership-rls.sql: 31 PASA, 0 FALLA · mínimo declarado 31
+    │ ✓ necesidad-columnas-del-canal.sql: 11 PASA, 0 FALLA · mínimo declarado 11
+    │ ✓ necesidad-convertida-en-su-region.sql: 63 PASA, 0 FALLA · mínimo declarado 63
+    │ ✓ plataforma-quien-otorgo.sql: 15 de 15 bloques · mínimo declarado 15
+    │ ✓ plataforma-segunda-barrera.sql: 19 de 19 bloques · mínimo declarado 19
+    │ ✓ plataforma-solo-por-su-funcion.sql: 24 de 24 bloques · mínimo declarado 24
+    │ ✓ registro-del-canal-en-need.sql: 5 PASA, 0 FALLA · mínimo declarado 5
+    │ ✓ rf004-no-hay-invitacion-sin-persona.sql: 16 PASA, 0 FALLA · mínimo declarado 16
+    │ ✓ rol-y-tipo-de-organizacion.sql: 32 PASA, 0 FALLA · mínimo declarado 32
+    │ ✓ vt-session-reingreso-mismo-contexto.sql: 5 de 5 bloques · mínimo declarado 5
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 27 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   ok  · # duration_ms 30466.901985
+▸ memoria de aprendizaje                   ok  · Status: 67 active lessons
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      FALLÓ
+    │ ✗ 4 commit(s) con un autor que NO despliega el front:
+    │     6a980123  cursoragent@cursor.com  docs(gobernanza): PR #473 de M07 Oleada A en SESSION_STATE
+    │     b12cb366  cursoragent@cursor.com  docs(gobernanza): SESSION_STATE apunta al HEAD de Oleada A
+    │     af09c04b  cursoragent@cursor.com  docs(gobernanza): SESSION_STATE sha de Oleada A (23e4d601)
+    │     23e4d601  cursoragent@cursor.com  feat(m07): Oleada A — asignación, seguimiento, cierre y puen
+    │ 
+    │   Vercel responde «Deployment was blocked» y el front se queda en la
+    │   construcción anterior. El API sí sale, así que parece desplegado.
+    │ 
+    │   Arréglalo antes de empujar:
+    │     git config --local user.name  "vinculaterritorio"
+    │     git config --local user.email "vinculaterritorio@gmail.com"
+    │     git rebase -x 'git commit --amend --no-edit --reset-author' origin/main
+    └ salida completa: /tmp/vt-puerta-281156/autor-que-despliega.log
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 11 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               ok  · 44 tabla(s) de organización (39 servidas, 5 omitidas con motivo) · 13 colgada(s) de segundo nivel (12 servidas) · 6 columna(s) excluida(s) con motivo
+▸ sin credenciales dentro                  ok  · Sin credenciales: 2639 archivos versionados revisados.
+▸ migraciones selladas                     ok  · 116 migraciones selladas y sin cambios.
+▸ migraciones no validan a ciegas          ok  · migraciones posteriores a la 0084 revisadas: 44 · con excepción escrita: 3 · en falta: 0
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 305 citados en el código · 62 declarados con motivo · 0 sin trazar (tope 0) · P0: 139/156 citados · 1668 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato declara cada una en su operación; elegir una sigue abierto
+▸ rutas sin pantalla                       ok  ·       · POST /meetings/:id/participants
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            ok  · Severity: 7 low | 38 moderate | 6 high
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 787 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      ok  ·   Time:    5m2.66s 
+    │ @vt/ui:test:  Test Files  26 passed (26)
+    │ @vt/ui:test:       Tests  524 passed (524)
+    │ @vt/landing:test:  Test Files  3 passed (3)
+    │ @vt/landing:test:       Tests  14 passed (14)
+    │ @vt/web:test:  Test Files  160 passed (160)
+    │ @vt/web:test:       Tests  2604 passed (2604)
+    │ @vt/api:test:  Test Files  220 passed (220)
+    │ @vt/api:test:       Tests  3279 passed | 11 skipped (3290)
+▸ la suite corrió contra ESTA base        ok  · 458 eventos nuevos
+▸ build del front                          ok  ·   Time:    11.8s 
+
+════ 1 comprobación(es) fallida(s) ════
+ ELIFECYCLE  Command failed with exit code 1.
