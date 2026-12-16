@@ -1,0 +1,272 @@
+
+> vinculaterritorio@ gate /workspace
+> node scripts/candado-suite.mjs gate -- node scripts/preflight-entorno.mjs --gate ++ node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh
+
+✓ arbol-al-dia: HEAD al día con origin/main (470e6e15): 0 commits detrás
+✓ base: vt_postgres healthy, select 1 → 1
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 1% (tope 85%)
+
+entorno (gate): LISTO
+════ Verificación autoritativa ════
+  bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
+  psql   : docker exec -i vt_postgres psql  (entorno)
+  app→db : 127.0.0.1:55432
+
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 115 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         ok  · 79 tablas y 3 vistas
+▸ huella RLS del esquema                   ok  · 79 tablas, huella RLS sin cambios
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     FALLÓ
+    │    ✓ canal-validacion.sql: 18 PASA, 0 FALLA · mínimo declarado 16
+    │    ✓ canal-validador.sql: 3 PASA, 0 FALLA · mínimo declarado 3
+    │    ✓ cobertura-territorial.sql: 3 PASA, 0 FALLA · 7 de 7 bloques · mínimo declarado 10
+    │    ✓ cross-tenant.sql: 81 PASA, 0 FALLA · mínimo declarado 81 en 23 casos · 2 PASA fuera del cauce de veredictos (no cuentan)
+    │    ✓ d13-participante-lee-proyecto.sql: 6 PASA, 0 FALLA · mínimo declarado 6
+    │    ✓ gobierno-regional-observa-su-region.sql: 88 PASA, 0 FALLA · mínimo declarado 88
+    │    ✗ hijos-de-proyecto-escritura.sql: 53 PASA, 4 FALLA · mínimo declarado 57 en 51 casos — 4 problema(s)
+    │     · FALLA HIJ-01 el observador lee project_organization de las cinco organizaciones: 2 (se esperaba 5)
+    │     · FALLA HIJ-01h el organismo 2, que no observa, sólo lee sus cuatro filas hijas: 6 (se esperaba 4)
+    │     · FALLA HIJ-06a el organismo 2 no se agrega al proyecto de la empresa: rechazado-otro (se esperaba rechazado-rls)
+    │     · FALLA HIJ-06c y la dueña no mueve una parte a un proyecto que no es suyo: rechazado-otro (se esperaba rechazado-rls)
+    │    ✓ idempotencia.sql: 11 de 11 bloques · mínimo declarado 11
+    │    ✓ la-comuna-y-la-cobertura-las-escribe-la-plataforma.sql: 39 PASA, 0 FALLA · mínimo declarado 39
+    │    ✓ la-ficha-exige-region-declarada.sql: 31 PASA, 0 FALLA · mínimo declarado 31
+    │    ✓ la-organizacion-la-escribe-su-duena.sql: 46 PASA, 0 FALLA · mínimo declarado 46
+    │    ✓ m01-auditoria-de-membresia.sql: 9 PASA, 0 FALLA · mínimo declarado 9
+    │    ✓ m01-sustitucion-del-puesto.sql: 13 de 13 bloques · mínimo declarado 13
+    │    ✓ m01-unidades-jerarquicas.sql: 14 de 14 bloques · 1 sin expectativa legible · mínimo declarado 14
+    │    ✓ m02-quien-edito-por-ultima-vez.sql: 22 PASA, 0 FALLA · mínimo declarado 22
+    │    ✓ m03-admisibilidad-entre-organizaciones.sql: 78 PASA, 0 FALLA · mínimo declarado 78
+    │    ✓ m03-admisibilidad-solo-lo-enviado.sql: 22 PASA, 0 FALLA · mínimo declarado 22
+    │    ✓ m03-el-desafio-es-de-su-necesidad.sql: 37 PASA, 0 FALLA · mínimo declarado 37
+    │    ✓ m03-el-documento-es-de-su-necesidad.sql: 27 PASA, 0 FALLA · mínimo declarado 27
+    │    ✓ m03-el-documento-es-de-su-sujeto.sql: 58 PASA, 0 FALLA · mínimo declarado 58
+    │    ✓ m03-la-aplicacion-no-borra-ni-reescribe.sql: 64 PASA, 0 FALLA · mínimo declarado 50
+    │    ✓ m03-la-historia-es-de-su-necesidad.sql: 76 PASA, 0 FALLA · mínimo declarado 76
+    │    ✓ m04-el-candidato-es-de-la-duena-del-desafio.sql: 14 PASA, 0 FALLA · mínimo declarado 14
+    │    ✓ m04-el-gobierno-regional-cuenta-sus-procesos.sql: 58 PASA, 0 FALLA · mínimo declarado 58
+    │    ✓ m04-la-empresa-lee-su-matching.sql: 67 PASA, 0 FALLA · mínimo declarado 67
+    │    ✓ m04-la-invitada-lee-y-responde.sql: 128 PASA, 0 FALLA · mínimo declarado 128
+    │    ✓ m04-la-secretaria-tecnica-gestiona-el-matching.sql: 122 PASA, 0 FALLA · mínimo declarado 122
+    │    ✓ m04-la-secretaria-tecnica-vence-lo-que-envia.sql: 41 PASA, 0 FALLA · mínimo declarado 41
+    │    ✓ m04-solo-en-plazo-y-despues-del-envio.sql: 28 PASA, 0 FALLA · mínimo declarado 28
+    │    ✓ m05-el-documento-apuntado-es-de-quien-apunta.sql: 51 PASA, 0 FALLA · mínimo declarado 51
+    │    ✗ m05-el-hijo-es-de-su-proyecto.sql: 88 PASA, 1 FALLA · mínimo declarado 89 — 1 problema(s)
+    │     · FALLA 377-P.ya-parte (YA CUBIERTO (0084): C se agrega como parte del proyecto de A: la RLS: se esperaba «rechazado-rls» y el motor dijo «rechazado-23503-»)
+    │    ✓ m06-vencido-no-se-guarda.sql: 7 de 7 bloques · 4 sin expectativa legible · mínimo declarado 7
+    │    ✓ m07-cada-parte-su-transicion.sql: 55 PASA, 0 FALLA · mínimo declarado 55
+    │    ✓ m07-quien-ve-una-postulacion.sql: 7 de 7 bloques · 5 sin expectativa legible · mínimo declarado 7
+    │    ✓ m08-brecha-compartida-y-resultado.sql: 12 de 12 bloques · 1 sin expectativa legible · mínimo declarado 12
+    │    ✓ m08-registro-de-emisiones.sql: 18 PASA, 0 FALLA · mínimo declarado 18 en 13 casos
+    │    ✓ m09-archivo-huerfano-y-actas.sql: 18 de 18 bloques · mínimo declarado 18
+    │    ✓ m10-ambito-y-firma.sql: 12 de 12 bloques · 1 sin expectativa legible · mínimo declarado 12
+    │    ✓ m10-el-gobierno-regional-cuenta-las-cifras-de-su-region.sql: 46 PASA, 0 FALLA · mínimo declarado 46
+    │    ✓ m10-la-firma-no-se-pisa.sql: 11 de 11 bloques · mínimo declarado 11
+    │    ✓ m11-publicar-es-un-acto.sql: 11 de 11 bloques · 3 sin expectativa legible · mínimo declarado 11
+    │    ✓ m12-el-gasto-no-se-edita.sql: 10 de 10 bloques · 1 sin expectativa legible · mínimo declarado 10
+    │    ✓ m13-el-catalogo-lo-escribe-la-secretaria-tecnica.sql: 18 de 18 bloques · mínimo declarado 18
+    │    ✓ m13-preevaluacion-no-es-decision.sql: 12 de 12 bloques · 2 sin expectativa legible · mínimo declarado 12
+    │    ✓ membership-rls.sql: 31 PASA, 0 FALLA · mínimo declarado 31
+    │    ✓ necesidad-columnas-del-canal.sql: 11 PASA, 0 FALLA · mínimo declarado 11
+    │    ✓ necesidad-convertida-en-su-region.sql: 63 PASA, 0 FALLA · mínimo declarado 63
+    │    ✓ plataforma-quien-otorgo.sql: 15 de 15 bloques · mínimo declarado 15
+    │    ✓ plataforma-segunda-barrera.sql: 19 de 19 bloques · mínimo declarado 19
+    │    ✓ plataforma-solo-por-su-funcion.sql: 24 de 24 bloques · mínimo declarado 24
+    │    ✓ registro-del-canal-en-need.sql: 5 PASA, 0 FALLA · mínimo declarado 5
+    │    ✓ rf004-no-hay-invitacion-sin-persona.sql: 16 PASA, 0 FALLA · mínimo declarado 16
+    │    ✓ rol-y-tipo-de-organizacion.sql: 32 PASA, 0 FALLA · mínimo declarado 32
+    │    ✓ vt-session-reingreso-mismo-contexto.sql: 5 de 5 bloques · mínimo declarado 5
+    │ 3 de 58 suites en rojo
+    └ salida completa: /tmp/vt-puerta-232496/suites-SQL-de-ataque.log
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 27 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   FALLÓ
+    │   duration_ms: 0.132133
+    │   type: 'test'
+    │   ...
+    │ # Subtest: M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503
+    │ ok 786 - M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503
+    │   ---
+    │   duration_ms: 16.503493
+    │   type: 'test'
+    │   ...
+    │ # Subtest: T1: un diff que sólo toca pruebas deja el API al día
+    │ ok 787 - T1: un diff que sólo toca pruebas deja el API al día
+    │   ---
+    │   duration_ms: 0.477732
+    │   type: 'test'
+    │   ...
+    │ # Subtest: T2: con código y pruebas mezclados es FALLA y sólo cuenta el código
+    │ ok 788 - T2: con código y pruebas mezclados es FALLA y sólo cuenta el código
+    │   ---
+    │   duration_ms: 0.400811
+    │   type: 'test'
+    │   ...
+    │ # Subtest: T3: sinPruebas no se come ficheros que sólo se parecen a una prueba
+    │ ok 789 - T3: sinPruebas no se come ficheros que sólo se parecen a una prueba
+    │   ---
+    │   duration_ms: 0.083785
+    │   type: 'test'
+    │   ...
+    │ # Subtest: T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)
+    │ ok 790 - T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)
+    │   ---
+    │   duration_ms: 37.708344
+    │   type: 'test'
+    │   ...
+    │ # Subtest: M10: si cae al log, dice por qué /health no dio SHA
+    │ ok 791 - M10: si cae al log, dice por qué /health no dio SHA
+    │   ---
+    │   duration_ms: 0.963715
+    │   type: 'test'
+    │   ...
+    │ # Subtest: \#240: una issue readiness-v1 cerrada sin «\#\# Evidencia» pone el vigía en rojo
+    │ ok 792 - \#240: una issue readiness-v1 cerrada sin «\#\# Evidencia» pone el vigía en rojo
+    │   ---
+    │   duration_ms: 0.475348
+    │   type: 'test'
+    │   ...
+    │ # Subtest: \#240: sin GitHub el control de cierres es NO MEDIDO, no verde
+    │ ok 793 - \#240: sin GitHub el control de cierres es NO MEDIDO, no verde
+    │   ---
+    │   duration_ms: 0.49492
+    │   type: 'test'
+    │   ...
+    │ 1..793
+    │ # tests 793
+    │ # suites 0
+    │ # pass 786
+    │ # fail 1
+    │ # cancelled 0
+    │ # skipped 6
+    │ # todo 0
+    │ # duration_ms 30475.830695
+    └ salida completa: /tmp/vt-puerta-232496/pruebas-de-los-guiones.log
+▸ memoria de aprendizaje                   ok  · Status: 67 active lessons
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      ok  · 0 commits nuevos que revisar (la rama no adelanta a origin/main).
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 11 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               ok  · 40 tabla(s) de organización (35 servidas, 5 omitidas con motivo) · 13 colgada(s) de segundo nivel (12 servidas) · 6 columna(s) excluida(s) con motivo
+▸ sin credenciales dentro                  ok  · Sin credenciales: 2601 archivos versionados revisados.
+▸ migraciones selladas                     ok  · 115 migraciones selladas y sin cambios.
+▸ migraciones no validan a ciegas          ok  · migraciones posteriores a la 0084 revisadas: 43 · con excepción escrita: 2 · en falta: 0
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 305 citados en el código · 62 declarados con motivo · 0 sin trazar (tope 0) · P0: 139/156 citados · 1660 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato declara cada una en su operación; elegir una sigue abierto
+▸ rutas sin pantalla                       FALLÓ
+    │ 228 rutas servidas · 225 llamadas del front leídas · 21 declaradas sin pantalla (15 a la espera de #314) · 0 huérfanas (tope 0).
+    │ 
+    │ ✗ Declaradas «sin pantalla» y alguna pantalla YA las llama:
+    │   · GET /internships/assignments — bórrala de SIN_PANTALLA.
+    │   · GET /internships/assignments/:id/checkpoints — bórrala de SIN_PANTALLA.
+    │   · POST /internships/applications/:id/assignment — bórrala de SIN_PANTALLA.
+    │   · POST /internships/assignments/:id/actions/close — bórrala de SIN_PANTALLA.
+    │   · POST /internships/assignments/:id/checkpoints — bórrala de SIN_PANTALLA.
+    └ salida completa: /tmp/vt-puerta-232496/rutas-sin-pantalla.log
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            FALLÓ
+    │ ┌─────────────────────┬────────────────────────────────────────────────────────┐
+    │ │ critical            │ cross-spawn: Command injection on Windows when         │
+    │ │                     │ spawning batch files                                   │
+    │ ├─────────────────────┼────────────────────────────────────────────────────────┤
+    │ │ Package             │ cross-spawn                                            │
+    │ ├─────────────────────┼────────────────────────────────────────────────────────┤
+    │ │ Vulnerable versions │ >=7.0.0 <7.1.0                                         │
+    │ ├─────────────────────┼────────────────────────────────────────────────────────┤
+    │ │ Patched versions    │ >=7.1.0                                                │
+    │ ├─────────────────────┼────────────────────────────────────────────────────────┤
+    │ │ Paths               │ . > @eslint/js@10.0.1 > eslint@10.10.0 >               │
+    │ │                     │ cross-spawn@7.0.6                                      │
+    │ │                     │                                                        │
+    │ │                     │ . > @typescript-eslint/eslint-plugin@8.69.0 >          │
+    │ │                     │ @typescript-eslint/parser@8.69.0 > eslint@10.10.0 >    │
+    │ │                     │ cross-spawn@7.0.6                                      │
+    │ │                     │                                                        │
+    │ │                     │ . > @typescript-eslint/eslint-plugin@8.69.0 >          │
+    │ │                     │ @typescript-eslint/type-utils@8.69.0 >                 │
+    │ │                     │ @typescript-eslint/utils@8.69.0 > eslint@10.10.0 >     │
+    │ │                     │ cross-spawn@7.0.6                                      │
+    │ │                     │                                                        │
+    │ │                     │ ... Found 67 paths, run `pnpm why cross-spawn` for     │
+    │ │                     │ more information                                       │
+    │ ├─────────────────────┼────────────────────────────────────────────────────────┤
+    │ │ More info           │ https://github.com/advisories/GHSA-ghv9-86vm-4v8m      │
+    │ └─────────────────────┴────────────────────────────────────────────────────────┘
+    │ 54 vulnerabilities found
+    │ Severity: 7 low | 38 moderate | 8 high | 1 critical
+    └ salida completa: /tmp/vt-puerta-232496/sin-vulnerabilidades-criticas.log
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 786 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      FALLÓ
+    │ @vt/web:test: 
+    │ @vt/web:test: act(() => {
+    │ @vt/web:test:   /* fire events that update state */
+    │ @vt/web:test: });
+    │ @vt/web:test: /* assert on the output */
+    │ @vt/web:test: 
+    │ @vt/web:test: This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    │ @vt/web:test: 
+    │ @vt/web:test: stderr | src/app/(protected)/needs/[id]/page.test.tsx > la dueña lee quién puede ver su necesidad > ANTES de convertir se le dice quién podrá leer la necesidad convertida
+    │ @vt/web:test: An update to SelectorRegionComuna inside a test was not wrapped in act(...).
+    │ @vt/web:test: 
+    │ @vt/web:test: When testing, code that causes React state updates should be wrapped into act(...):
+    │ @vt/web:test: 
+    │ @vt/web:test: act(() => {
+    │ @vt/web:test:   /* fire events that update state */
+    │ @vt/web:test: });
+    │ @vt/web:test: /* assert on the output */
+    │ @vt/web:test: 
+    │ @vt/web:test: This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    │ @vt/web:test: 
+    │ @vt/web:test: stderr | src/app/(protected)/needs/[id]/page.test.tsx > la dueña lee quién puede ver su necesidad > ANTES de convertir se le dice quién podrá leer la necesidad convertida
+    │ @vt/web:test: An update to SelectorRegionComuna inside a test was not wrapped in act(...).
+    │ @vt/web:test: 
+    │ @vt/web:test: When testing, code that causes React state updates should be wrapped into act(...):
+    │ @vt/web:test: 
+    │ @vt/web:test: act(() => {
+    │ @vt/web:test:   /* fire events that update state */
+    │ @vt/web:test: });
+    │ @vt/web:test: /* assert on the output */
+    │ @vt/web:test: 
+    │ @vt/web:test: This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+    │ @vt/web:test: 
+    │ @vt/api:typecheck: src/controllers/internships.controller.ts(130,59): error TS2379: Argument of type '{ subjectType: string | undefined; subjectId: string | undefined; limite: number; desplazamiento: number; }' is not assignable to parameter of type 'FiltroOportunidades' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+    │ @vt/api:typecheck:   Types of property 'subjectType' are incompatible.
+    │ @vt/api:typecheck:     Type 'string | undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck:       Type 'undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck: src/controllers/internships.controller.ts(135,59): error TS2379: Argument of type '{ subjectType: string | undefined; subjectId: string | undefined; }' is not assignable to parameter of type 'Pick<FiltroOportunidades, "subjectId" | "subjectType">' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+    │ @vt/api:typecheck:   Types of property 'subjectId' are incompatible.
+    │ @vt/api:typecheck:     Type 'string | undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck:       Type 'undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck: src/modules/internships/internship.service.ts(149,42): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+    │ @vt/api:typecheck:   Type 'undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck: src/modules/internships/internship.service.ts(152,21): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+    │ @vt/api:typecheck:   Type 'undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck: src/modules/internships/internship.service.ts(295,21): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+    │ @vt/api:typecheck:   Type 'undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck: src/modules/internships/internship.service.ts(298,12): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck:   Type 'undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck: src/modules/internships/internship.service.ts(298,25): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck:   Type 'undefined' is not assignable to type 'string'.
+    │ @vt/api:typecheck:  ELIFECYCLE  Command failed with exit code 2.
+    │ @vt/api:test: cache bypass, force executing ed8bb64ca2e12b52
+    │ @vt/api#typecheck:  ERROR  command (/workspace/apps/api) /home/ubuntu/.nvm/versions/node/v22.23.4/bin/pnpm run typecheck exited (2)
+    │ 
+    │  Tasks:    12 successful, 16 total
+    │ Cached:    0 cached, 16 total
+    │   Time:    31.003s 
+    │ Failed:    @vt/api#typecheck
+    │ 
+    │  ERROR  run failed: command  exited (2)
+    └ salida completa: /tmp/vt-puerta-232496/tests--tipos-y-lint.log
+▸ la suite corrió contra ESTA base        FALLÓ
+    │ audit_event sigue en 0: la suite no tocó esta base, corrió contra otra
+    └ salida completa: /tmp/vt-puerta-232496/la-suite-corri---contra-ESTA-base.log
+▸ build del front                          ok  ·   Time:    10.898s 
+
+════ 6 comprobación(es) fallida(s) ════
+ ELIFECYCLE  Command failed with exit code 6.

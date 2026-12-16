@@ -1,0 +1,78 @@
+ PASA  ACT-00 (la partida existe: cinco organizaciones con sus filas)
+ PASA  ACT-01 (sin inquilino: 0 filas en las diez tablas)
+ PASA  ACT-02 estado-1 project (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-1 project_organization (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-1 project_member (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-1 need (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-1 challenge (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-1 match_candidate (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-1 funding_application (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-1 funding_application_party (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-1 agreement (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-1 agreement_project (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-2 project (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-2 project_organization (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-2 project_member (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-2 need (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-2 challenge (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-2 match_candidate (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-2 funding_application (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-2 funding_application_party (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-2 agreement (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-2 agreement_project (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-3 project (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-3 project_organization (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-3 project_member (1 propia, 1 ajena por D13)
+ PASA  ACT-02 estado-3 need (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-3 challenge (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-3 match_candidate (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-3 funding_application (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-3 funding_application_party (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-3 agreement (1 propia, 0 ajenas)
+ PASA  ACT-02 estado-3 agreement_project (1 propia, 0 ajenas)
+ PASA  ACT-03 estado-1 no ve nada de estado-2
+ PASA  ACT-03 estado-1 no ve nada de estado-3
+ PASA  ACT-03 estado-2 ve el proyecto de estado-1 donde participa (3)
+ PASA  ACT-03 estado-2 no ve nada de estado-3
+ PASA  ACT-03 estado-3 no ve nada de estado-1
+ PASA  ACT-03 estado-3 ve el proyecto de estado-2 donde participa (3)
+ PASA  ACT-04 organización-1 no ve nada de organización-4
+ FALLA ACT-04 organización-1 ve 3 filas de organización-5
+ PASA  ACT-04 organización-2 no ve nada de organización-4
+ PASA  ACT-04 organización-2 no ve nada de organización-5
+ PASA  ACT-04 organización-3 no ve nada de organización-4
+ PASA  ACT-04 organización-3 no ve nada de organización-5
+ PASA  ACT-04 organización-4 no ve nada de organización-1
+ PASA  ACT-04 organización-4 no ve nada de organización-2
+ FALLA ACT-04 organización-4 ve 3 filas de organización-3
+ PASA  ACT-04 organización-5 no ve nada de organización-1
+ PASA  ACT-04 organización-5 no ve nada de organización-2
+ PASA  ACT-04 organización-5 no ve nada de organización-3
+ FALLA ACT-05 (con el alcance declarado un organismo público lee 3 filas ajenas)
+ACT-06 — EL LADO QUE DEBE PASAR: un organismo público escribe lo suyo
+ PASA  ACT-06a (modifica su proyecto)
+ PASA  ACT-06b (crea un proyecto propio)
+ PASA  ACT-07 estado-1 no modifica el proyecto de organización-4 (0 filas)
+ PASA  ACT-07 estado-1 no modifica el proyecto de organización-2 (0 filas)
+ PASA  ACT-07 estado-2 no modifica el proyecto de organización-4 (0 filas)
+ PASA  ACT-07 estado-2 no modifica el proyecto de organización-3 (0 filas)
+ PASA  ACT-07 estado-3 no modifica el proyecto de organización-4 (0 filas)
+ PASA  ACT-07 estado-3 no modifica el proyecto de organización-1 (0 filas)
+ PASA  ACT-08a (apropiarse del proyecto de la empresa: 0 filas)
+ PASA  ACT-08b (pasar su proyecto a otro organismo: lo rechaza la RLS)
+ PASA  ACT-09 estado-1 no crea un proyecto en organización-4
+ PASA  ACT-09 estado-1 no crea un proyecto en organización-2
+ PASA  ACT-09 estado-2 no crea un proyecto en organización-4
+ PASA  ACT-09 estado-2 no crea un proyecto en organización-3
+ PASA  ACT-09 estado-3 no crea un proyecto en organización-4
+ PASA  ACT-09 estado-3 no crea un proyecto en organización-1
+ PASA  ACT-09g (tampoco una necesidad en la empresa)
+ PASA  ACT-09h (ni un convenio en la universidad)
+ PASA  ACT-10a (borrar el proyecto de la empresa: sin privilegio)
+ PASA  ACT-11 estado-1 no borra el proyecto de organización-4 (0 filas)
+ PASA  ACT-11 estado-1 no borra el proyecto de organización-2 (0 filas)
+ PASA  ACT-11 estado-2 no borra el proyecto de organización-4 (0 filas)
+ PASA  ACT-11 estado-2 no borra el proyecto de organización-3 (0 filas)
+ PASA  ACT-11 estado-3 no borra el proyecto de organización-4 (0 filas)
+ PASA  ACT-11 estado-3 no borra el proyecto de organización-1 (0 filas)
+ PASA  ACT-12 (cinco proyectos, cada uno con su dueña y su título)

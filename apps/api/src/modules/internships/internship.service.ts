@@ -129,9 +129,10 @@ export const MENSAJE_TUTOR_AJENO =
   "La persona tutora no es válida: elígela de la lista de tu organización.";
 
 /**
- * RF-003 · Oleada A. El ancla tiene que existir Y ser de la organización
- * activa (desafío propio o proyecto propio). Mismo 400 si es ajeno o
- * inexistente; sin distinguir (#323).
+ * D13 / RF-003 · Oleada A. El ancla tiene que existir y estar disponible:
+ *  - desafío: de la organización activa;
+ *  - proyecto: de la organización activa O con fila en `project_organization`
+ *    (participa). Requiere la RLS 0128. Mismo 400 si es ajeno o inexistente (#323).
  */
 const exigirAnclaPropia = async (
   t: Tx,
@@ -143,18 +144,41 @@ const exigirAnclaPropia = async (
   if (!subjectType || !subjectId) {
     validacion("Para anclar hace falta el tipo y el identificador del desafío o proyecto.");
   }
-  if (!["challenge", "project"].includes(subjectType)) {
+  // Tras validacion(): never — narrowing no atraviesa el OR compuesto.
+  const tipo = subjectType as string;
+  const id = subjectId as string;
+  if (!["challenge", "project"].includes(tipo)) {
     validacion("Sólo se puede colgar de un desafío o de un proyecto.");
   }
-  if (!ES_UUID.test(subjectId)) {
+  if (!ES_UUID.test(id)) {
     validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
   }
 
-  const sql =
-    subjectType === "challenge"
-      ? `SELECT 1 FROM challenge WHERE id = $1 AND organization_id = $2`
-      : `SELECT 1 FROM project WHERE id = $1 AND organization_id = $2`;
-  const fila = rows(await t.query(sql, [subjectId, ctx.organizationId]));
+  if (tipo === "challenge") {
+    const fila = rows(
+      await t.query(`SELECT 1 FROM challenge WHERE id = $1 AND organization_id = $2`, [
+        id,
+        ctx.organizationId,
+      ]),
+    );
+    if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+    return;
+  }
+
+  const fila = rows(
+    await t.query(
+      `SELECT 1 FROM project p
+        WHERE p.id = $1
+          AND (
+            p.organization_id = $2
+            OR EXISTS (
+              SELECT 1 FROM project_organization po
+               WHERE po.project_id = p.id AND po.organization_id = $2
+            )
+          )`,
+      [id, ctx.organizationId],
+    ),
+  );
   if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
 };
 
@@ -256,8 +280,10 @@ export const publicarOportunidad = async (
 export type FiltroOportunidades = {
   limite?: number;
   desplazamiento?: number;
-  subjectType?: string;
-  subjectId?: string;
+  // `| undefined` explícito: exactOptionalPropertyTypes no admite pasar la clave
+  // con valor undefined desde el controlador.
+  subjectType?: string | undefined;
+  subjectId?: string | undefined;
 };
 
 /** Valida y normaliza el filtro de ancla, o undefined si no viene. */
@@ -269,10 +295,12 @@ const filtroAncla = (
   if (!subjectType || !subjectId || !["challenge", "project"].includes(subjectType)) {
     validacion("El filtro de ancla pide tipo (challenge|project) e identificador.");
   }
-  if (!ES_UUID.test(subjectId)) {
+  const tipo = subjectType as string;
+  const id = subjectId as string;
+  if (!ES_UUID.test(id)) {
     validacion("El filtro de ancla no es válido.");
   }
-  return { subjectType, subjectId };
+  return { subjectType: tipo, subjectId: id };
 };
 
 /** Lo que se ve: la propia y las publicadas de las demás (política FOR SELECT). */

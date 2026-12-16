@@ -689,6 +689,86 @@ describe("M07: prácticas por HTTP", () => {
     });
   });
 
+  it("D13: propio→201, participa→201, no-participa→400, desafío ajeno→400", async () => {
+    // Requiere migración 0128 (participante lee project + su fila PO).
+    const propio = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_AGRICOLA_LAS_VEGAS,
+        RODRIGO_VT_IDENTITY,
+        `INSERT INTO project (organization_id, created_by, title, status)
+         VALUES ($1, $2, $3, 'formulacion') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY, `VT-D13-HTTP-propio-${Date.now()}`],
+      )
+    ).rows[0]!.id;
+
+    const participado = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `INSERT INTO project (organization_id, created_by, title, status)
+         VALUES ($1, $2, $3, 'formulacion') RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, `VT-D13-HTTP-participa-${Date.now()}`],
+      )
+    ).rows[0]!.id;
+    await migrador.comoOrgEIdentidad(
+      ORG_UNACH,
+      MARIA_VT_IDENTITY,
+      `INSERT INTO project_organization (project_id, organization_id, role)
+       VALUES ($1, $2, 'coejecutora')
+       ON CONFLICT (project_id, organization_id) DO NOTHING`,
+      [participado, ORG_AGRICOLA_LAS_VEGAS],
+    );
+
+    const ajenoSinPo = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `INSERT INTO project (organization_id, created_by, title, status)
+         VALUES ($1, $2, $3, 'formulacion') RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, `VT-D13-HTTP-nopart-${Date.now()}`],
+      )
+    ).rows[0]!.id;
+
+    const desafioAjeno = (
+      await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `INSERT INTO challenge (organization_id, created_by, title, status, visibility)
+         VALUES ($1, $2, $3, 'draft', 'private') RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, `VT-D13-HTTP-desafio-${Date.now()}`],
+      )
+    ).rows[0]!.id;
+
+    const post = (subjectType: string, subjectId: string, title: string) =>
+      pedir("/internships/opportunities", SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ kind: "tesis", title, subjectType, subjectId }),
+      });
+
+    expect(
+      (await post("project", propio, `VT-D13-ok-propio-${Date.now()}`)).status,
+    ).toBe(201);
+    expect(
+      (await post("project", participado, `VT-D13-ok-participa-${Date.now()}`)).status,
+    ).toBe(201);
+
+    const noPart = await post("project", ajenoSinPo, `VT-D13-neg-nopart-${Date.now()}`);
+    const desaf = await post("challenge", desafioAjeno, `VT-D13-neg-desafio-${Date.now()}`);
+    expect(noPart.status).toBe(400);
+    expect(desaf.status).toBe(400);
+    const msgN = ((await noPart.json()) as { error: { message: string } }).error.message;
+    const msgD = ((await desaf.json()) as { error: { message: string } }).error.message;
+    expect(msgN).toBe(MENSAJE_ANCLA_NO_DISPONIBLE);
+    expect(msgD).toBe(MENSAJE_ANCLA_NO_DISPONIBLE);
+
+    await migrador.query(`DELETE FROM internship_opportunity WHERE title LIKE 'VT-D13-%'`);
+    await migrador.query(`DELETE FROM project_organization WHERE project_id = ANY($1::uuid[])`, [
+      [propio, participado, ajenoSinPo],
+    ]);
+    await migrador.query(`DELETE FROM project WHERE title LIKE 'VT-D13-HTTP-%'`);
+    await migrador.query(`DELETE FROM challenge WHERE title LIKE 'VT-D13-HTTP-%'`);
+  });
+
   it("Oleada A: tutor de otra organización es 400 al asignar", async () => {
     // Fixture SQL: ciclo no alcanzable en producción hasta D1 / I-30.
     const o = (await (
