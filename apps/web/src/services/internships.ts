@@ -397,6 +397,20 @@ export function createTemplate(input: {
   return apiClient.post<ReportTemplate>("/internships/templates", input);
 }
 
+/** Solo borrador propio: vigente o retirada no se editan (se pide nueva versión). */
+export function updateTemplate(
+  id: string,
+  input: {
+    title?: string;
+    sections?: { code: string; title: string }[];
+    includesAttendance?: boolean;
+    programId?: string | null;
+    criteria?: { code: string; label: string; weight: number; descriptor?: string }[];
+  },
+): Promise<ReportTemplate> {
+  return apiClient.patch<ReportTemplate>(`/internships/templates/${id}`, input);
+}
+
 export function publishTemplate(id: string): Promise<ReportTemplate> {
   return apiClient.post<ReportTemplate>(`/internships/templates/${id}/actions/publish`, {});
 }
@@ -461,41 +475,42 @@ export function receiveReport(reportId: string): Promise<InternshipReport> {
   );
 }
 
-/** B4 · D23: propone borrador por sección; sólo guarda si aceptar=true. */
+/** Puntaje de rúbrica de un informe (1,0–7,0 por criterio). */
+export interface ReportScore {
+  reportId: string;
+  criterionId: string;
+  criterionLabel: string | null;
+  criterionWeight: number | null;
+  score: number;
+  comment: string | null;
+}
+
+export function listReportScores(reportId: string): Promise<ReportScore[]> {
+  return apiClient.get<ReportScore[]>(`/internships/reports/${reportId}/scores`);
+}
+
+/**
+ * Borrador por sección con IA (D23).
+ * Sin `aceptar: true` → propuesta (`report: null`); no persiste.
+ * Con `aceptar: true` → crea/actualiza el informe con `aiAssisted`.
+ */
+export interface DraftReportAiResult {
+  report: InternshipReport | null;
+  sections: { code: string; title: string; draft: string }[];
+  provider?: string;
+  model?: string;
+  aviso?: string;
+  propuesta?: boolean;
+}
+
 export function draftReportWithAi(
   assignmentId: string,
   input: { templateId: string; periodLabel?: string; aceptar?: boolean },
-): Promise<{
-  report: InternshipReport | null;
-  sections: { code: string; title: string; draft: string }[];
-  provider: string;
-  model: string;
-  aviso: string;
-  propuesta?: boolean;
-}> {
-  return apiClient.post(
+): Promise<DraftReportAiResult> {
+  return apiClient.post<DraftReportAiResult>(
     `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
     input,
   );
-}
-
-export function updateTemplate(
-  id: string,
-  input: {
-    title?: string;
-    sections?: { code: string; title: string }[];
-    includesAttendance?: boolean;
-    programId?: string | null;
-    criteria?: { code: string; label: string; weight: number; descriptor?: string }[];
-  },
-): Promise<ReportTemplate> {
-  return apiClient.patch<ReportTemplate>(`/internships/templates/${id}`, input);
-}
-
-export function listReportScores(
-  reportId: string,
-): Promise<{ criterionId: string; score: number; comment: string | null }[]> {
-  return apiClient.get(`/internships/reports/${reportId}/scores`);
 }
 
 /** B5 · D24-b: proyecto colaborativo (project + project_organization). */
