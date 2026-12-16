@@ -1,0 +1,4 @@
+6a980123 cursoragent@cursor.com docs(gobernanza): PR #473 de M07 Oleada A en SESSION_STATE
+b12cb366 cursoragent@cursor.com docs(gobernanza): SESSION_STATE apunta al HEAD de Oleada A
+af09c04b cursoragent@cursor.com docs(gobernanza): SESSION_STATE sha de Oleada A (23e4d601)
+23e4d601 cursoragent@cursor.com feat(m07): Oleada A — asignación, seguimiento, cierre y puente D13
