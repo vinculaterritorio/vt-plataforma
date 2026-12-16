@@ -66,6 +66,7 @@ export default defineConfig({
     "**/m07-ciclo-dos-partes.spec.ts",
     // M07 Oleada B: carrera+cupo+oferta dirigida (B1) y postulación institucional (B2).
     "**/m07-oleada-b.spec.ts",
+    "**/m07-recorrido-funcional.spec.ts",
     "**/m08-formacion.spec.ts",
     "**/m10-indicadores.spec.ts",
     "**/m11-conocimiento.spec.ts",
