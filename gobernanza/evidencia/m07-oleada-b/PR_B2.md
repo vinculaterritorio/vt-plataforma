@@ -15,7 +15,7 @@ Universidad inscribe estudiantes con consentimiento y postula en su nombre (`enr
 | Postula la universidad; empresa 403 | CUMPLE |
 | OpenAPI `students` + `enrollmentId` | CUMPLE |
 | RLS / SQL m07-estudiantes / quien-ve / cada-parte | CUMPLE |
-| e2e ciclo B1+B2 + 403 empresa | ver `b2/E2E.log` |
+| e2e ciclo B1+B2 + 403 empresa | **2/2** · `b2/E2E-m07.log` |
 
 ## Migraciones
 

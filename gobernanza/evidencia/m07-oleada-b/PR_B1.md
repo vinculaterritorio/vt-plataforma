@@ -1,7 +1,7 @@
 # M07 Oleada B · B1 — oferta universitaria (carreras, cupos, oportunidades dirigidas)
 
 **Rama:** `cursor/m07-oleada-b1-oferta-6511` → `main`  
-**Tip medido:** `228cb7d0`  
+**Tip:** `6fe3ff2f` (Oleada A integrada + migraciones 0129–0130; 0128 libre para D13)  
 **Comparación:** https://github.com/vinculaterritorio/vt-plataforma/compare/main...cursor/m07-oleada-b1-oferta-6511
 
 ## Qué cierra
