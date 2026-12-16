@@ -911,9 +911,10 @@ export function InternshipsList({
                                           });
                                         }
                                         await signReport(r.id);
+                                        const firmados = await listReports(a.id);
                                         setInformes((prev) => ({
                                           ...prev,
-                                          [a.id]: await listReports(a.id),
+                                          [a.id]: firmados,
                                         }));
                                       })
                                     }
@@ -932,9 +933,10 @@ export function InternshipsList({
                                     onClick={() =>
                                       void accion(async () => {
                                         await receiveReport(r.id);
+                                        const recibidos = await listReports(a.id);
                                         setInformes((prev) => ({
                                           ...prev,
-                                          [a.id]: await listReports(a.id),
+                                          [a.id]: recibidos,
                                         }));
                                       })
                                     }
@@ -981,9 +983,10 @@ export function InternshipsList({
                                 })),
                               });
                               setPlantillaInforme('');
+                              const creados = await listReports(a.id);
                               setInformes((prev) => ({
                                 ...prev,
-                                [a.id]: await listReports(a.id),
+                                [a.id]: creados,
                               }));
                             });
                           }}
@@ -1252,9 +1255,10 @@ export function InternshipsList({
                               const out = await draftReportWithAi(a.id, {
                                 templateId: tpl.id,
                               });
+                              const conIa = await listReports(a.id);
                               setInformes((prev) => ({
                                 ...prev,
-                                [a.id]: await listReports(a.id),
+                                [a.id]: conIa,
                               }));
                               setError(out.aviso);
                             })
