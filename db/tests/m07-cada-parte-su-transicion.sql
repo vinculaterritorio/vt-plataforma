@@ -296,9 +296,9 @@ SELECT pg_temp.espera('314-B12', 'la postulante da de alta sin registered_by',
 SELECT pg_temp.espera('314-B6', 'LEGÍTIMO: la postulante da de alta en postulada sobre la publicada de A',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U', '', '')]),
   'aceptado') AS resultado;
-SELECT pg_temp.espera('314-B7', 'B2: A no postula a su propia oportunidad (D14 — sólo universidad con inscripción)',
+SELECT pg_temp.espera('314-B7', 'LEGÍTIMO canal C (#479/#480): la empresa da de alta en su propia oportunidad (sin inscripción univ.)',
   pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.alta(:'O_AB', :'PER6', :'ORG_A', :'IDE_A', '', '')]),
-  'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;
+  'aceptado') AS resultado;
 
 -- ===========================================================================
 \echo '314-C — cada parte, sólo su transición'
@@ -362,9 +362,9 @@ SELECT pg_temp.espera('314-C17', 'LEGÍTIMO: la postulante se retira de una sele
 SELECT pg_temp.espera('314-C18', 'LEGÍTIMO: sólo updated_at (contabilidad), por cualquiera de las dos partes',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[format('UPDATE internship_application SET updated_at = now() WHERE id = %L', :'P1')]),
   'aceptado') AS resultado;
-SELECT pg_temp.espera('314-C19', 'B2: la empresa no da de alta postulación a su propia oportunidad (D14)',
+SELECT pg_temp.espera('314-C19', 'LEGÍTIMO canal C (#479/#480): la empresa da de alta postulación a su propia oportunidad publicada',
   pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.alta(:'O_A', :'PER5', :'ORG_A', :'IDE_A', '', '')]),
-  'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;
+  'aceptado') AS resultado;
 SELECT pg_temp.espera('314-C20', 'B2: sin inscripción disponible la universidad no postula (D14)',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER5', :'ORG_U', :'IDE_U', '', '')]),
   'rechazado-42501-internship_application_estudiante_inscrita') AS resultado;

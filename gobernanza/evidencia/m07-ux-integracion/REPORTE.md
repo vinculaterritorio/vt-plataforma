@@ -81,8 +81,9 @@ El cambio compartido en `NeedsList.module.css` fue **solo documentación en cabe
 | `InternshipsList` unit | **17/17** | |
 | `contrato-openapi` | **3/3** | `DISTANCIA_MAXIMA=8` |
 | `practicas-politicas-http` | **2/2** | GET/PATCH validados; `VALIDADAS=240` |
-| `pnpm gate` | *en curso tras cobertura* | |
+| `pnpm gate` | *re-corrida tras absorber 0138–0141* | Huella RLS + TABLAS=90 + typecheck marco/univ + SQL canal C |
 | Migración **0137** | Dependencia de main | UI tenant no edita políticas; `leerPoliticas` / apply univ **sí** requieren la fila |
+| Migraciones **0138–0141** | Absorbidas de `origin/main` | Marco, canales C/A; SQL 314-B7/C19 actualizados a LEGÍTIMO canal C |
 
 ---
 
@@ -104,4 +105,4 @@ Declarados `GET`/`PATCH` `/admin/practicas/politicas` + schema `InternshipPolicy
 
 ## Alcance respetado
 
-Sin migraciones propias · sin force-push · sin merge/despliegue · autor VinculaTerritorio · fuera: #477–#480 UI admin, PR #471, `definicion/`.
+Sin migraciones propias (sí absorbidas 0138–0141 de main) · sin force-push · sin merge a main ni despliegue · autor VinculaTerritorio · fuera: #477 UI admin, PR #471, `definicion/`.

@@ -1121,17 +1121,18 @@ export const registrarAlumnoPorEmpresa = async (
       )[0];
       if (!univ || String(univ.kind) !== "universidad") {
         validacion("La universidad indicada no es válida.");
-      }
-      if (!politicas.openMarketWithoutFramework) {
-        const ok = await hayMarcoVigente(t, univId, String(ctx.organizationId));
-        if (!ok) {
-          throw new DomainError(
-            ErrorCodes.VALIDATION_FAILED,
-            "Sin marco vigente con esa universidad no se puede anclar el registro.",
-          );
+      } else {
+        if (!politicas.openMarketWithoutFramework) {
+          const ok = await hayMarcoVigente(t, univId, String(ctx.organizationId));
+          if (!ok) {
+            throw new DomainError(
+              ErrorCodes.VALIDATION_FAILED,
+              "Sin marco vigente con esa universidad no se puede anclar el registro.",
+            );
+          }
         }
+        notaUniv = ` Universidad de referencia: ${univ.legal_name ?? univId}.`;
       }
-      notaUniv = ` Universidad de referencia: ${univ.legal_name ?? univId}.`;
     }
     const applicantOrgId = String(ctx.organizationId);
 
