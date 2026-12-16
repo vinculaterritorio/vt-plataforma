@@ -18,6 +18,7 @@
 import { test, expect } from "@playwright/test";
 import { entrarComo } from "./sesion";
 import { consultar, valor, lit } from "./oraculo";
+import { indicatorTitle } from "../src/services/indicators";
 
 interface IndicadorApi {
   id: string;
@@ -45,18 +46,18 @@ test.describe("M10 · /indicators", () => {
     const m03 = indicators.find((i) => i.id === "M-03")!;
     const m04 = indicators.find((i) => i.id === "M-04")!;
 
-    // Cada indicador es una fila con su valor y su n de celda. Se busca la fila
-    // por el código y se lee lo que hay dentro, no la página entera: un
-    // `getByText("1")` casaría con cualquier cosa.
+    // Sin códigos internos en UI (estándar): se busca la fila por el título
+    // en castellano y se lee lo que hay dentro.
     for (const [codigo, ind] of [
       ["M-03", m03],
       ["M-04", m04],
     ] as const) {
-      const fila = page.locator("tr", { hasText: codigo });
+      const titulo = indicatorTitle(codigo);
+      const fila = page.locator("tr", { hasText: titulo });
       await expect(fila).toHaveCount(1);
       await expect(
         fila.locator('td[data-label="Valor"]'),
-        `${codigo}: la pantalla y el API tienen que decir lo mismo`,
+        `${titulo}: la pantalla y el API tienen que decir lo mismo`,
       ).toHaveText(String(ind.numerador));
       // La columna se llama «Casos considerados» desde #344 punto 7 (4e65c9d).
       await expect(fila.locator('td[data-label="Casos considerados"]')).toHaveText(String(ind.nCelda));

@@ -38,7 +38,7 @@ export function ResumenCifras({
     totalTenant !== undefined && totalTenant >= 0 && totalTenant < 5;
 
   return (
-    <section aria-label={etiqueta} data-testid={testId}>
+    <section role="region" aria-label={etiqueta} data-testid={testId}>
       <div className={styles.rejilla}>
         {tarjetas.map((t) => (
           <div key={t.rotulo} className={styles.tarjeta}>

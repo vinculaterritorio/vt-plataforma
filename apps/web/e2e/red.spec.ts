@@ -138,7 +138,8 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     });
 
     await page.goto("/red", { waitUntil: "networkidle" });
-    await expect(page.getByRole("list", { name: /cifras de la red/i })).toBeVisible();
+    // ResumenCifras es un <section aria-label>, no un <ul>.
+    await expect(page.getByRole("region", { name: /cifras de la red/i })).toBeVisible();
     await expect(page.getByRole("heading", { name: /El territorio/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: /La red/ })).toBeVisible();
     await expect(page.getByRole("list", { name: /lectura de la red/i })).toBeVisible();

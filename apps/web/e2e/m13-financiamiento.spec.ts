@@ -234,7 +234,7 @@ test.describe('M13 — cómo se llega y qué se ve', () => {
 
     const respuesta = await page.goto('/funding', { waitUntil: 'networkidle' });
     expect(respuesta?.status(), '/funding no responde').toBeLessThan(400);
-    await expect(page.getByRole('heading', { name: 'Convocatorias' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Financiamiento' })).toBeVisible({
       timeout: 15_000,
     });
 
@@ -254,7 +254,7 @@ test.describe('M13 — cómo se llega y qué se ve', () => {
     // control, y por eso este test no sustituye a aquél.
     await entrarComo(context, 'rodrigo', { baseURL: BASE });
     await page.goto('/funding', { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { name: 'Convocatorias' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Financiamiento' })).toBeVisible();
 
     expect(await page.getByRole('button', { name: /Añadir fuente/i }).count()).toBe(0);
     expect(await page.getByRole('button', { name: /Añadir convocatoria/i }).count()).toBe(0);
