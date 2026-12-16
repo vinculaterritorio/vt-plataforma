@@ -428,7 +428,7 @@ test.describe("M07 recorrido funcional", () => {
       .fill("Texto revisado por la persona en e2e B4.");
     await editorB4.locator(`[id^="informe-horas-"]`).fill("100");
     await editorB4.locator(`[id^="informe-nota-"]`).fill("5.5");
-    await editorB4.getByTestId("informe-revisado").check();
+    await editorB4.getByLabel(/revis[eé] y hago m[ií]o este contenido/i).check();
     await editorB4.getByTestId("informe-guardar").click();
     await expect(asigB4).toContainText(/borrador/i, { timeout: 15_000 });
     await expect(
