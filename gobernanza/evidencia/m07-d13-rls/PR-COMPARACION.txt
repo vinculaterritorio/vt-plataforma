@@ -1,0 +1,59 @@
+D13 RLS — GitHub rechazó create_pr (must be a collaborator).
+Sin merge. Sin despliegue. Sin tocar producción.
+
+Comparación:
+https://github.com/vinculaterritorio/vt-plataforma/compare/main...cursor/m07-d13-rls-participante?expand=1
+
+Rama: cursor/m07-d13-rls-participante
+HEAD: 1357a396f497bb9fd22540efe1f4ce23802da247
+Base: main (470e6e15)
+Autor: VinculaTerritorio <vinculaterritorio@gmail.com>
+
+--- cuerpo del PR ---
+
+## Qué cambia y por qué
+
+Una organización con fila en `project_organization` puede **leer** ese `project` y su propia fila de participación —lo justo para que el predicado de anclaje D13 (dueña OR EXISTS po) funcione en HTTP.
+
+| Caso | Esperado | Medido |
+|---|---|---|
+| proyecto propio | 201 | 201 |
+| ajeno **con** participación | 201 | 201 |
+| ajeno **sin** participación | 400 | 400 |
+| desafío ajeno | 400 | 400 |
+
+Sin escritura al participante. Sin ampliar a otras tablas.
+
+## Cómo (0128)
+
+- Columna `project_organization.owner_organization_id` (rompe recursión de políticas).
+- `project` SELECT: dueña OR participa.
+- `project_organization` SELECT: `organization_id` OR `owner_organization_id`.
+- Escritura 0084 intacta.
+- Servicio: predicado dueña OR EXISTS.
+- Suites ACT/HIJ actualizadas al suelo D13.
+
+## Evidencia
+
+- Hallazgo: D13 / M07
+- SHA: `1357a396f497bb9fd22540efe1f4ce23802da247`
+- Fecha: 2026-12-16
+- Comandos:
+  ```
+  psql -f db/tests/d13-participante-lee-proyecto.sql   → 6/6 PASA
+  vitest practicas-http -t D13                         → 201/201/400/400
+  vitest practicas-http                                → 14/14
+  tsc apps/api                                         → 0
+  pnpm gate (PSQL_BIN=docker exec)                     → SQL 58/58 verde; 3 rojos preexistentes (SIN_PANTALLA Oleada A, audit critical, mocks web prácticas)
+  ```
+- Artefacto: `gobernanza/evidencia/m07-d13-rls/`
+- No medido: merge, despliegue, producción
+
+## CONTRA
+
+- ¿Recursión de políticas? Medido al ensayar EXISTS cruzado; la columna lo corta.
+- ¿El participante escribe el proyecto? No: políticas de escritura siguen siendo sólo dueña; HIJ-06a = rechazado-rls.
+- ¿Org no participante ve filas? D13-04/05 = 0.
+
+Sin merge · sin despliegue · sin tocar producción.
+Depende de / sigue a #473 (Oleada A).
