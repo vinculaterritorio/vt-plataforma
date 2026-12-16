@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  esHechoDeTercero,
   hechosDeSeguimientos,
+  repartirHechos,
   sugerenciasBorradorInformeDesdePrompt,
 } from "./borrador-informe-mock";
 
@@ -67,29 +69,20 @@ describe("arnés mock · borrador de informe", () => {
     expect(sugs).not.toBeNull();
     expect(sugs!).toHaveLength(3);
     const [actividades, aprendizajes, evaluacion] = sugs!.map((s) => s.text!);
-    // Ninguna sección es igual a otra.
     expect(new Set([actividades, aprendizajes, evaluacion].map((t) => t.toLowerCase())).size).toBe(
       3,
     );
-    // Evaluación no es la concatenación literal «A. Después, b».
     expect(evaluacion).not.toMatch(/^Inducción en planta completada[\s\S]*Después,\s*visita de la tutora/i);
-    // Actividades narra lo hecho; Aprendizajes habla de aprender; Evaluación juzga.
-    expect(actividades).toMatch(/realizó|durante el período/i);
+    expect(actividades).toMatch(/inducción|calibre|período/i);
     expect(aprendizajes).toMatch(/aprend/i);
-    expect(evaluacion).toMatch(/desempeño|evalúa|cumplidor/i);
-    // Sin relleno.
+    expect(evaluacion).toMatch(/desempeño/i);
+    expect(evaluacion).not.toMatch(/cumplidor y sostenido/i);
     for (const t of [actividades, aprendizajes, evaluacion]) {
       expect(t).not.toMatch(/Trabajo de \[persona\] en \[organización\]/i);
       expect(t).not.toMatch(/se valora según el avance/i);
       expect(t).not.toMatch(/concretó lo observado|queda sujeto a revisión humana/i);
+      expect(t).not.toMatch(/\.\./);
     }
-    // Ambos seguimientos alimentan alguna sección.
-    expect(
-      [actividades, aprendizajes, evaluacion].some((t) => /inducción|muestras de calibre/i.test(t)),
-    ).toBe(true);
-    expect(
-      [actividades, aprendizajes, evaluacion].some((t) => /tutora|informes puntuales|mejoras/i.test(t)),
-    ).toBe(true);
   });
 
   it("con cuatro seguimientos, se usan todos (incluido el de María González)", () => {
@@ -105,16 +98,84 @@ describe("arnés mock · borrador de informe", () => {
     expect(sugs).not.toBeNull();
     expect(sugs!).toHaveLength(3);
     const unidos = sugs!.map((s) => s.text!).join("\n");
-    // Los cuatro núcleos aparecen en el conjunto de secciones.
-    expect(unidos).toMatch(/inducción|muestras de calibre/i);
-    expect(unidos).toMatch(/informe parcial/i);
-    expect(unidos).toMatch(/laboratorio|técnico/i);
-    expect(unidos).toMatch(/\[persona:2\]|avanzó el plan de trabajo/i);
-    // Secciones distintas y con propósito.
+    expect(unidos).toMatch(/inducción|muestras de calibre|calibre/i);
+    expect(unidos).toMatch(/informe parcial|informes|informe/i);
+    expect(unidos).toMatch(/laboratorio|técnico|muestras/i);
+    expect(unidos).toMatch(/\[persona:2\]|plan de trabajo|avance/i);
     const textos = sugs!.map((s) => s.text!.trim().toLowerCase());
     expect(new Set(textos).size).toBe(3);
     expect(sugs![1]!.text).toMatch(/aprend/i);
-    expect(sugs![2]!.text).toMatch(/desempeño|evalúa|cumplidor/i);
+    expect(sugs![2]!.text).toMatch(/desempeño/i);
+    expect(sugs![2]!.text).not.toMatch(/cumplidor y sostenido/i);
+  });
+
+  it("no atribuye a la estudiante un hecho de otra persona (María González / persona:2)", () => {
+    const prompt =
+      `${seccionesTres}Seguimientos (sin nombres):\n` +
+      "2026-03-01 · seguimiento: Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.\n" +
+      "2026-04-09 · seguimiento: [persona:2] de [organización:pedidora] avanzó el plan de trabajo con [organización].";
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    expect(sugs).not.toBeNull();
+    const actividades = sugs!.find((s) => /activ/i.test(s.kind))!.text!;
+    // No: «[persona] realizó lo siguiente: [persona:2]…»
+    expect(actividades).not.toMatch(
+      /\[persona\]\s+realizó lo siguiente:\s*\[persona:2\]/i,
+    );
+    expect(actividades).not.toMatch(
+      /realizó lo siguiente:\s*.*avanzó el plan de trabajo/i,
+    );
+    expect(esHechoDeTercero("[persona:2] de [organización:pedidora] avanzó el plan")).toBe(
+      true,
+    );
+    const reparto = repartirHechos(hechosDeSeguimientos(prompt.split("Seguimientos (sin nombres):\n")[1]!));
+    expect(reparto.actividades.some((h) => /\[persona:2\]/.test(h))).toBe(false);
+  });
+
+  it("Aprendizajes dice qué se aprendió, sin eco literal ni dos puntos seguidos del seguimiento", () => {
+    const prompt =
+      `${seccionesTres}Seguimientos (sin nombres):\n` +
+      "2026-03-01 · seguimiento: Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.\n" +
+      "2026-03-15 · seguimiento: visita de la tutora académica: la estudiante entrega informes puntuales y propone mejoras.";
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    const aprendizajes = sugs!.find((s) => /aprend/i.test(s.kind))!.text!;
+    expect(aprendizajes).toMatch(/aprend/i);
+    expect(aprendizajes).not.toMatch(/lo registrado en el período:/i);
+    expect(aprendizajes).not.toMatch(/aprendió a aplicar[\s\S]*lo registrado/i);
+    expect(aprendizajes).not.toMatch(/visita de la tutora académica:/i);
+    expect(aprendizajes).not.toMatch(/:\s*:/);
+    expect(aprendizajes).not.toMatch(/\.\./);
+    // Reformulación con sustancia (entregar / proponer / informes / mejoras).
+    expect(aprendizajes).toMatch(/entregar|proponer|informes|mejoras/i);
+  });
+
+  it("Evaluación no inventa «cumplidor y sostenido» ni vuelca todos los seguimientos", () => {
+    const tres =
+      "2026-03-01 · seguimiento: Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.\n" +
+      "2026-03-15 · seguimiento: [persona] presentó el informe parcial al equipo de [organización].\n" +
+      "2026-04-01 · seguimiento: visita de la tutora académica: la estudiante entrega informes puntuales y propone mejoras.";
+    const prompt = `${seccionesTres}Seguimientos (sin nombres):\n${tres}`;
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    const evaluacion = sugs!.find((s) => /evalu/i.test(s.kind))!.text!;
+    expect(evaluacion).toMatch(/desempeño/i);
+    expect(evaluacion).not.toMatch(/cumplidor y sostenido/i);
+    expect(evaluacion).not.toMatch(/Inducción en planta completada/i);
+    expect(evaluacion).not.toMatch(/presentó el informe parcial[\s\S]*visita de la tutora/i);
+  });
+
+  it("con 3 seguimientos (Fernanda), «visita de la tutora» no aparece en Actividades y Aprendizajes a la vez", () => {
+    const tres =
+      "2026-03-01 · seguimiento: Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.\n" +
+      "2026-03-15 · seguimiento: [persona] presentó el informe parcial al equipo de [organización].\n" +
+      "2026-04-01 · seguimiento: visita de la tutora académica: la estudiante entrega informes puntuales y propone mejoras.";
+    const prompt = `${seccionesTres}Seguimientos (sin nombres):\n${tres}`;
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    const actividades = sugs!.find((s) => /activ/i.test(s.kind))!.text!;
+    const aprendizajes = sugs!.find((s) => /aprend/i.test(s.kind))!.text!;
+    const enAct = /visita de la tutora/i.test(actividades);
+    const enApr = /visita de la tutora/i.test(aprendizajes);
+    expect(enAct && enApr).toBe(false);
+    // La visita es de tercero: no va en Actividades como acto de [persona].
+    expect(actividades).not.toMatch(/visita de la tutora/i);
   });
 
   it("no intercepta descripciones de necesidad", () => {

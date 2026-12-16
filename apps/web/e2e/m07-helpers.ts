@@ -23,6 +23,9 @@ const ETIQUETAS: Record<string, string> = {
   "carrera-b2": "Agronomía",
 };
 
+/** Contador por proceso: evita colisión cuando dos specs llaman en el mismo segundo. */
+let _marcaSeq = 0;
+
 export const marca = (que: string) => {
   const clave = que.replace(/-b\d+$/, (m) => m); // conserva -b2 etc. si está en mapa
   const base =
@@ -37,14 +40,10 @@ export const marca = (que: string) => {
           : que.startsWith("tpl")
             ? "Plantilla de informe"
             : que.replace(/-/g, " "));
-  // Sufijo legible (hora), no un hash tipo «f0w82» ni VTQA-…
-  const hora = new Date().toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
-  return `${base} (${hora})`;
+  // Sufijo único: ms + secuencia (hora sola colisionaba entre specs en paralelo).
+  _marcaSeq += 1;
+  const uniq = `${Date.now().toString(36)}-${_marcaSeq.toString(36)}`;
+  return `${base} (${uniq})`;
 };
 
 export async function abrirPracticas(page: Page) {
