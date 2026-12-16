@@ -35,10 +35,28 @@ const CAP = "b1360000-0000-4000-8000-00000000b512";
 const CAND = "b1360000-0000-4000-8000-00000000b513";
 const INV = "b1360000-0000-4000-8000-00000000b514";
 
+/** Misma base que la suite (vt en local; vt_ci en la puerta). */
+const baseDePruebas = (): string => {
+  const url = process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL || "";
+  const m = url.match(/\/([^/?]+)(?:\?|$)/);
+  return m?.[1] || "vt";
+};
+
 const sqlComoPostgres = (sql: string) => {
   execFileSync(
     "docker",
-    ["exec", "-i", "vt_postgres", "psql", "-U", "postgres", "-d", "vt", "-v", "ON_ERROR_STOP=1"],
+    [
+      "exec",
+      "-i",
+      "vt_postgres",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      baseDePruebas(),
+      "-v",
+      "ON_ERROR_STOP=1",
+    ],
     { input: sql, encoding: "utf8" },
   );
 };
@@ -101,7 +119,10 @@ describe("M07 B5: puente invitada, proyecto colaborativo y D25", () => {
         'Desafío B5 HTTP', 'objetivo suficiente para HTTP B5',
         'alcance de prueba B5 HTTP', 'published', 'ecosystem',
         '${MARIA_VT_IDENTITY}', now(), now(), now(), 1)
-      ON CONFLICT (id) DO NOTHING;
+      ON CONFLICT (id) DO UPDATE SET
+        status = EXCLUDED.status,
+        visibility = EXCLUDED.visibility,
+        sent_to_matching_at = EXCLUDED.sent_to_matching_at;
       INSERT INTO capability (
         id, organization_id, subject_type, title, validation_status, visibility, created_by)
       VALUES (
@@ -115,7 +136,7 @@ describe("M07 B5: puente invitada, proyecto colaborativo y D25", () => {
         '${CAND}', '${ORG_AGRICOLA_LAS_VEGAS}', '${CHAL}', '${CAP}', 'manual',
         'Fundamento suficiente shortlist B5 HTTP.',
         'en_shortlist', '${MARIA_VT_IDENTITY}', now(), true, '${MARIA_VT_IDENTITY}')
-      ON CONFLICT (id) DO NOTHING;
+      ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, desafio_en_matching = true;
       INSERT INTO collaboration_invitation (
         id, organization_id, candidate_id, candidate_invitable, status,
         sent_by, sent_at, expires_at, invited_organization_id, challenge_id, capability_id)
@@ -123,7 +144,11 @@ describe("M07 B5: puente invitada, proyecto colaborativo y D25", () => {
         '${INV}', '${ORG_AGRICOLA_LAS_VEGAS}', '${CAND}', true, 'enviada',
         '${RODRIGO_VT_IDENTITY}', now(), now() + interval '30 days',
         '${ORG_UNACH}', '${CHAL}', '${CAP}')
-      ON CONFLICT (id) DO NOTHING;
+      ON CONFLICT (id) DO UPDATE SET
+        status = 'enviada',
+        expires_at = now() + interval '30 days',
+        invited_organization_id = EXCLUDED.invited_organization_id,
+        challenge_id = EXCLUDED.challenge_id;
     `);
   }, 90_000);
 
