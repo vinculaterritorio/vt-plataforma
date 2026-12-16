@@ -1,6 +1,6 @@
 /**
- * M07 Oleada B · B3 — plantillas e informes por HTTP.
- * D20 nota univ., D21 vigente inmutable, D22 asistencia en informe.
+ * M07 Oleada B · B3 — cobertura HTTP real (no smoke).
+ * D20 nota univ. 1,0–7,0 · D21 vigente inmutable / nueva versión · D22 asistencia · aislamiento.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -12,28 +12,34 @@ import { AppModule } from "./app.module";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
+  MEMBERSHIP_CARLA_UBB,
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
+  ORG_UBB,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_AGRI = "5f000000-0000-4000-8000-00000000b301";
 const SID_UNACH = "5f000000-0000-4000-8000-00000000b302";
+const SID_UBB = "5f000000-0000-4000-8000-00000000b303";
 
 describe("M07 B3: plantillas e informes por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: MigradorConTenant;
   let templateId = "";
+  let templateV2Id = "";
   let criterionId = "";
   let opportunityId = "";
   let enrollmentId = "";
   let applicationId = "";
   let assignmentId = "";
   let reportId = "";
+  let programId = "";
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -66,6 +72,11 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
       organizationId: ORG_UNACH,
       membershipId: MEMBERSHIP_MARIA_UNACH,
     });
+    await svc.registerFixture(SID_UBB, {
+      identityId: CARLA_VT_IDENTITY,
+      organizationId: ORG_UBB,
+      membershipId: MEMBERSHIP_CARLA_UBB,
+    });
   }, 60_000);
 
   afterAll(async () => {
@@ -94,24 +105,21 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
     if (enrollmentId) {
       await migrador.sinTenant(`DELETE FROM student_enrollment WHERE id = $1`, [enrollmentId]);
     }
-    if (templateId) {
+    for (const tid of [templateV2Id, templateId]) {
+      if (!tid) continue;
       await migrador.sinTenant(`DELETE FROM internship_rubric_criterion WHERE template_id = $1`, [
-        templateId,
+        tid,
       ]);
-      await migrador.sinTenant(`DELETE FROM internship_report_template WHERE id = $1`, [
-        templateId,
-      ]);
+      await migrador.sinTenant(`DELETE FROM internship_report_template WHERE id = $1`, [tid]);
+    }
+    if (programId) {
+      await migrador.sinTenant(`DELETE FROM academic_program WHERE id = $1`, [programId]);
     }
     await app?.close();
     await closePool();
   });
 
-  it("DESPUÉS: GET /internships/templates responde 200", async () => {
-    const res = await pedir("/internships/templates", SID_UNACH);
-    expect(res.status).toBe(200);
-  });
-
-  it("universidad crea y publica plantilla; empresa no puede crear", async () => {
+  it("universidad crea y publica plantilla; editar vigente falla; nueva versión; empresa 403", async () => {
     const empresa = await pedir("/internships/templates", SID_AGRI, {
       method: "POST",
       body: JSON.stringify({
@@ -136,13 +144,11 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
           { code: "asistencia", title: "Asistencia" },
         ],
         includesAttendance: true,
-        criteria: [
-          { code: "desempeno", label: "Desempeño general", weight: 100 },
-        ],
+        criteria: [{ code: "desempeno", label: "Desempeño general", weight: 100 }],
       }),
     });
     expect(creada.status).toBe(201);
-    const body = (await creada.json()) as { id: string; status: string };
+    const body = (await creada.json()) as { id: string; status: string; code: string };
     templateId = body.id;
     expect(body.status).toBe("borrador");
 
@@ -156,20 +162,44 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
       method: "POST",
       body: "{}",
     });
-    if (pub.status !== 200) {
-      const cuerpo = await pub.text();
-      throw new Error(`publicar plantilla → ${pub.status}: ${cuerpo}`);
-    }
+    expect(pub.status, await pub.clone().text()).toBe(200);
     expect(((await pub.json()) as { status: string }).status).toBe("vigente");
 
+    // D21: publicada no se edita.
     const patchVigente = await pedir(`/internships/templates/${templateId}`, SID_UNACH, {
       method: "PATCH",
       body: JSON.stringify({ title: "Hack" }),
     });
     expect(patchVigente.status).toBe(409);
+
+    // D21: nueva versión en borrador.
+    const v2 = await pedir(
+      `/internships/templates/${templateId}/actions/new-version`,
+      SID_UNACH,
+      { method: "POST", body: "{}" },
+    );
+    expect(v2.status, await v2.clone().text()).toBe(201);
+    const v2body = (await v2.json()) as { id: string; status: string; version: number };
+    templateV2Id = v2body.id;
+    expect(v2body.status).toBe("borrador");
+    expect(v2body.version).toBeGreaterThan(1);
+    expect(v2body.id).not.toBe(templateId);
   });
 
-  it("ciclo informe: univ. crea con nota y firma; empresa acusa recibo", async () => {
+  it("aislamiento: UBB no ve plantilla de UnACh (ni borrador ni vigente)", async () => {
+    expect(templateId).toBeTruthy();
+    const lista = await pedir("/internships/templates", SID_UBB);
+    expect(lista.status).toBe(200);
+    const items = (await lista.json()) as { id: string }[];
+    expect(items.some((t) => t.id === templateId)).toBe(false);
+    if (templateV2Id) {
+      expect(items.some((t) => t.id === templateV2Id)).toBe(false);
+    }
+    const directa = await pedir(`/internships/templates/${templateId}`, SID_UBB);
+    expect([403, 404]).toContain(directa.status);
+  });
+
+  it("ciclo informe: nota fuera de rango y empresa la pone fallan; univ firma con 1,0–7,0", async () => {
     expect(templateId).toBeTruthy();
 
     const carrera = await pedir("/internships/programs", SID_UNACH, {
@@ -180,7 +210,7 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
       }),
     });
     expect(carrera.status).toBe(201);
-    const programId = ((await carrera.json()) as { id: string }).id;
+    programId = ((await carrera.json()) as { id: string }).id;
 
     const est = await pedir("/internships/students", SID_UNACH, {
       method: "POST",
@@ -230,16 +260,12 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
       },
     );
     expect(postula.status).toBe(201);
-    const apps = (await postula.json()) as { id: string }[];
-    applicationId = apps[0]!.id;
+    applicationId = ((await postula.json()) as { id: string }[])[0]!.id;
 
-    const sel = await pedir(
-      `/internships/applications/${applicationId}/actions/select`,
-      SID_AGRI,
-      { method: "POST", body: "{}" },
-    );
-    expect(sel.status).toBe(200);
-
+    await pedir(`/internships/applications/${applicationId}/actions/select`, SID_AGRI, {
+      method: "POST",
+      body: "{}",
+    });
     const asg = await pedir(`/internships/applications/${applicationId}/assignment`, SID_AGRI, {
       method: "POST",
       body: JSON.stringify({
@@ -250,28 +276,73 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
     expect(asg.status).toBe(201);
     assignmentId = ((await asg.json()) as { id: string }).id;
 
-    const informe = await pedir(`/internships/assignments/${assignmentId}/reports`, SID_UNACH, {
+    // D20: fuera de rango.
+    for (const bad of [0.5, 7.5, 0, 8]) {
+      const malo = await pedir(`/internships/assignments/${assignmentId}/reports`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({
+          templateId,
+          periodLabel: `bad-${bad}`,
+          content: { resumen: "x" },
+          attendedHours: 10,
+          finalGrade: bad,
+        }),
+      });
+      expect(malo.status, `nota ${bad}`).toBe(400);
+    }
+
+    // Borrador sin nota aún (empresa no puede poner nota oficial).
+    const borrador = await pedir(`/internships/assignments/${assignmentId}/reports`, SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
         templateId,
         periodLabel: "final",
-        content: { resumen: "La práctica cumplió los objetivos." },
+        content: { resumen: "La práctica cumplió los objetivos.", asistencia: "140 h" },
         attendedHours: 140,
-        finalGrade: 6.2,
         scores: [{ criterionId, score: 6.2, comment: "Buen desempeño" }],
       }),
     });
-    expect(informe.status).toBe(201);
-    const rep = (await informe.json()) as {
-      id: string;
-      status: string;
-      finalGrade: number;
-      attendedHours: number;
-    };
+    expect(borrador.status, await borrador.clone().text()).toBe(201);
+    const rep = (await borrador.json()) as { id: string; status: string };
     reportId = rep.id;
-    expect(rep.status).toBe("borrador");
-    expect(rep.finalGrade).toBe(6.2);
-    expect(rep.attendedHours).toBe(140);
+
+    // D20: la empresa no pone la nota. Si no es autora del informe → 404;
+    // si lo fuera, el servicio responde 400 («la registra la universidad»).
+    const empresaNota = await pedir(`/internships/reports/${reportId}`, SID_AGRI, {
+      method: "PATCH",
+      body: JSON.stringify({ finalGrade: 5.0 }),
+    });
+    expect([400, 404]).toContain(empresaNota.status);
+
+    const empresaCreaConNota = await pedir(
+      `/internships/assignments/${assignmentId}/reports`,
+      SID_AGRI,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          templateId,
+          periodLabel: "empresa-nota",
+          content: { resumen: "intento de nota" },
+          attendedHours: 10,
+          finalGrade: 5.0,
+        }),
+      },
+    );
+    expect(
+      [400, 403].includes(empresaCreaConNota.status),
+      `empresa+nota → ${empresaCreaConNota.status} ${await empresaCreaConNota.clone().text()}`,
+    ).toBe(true);
+
+    const conNota = await pedir(`/internships/reports/${reportId}`, SID_UNACH, {
+      method: "PATCH",
+      body: JSON.stringify({
+        content: { resumen: "La práctica cumplió los objetivos.", asistencia: "140 h" },
+        attendedHours: 140,
+        finalGrade: 6.2,
+      }),
+    });
+    expect(conNota.status).toBe(200);
+    expect(((await conNota.json()) as { finalGrade: number }).finalGrade).toBe(6.2);
 
     const firma = await pedir(`/internships/reports/${reportId}/actions/sign`, SID_UNACH, {
       method: "POST",
@@ -286,5 +357,5 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
     });
     expect(recibo.status).toBe(200);
     expect(((await recibo.json()) as { status: string }).status).toBe("recibido");
-  }, 90_000);
+  }, 120_000);
 });

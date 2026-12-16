@@ -1,6 +1,6 @@
 /**
- * M07 Oleada B · B4 — borrador de informe con IA (D23).
- * Mock en suites; nunca nota ni firma desde el modelo.
+ * M07 Oleada B · B4 — cobertura HTTP real (D23).
+ * Mock; sin nombres en el contexto al modelo; nunca nota/firma; 503 sin proveedor.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -19,6 +19,10 @@ import {
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import { reiniciarAsistente } from "./modules/ai";
+import {
+  sinIdentidades,
+  ultimoContextoAlModeloEnPrueba,
+} from "./modules/internships/informes-ia.service";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_AGRI = "5f000000-0000-4000-8000-00000000b401";
@@ -46,9 +50,9 @@ describe("M07 B4: borrador de informe con IA", () => {
     });
 
   beforeAll(async () => {
-    // Limpia un fallo de configuración cacheado si una corrida previa intentó
-    // mock con NODE_ENV≠test (p. ej. shell con `.env` exportado).
     process.env.VT_ARNES_DE_PRUEBAS = "true";
+    process.env.AI_PROVIDER = "mock";
+    delete process.env.AI_KILL_SWITCH;
     reiniciarAsistente();
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -73,6 +77,8 @@ describe("M07 B4: borrador de informe con IA", () => {
   }, 60_000);
 
   afterAll(async () => {
+    delete process.env.AI_KILL_SWITCH;
+    reiniciarAsistente();
     if (reportId) {
       await migrador.sinTenant(`DELETE FROM internship_report WHERE id = $1`, [reportId]);
     }
@@ -111,7 +117,16 @@ describe("M07 B4: borrador de informe con IA", () => {
     await closePool();
   });
 
-  it("propone borrador con mock; no pone nota ni firma; exige revisión humana", async () => {
+  it("sinIdentidades quita persona y organización del texto", () => {
+    const limpio = sinIdentidades(
+      "María González de UnACh avanzó con Agrícola Las Vegas en el laboratorio.",
+    );
+    expect(limpio).not.toMatch(/María González/i);
+    expect(limpio).not.toMatch(/UnACh/i);
+    expect(limpio).toMatch(/\[persona\]|\[organización\]/i);
+  });
+
+  async function prepararAsignacionConSeguimiento(nombreEnSeguimiento: string) {
     const tpl = await pedir("/internships/templates", SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
@@ -201,9 +216,19 @@ describe("M07 B4: borrador de informe con IA", () => {
       body: JSON.stringify({
         occurredOn: new Date().toISOString().slice(0, 10),
         kind: "seguimiento",
-        summary: "Se observó avance en el plan de trabajo del laboratorio.",
+        summary: nombreEnSeguimiento,
       }),
     });
+  }
+
+  it("propone borrador con mock; sin nombres en el payload; nunca nota ni firma; exige revisión", async () => {
+    process.env.AI_PROVIDER = "mock";
+    delete process.env.AI_KILL_SWITCH;
+    reiniciarAsistente();
+
+    await prepararAsignacionConSeguimiento(
+      "María González de UnACh avanzó el plan de trabajo con Agrícola.",
+    );
 
     const draft = await pedir(
       `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
@@ -213,7 +238,7 @@ describe("M07 B4: borrador de informe con IA", () => {
         body: JSON.stringify({ templateId }),
       },
     );
-    expect(draft.status).toBe(200);
+    expect(draft.status, await draft.clone().text()).toBe(200);
     const body = (await draft.json()) as {
       report: {
         id: string;
@@ -238,7 +263,12 @@ describe("M07 B4: borrador de informe con IA", () => {
     expect(body.aviso.toLowerCase()).toMatch(/rev[ií]s/);
     expect(body.provider).toBe("mock");
 
-    // Firmar sin revisar → 409 (CHECK / servicio).
+    const ctxModelo = ultimoContextoAlModeloEnPrueba();
+    expect(ctxModelo, "debe haberse capturado el contexto al modelo").toBeTruthy();
+    expect(ctxModelo!).not.toMatch(/María González/i);
+    expect(ctxModelo!).not.toMatch(/\bUnACh\b/i);
+    expect(ctxModelo!).toMatch(/\[persona\]|\[organización\]|Seguimientos \(sin nombres\)/);
+
     const firmaSinRevision = await pedir(
       `/internships/reports/${reportId}/actions/sign`,
       SID_UNACH,
@@ -246,7 +276,6 @@ describe("M07 B4: borrador de informe con IA", () => {
     );
     expect([400, 409]).toContain(firmaSinRevision.status);
 
-    // Revisar (PATCH marca human_reviewed) + nota + firmar.
     const edit = await pedir(`/internships/reports/${reportId}`, SID_UNACH, {
       method: "PATCH",
       body: JSON.stringify({
@@ -265,4 +294,34 @@ describe("M07 B4: borrador de informe con IA", () => {
     expect(firma.status).toBe(200);
     expect(((await firma.json()) as { status: string }).status).toBe("firmado");
   }, 120_000);
+
+  it("sin proveedor / kill switch → 503 VT_AI_PROVIDER_UNAVAILABLE", async () => {
+    // Nueva asignación mínima reutilizando plantilla si existe, o crea otra.
+    if (!templateId || !assignmentId) {
+      process.env.AI_PROVIDER = "mock";
+      delete process.env.AI_KILL_SWITCH;
+      reiniciarAsistente();
+      await prepararAsignacionConSeguimiento("Avance sin nombres propios en este caso.");
+    }
+
+    process.env.AI_KILL_SWITCH = "true";
+    reiniciarAsistente();
+    try {
+      const caido = await pedir(
+        `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
+        SID_UNACH,
+        {
+          method: "POST",
+          body: JSON.stringify({ templateId }),
+        },
+      );
+      expect(caido.status).toBe(503);
+      const err = (await caido.json()) as { error?: { code?: string } };
+      expect(err.error?.code).toBe("VT_AI_PROVIDER_UNAVAILABLE");
+    } finally {
+      delete process.env.AI_KILL_SWITCH;
+      process.env.AI_PROVIDER = "mock";
+      reiniciarAsistente();
+    }
+  }, 90_000);
 });

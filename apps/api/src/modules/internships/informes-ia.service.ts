@@ -29,11 +29,15 @@ const noEncontrado = (q: string): never => {
 };
 
 /** Quita posibles nombres propios gruesos y deja sólo el texto operativo. */
-const sinIdentidades = (texto: string): string =>
+export const sinIdentidades = (texto: string): string =>
   texto
     .replace(/\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)+/g, "[persona]")
     .replace(/\b(UnACh|UBB|Agr[ií]cola|Universidad|Empresa)\b/gi, "[organización]")
     .trim();
+
+/** Última descripción enviada al modelo (sólo suites: VT_ARNES_DE_PRUEBAS). */
+let ultimoContextoAlModelo: string | null = null;
+export const ultimoContextoAlModeloEnPrueba = (): string | null => ultimoContextoAlModelo;
 
 export type BorradorPorSeccion = {
   code: string;
@@ -144,10 +148,14 @@ export const proponerBorradorInforme = async (
     let resultado;
     try {
       asistente = obtenerAsistentePara(agente);
+      const description =
+        `Secciones pedidas:\n${titulos}\n\nSeguimientos (sin nombres):\n${resumenSeguimientos}`;
+      if (process.env.VT_ARNES_DE_PRUEBAS === "true" || process.env.NODE_ENV === "test") {
+        ultimoContextoAlModelo = description;
+      }
       resultado = await asistente.estructurar({
         title: "Informe de práctica",
-        description:
-          `Secciones pedidas:\n${titulos}\n\nSeguimientos (sin nombres):\n${resumenSeguimientos}`,
+        description,
         territory: null,
         userId: ctx.identityId,
       });
