@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /workspace/apps/web
+
+ ✓ src/components/InternshipsList.test.tsx (17 tests) 454ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  18:31:10
+   Duration  1.48s (transform 303ms, setup 79ms, collect 491ms, tests 454ms, environment 279ms, prepare 49ms)
+

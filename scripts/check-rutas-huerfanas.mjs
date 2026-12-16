@@ -139,8 +139,8 @@ export const SIN_PANTALLA = new Map([
    * `firmarDefinicion` desde admin/indicadores. La declaración «el front no la
    * llama» había quedado vieja y ponía el control en rojo.
    */
-  // M09 prácticas — asignaciones/checkpoints/cierre ya los llama InternshipsList
-  // (Oleada A / B). No van en SIN_PANTALLA.
+  // M07 prácticas: Oleada A cableó asignación, checkpoints y cierre en
+  // InternshipsList — ya no van en SIN_PANTALLA.
   // Oleada B B1: edición/cierre de cupo y áreas disciplinares aún sin UI.
   ["PATCH /internships/programs/:id", "Oleada B B1 · editar carrera: API lista; la pestaña Oferta aún no edita in-place"],
   ["PATCH /internships/supply/:id", "Oleada B B1 · editar cupo en borrador: API lista; la UI publica al crear"],

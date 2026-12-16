@@ -1,0 +1,122 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000031
+(1 row)
+
+                 org                  
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+COMMIT
+=== COMO PARTICIPANTE vt_app_runtime (Agricola) ===
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000032
+(1 row)
+
+     q     | n 
+-----------+---
+ A_project | 0
+(1 row)
+
+        q        | n 
+-----------------+---
+ B_po_by_project | 0
+(1 row)
+
+      q      | n 
+-------------+---
+ C_po_by_org | 0
+(1 row)
+
+          q           | n 
+----------------------+---
+ D_predicado_servicio | 0
+(1 row)
+
+     q     | n 
+-----------+---
+ E_solo_po | 0
+(1 row)
+
+       q        |   n   
+----------------+-------
+ F_vt_coejecuta | false
+(1 row)
+
+COMMIT
+=== CONTROL DUEÑA UnACh app_runtime ===
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+         q         | n 
+-------------------+---
+ CONTROL_predicado | 1
+(1 row)
+
+     q      | n 
+------------+---
+ CONTROL_po | 1
+(1 row)
+
+          q           |  n   
+----------------------+------
+ CONTROL_vt_coejecuta | true
+(1 row)
+
+COMMIT
+=== CONTROL migrador FORCE RLS como participante ===
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+      q      | n 
+-------------+---
+ MIG_project | 0
+(1 row)
+
+   q    | n 
+--------+---
+ MIG_po | 0
+(1 row)
+
+       q       | n 
+---------------+---
+ MIG_predicado | 0
+(1 row)
+
+COMMIT
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+DELETE 1
+DELETE 1
+COMMIT

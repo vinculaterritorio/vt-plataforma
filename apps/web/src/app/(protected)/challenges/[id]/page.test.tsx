@@ -120,6 +120,9 @@ vi.mock('@/services/documents', () => ({
  * cuelga, no lo que la sección pinta —eso ya lo mide
  * SubjectFundingPrescreens.test.tsx contra el servicio de verdad—.
  */
+vi.mock('@/components/SubjectInternships', () => ({
+  SubjectInternships: () => <div data-testid="practicas-asociadas">Prácticas asociadas</div>,
+}));
 vi.mock('@/components/SubjectFundingPrescreens', () => ({
   SubjectFundingPrescreens: ({
     subjectType,

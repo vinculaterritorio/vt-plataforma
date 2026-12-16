@@ -1,0 +1,1205 @@
+════ Suite de navegador (puertos y base propios) ════
+  web  : http://localhost:3100
+  API  : http://localhost:3101 · OIDC simulado en 9190
+  base : postgresql://vt_app:***@127.0.0.1:55432/vt_e2e
+  El stack de uso (vt_api, vt_web, 3000/3001) no se detiene ni se toca.
+
+! arbol-al-dia: aviso: HEAD va 1 commit(s) detrás de origin/main (470e6e15), sin ficheros de reglas cambiados
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 0% (tope 85%)
+
+entorno (e2e): LISTO
+
+▸ base vt_e2e: se borra y se reconstruye desde db/migrations
+    114 migraciones aplicadas, con recibo
+    sembrada: 79 tablas, 114 recibos
+
+[WebServer] (node:180604) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
+[WebServer] [build] esta imagen NO declara de qué commit salió. Se construyó sin `--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. Ver scripts/desplegar-api.sh.
+[WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+[WebServer] 
+[WebServer]   To migrate automatically, run:
+[WebServer]   npx @next/codemod@canary middleware-to-proxy .
+[WebServer] 
+[WebServer]   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+Running 348 tests using 1 worker
+
+(node:180770) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓    1 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /mi-trabajo no empeora (3.7s)
+  ✓    2 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /needs no empeora (1.9s)
+  ✓    3 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /needs/new no empeora (1.9s)
+  ✓    4 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /challenges no empeora (1.9s)
+  ✓    5 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /capabilities no empeora (1.9s)
+  ✓    6 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /capabilities/new no empeora (1.9s)
+  ✓    7 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /projects no empeora (1.9s)
+  ✓    8 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /projects/new no empeora (1.7s)
+  ✓    9 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /agreements no empeora (2.0s)
+  ✓   10 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /internships no empeora (2.0s)
+  ✓   11 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /training no empeora (2.0s)
+  ✓   12 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /knowledge no empeora (1.9s)
+  ✓   13 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /funding no empeora (1.9s)
+  ✓   14 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /indicators no empeora (2.1s)
+  ✓   15 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /organizations no empeora (1.9s)
+  ✓   16 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /admin no empeora (1.8s)
+  ✓   17 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /memberships no empeora (1.9s)
+  ✓   18 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /units no empeora (1.8s)
+  ✓   19 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /cuenta no empeora (1.9s)
+  ✓   20 [chromium] › e2e/accesibilidad.spec.ts:129:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /admin/seguridad no empeora (1.8s)
+  ✓   21 [chromium] › e2e/accesibilidad.spec.ts:175:7 › accesibilidad · WCAG 2.2 AA sobre la página armada › /capabilities/[id]/editar no empeora (2.7s)
+  ✓   22 [chromium] › e2e/accesibilidad.spec.ts:214:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /login?reason=cerrada no empeora (1.5s)
+  ✓   23 [chromium] › e2e/accesibilidad.spec.ts:214:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /login?reason=VT_AUTH_NO_MEMBERSHIP no empeora (1.2s)
+  ✓   24 [chromium] › e2e/accesibilidad.spec.ts:244:7 › accesibilidad · lo que axe no puede ver solo › cada pantalla tiene exactamente un h1 (9.4s)
+  ✓   25 [chromium] › e2e/accesibilidad.spec.ts:261:7 › accesibilidad · lo que axe no puede ver solo › se llega al contenido con el teclado, sin pasar por toda la navegación (1.4s)
+  ✓   26 [chromium] › e2e/accesibilidad.spec.ts:296:7 › accesibilidad · lo que axe no puede ver solo › el foco se ve dónde está (1.3s)
+  ✓   27 [chromium] › e2e/accesibilidad.spec.ts:322:7 › accesibilidad · lo que axe no puede ver solo › el filtro por estado se usa con teclado y dice cuál manda (SegmentedFilter, #126) (1.4s)
+  ✓   28 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /mi-trabajo cabe y se puede tocar (1.6s)
+  ✓   29 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /needs cabe y se puede tocar (1.6s)
+  ✓   30 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /needs/new cabe y se puede tocar (1.6s)
+  ✓   31 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /challenges cabe y se puede tocar (1.6s)
+  ✓   32 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /capabilities cabe y se puede tocar (1.6s)
+  ✓   33 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /capabilities/new cabe y se puede tocar (1.6s)
+  ✓   34 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /projects cabe y se puede tocar (1.6s)
+  ✓   35 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /projects/new cabe y se puede tocar (1.5s)
+  ✓   36 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /agreements cabe y se puede tocar (1.6s)
+  ✓   37 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /internships cabe y se puede tocar (1.6s)
+  ✓   38 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /training cabe y se puede tocar (1.6s)
+  ✓   39 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /knowledge cabe y se puede tocar (1.6s)
+  ✓   40 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /funding cabe y se puede tocar (1.6s)
+  ✓   41 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /indicators cabe y se puede tocar (1.8s)
+  ✓   42 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /organizations cabe y se puede tocar (1.6s)
+  ✓   43 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /admin cabe y se puede tocar (1.5s)
+  ✓   44 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /memberships cabe y se puede tocar (1.6s)
+  ✓   45 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /units cabe y se puede tocar (1.5s)
+  ✓   46 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /cuenta cabe y se puede tocar (1.6s)
+  ✓   47 [chromium] › e2e/accesibilidad.spec.ts:373:9 › accesibilidad · en un teléfono › /admin/seguridad cabe y se puede tocar (1.5s)
+  ✓   48 [chromium] › e2e/admin-memberships.spec.ts:86:7 › /admin/memberships · la administración de la plataforma, con membresía en la organización › ve la tabla con sus columnas, los dos estados, la fecha y la columna de acciones (3.7s)
+  ✓   49 [chromium] › e2e/admin-memberships.spec.ts:118:7 › /admin/memberships · la administración de la plataforma, con membresía en la organización › agrega una membresía: busca a la persona, confirma, y la base la tiene activa (2.5s)
+  ✓   50 [chromium] › e2e/admin-memberships.spec.ts:149:7 › /admin/memberships · la administración de la plataforma, con membresía en la organización › revoca tras confirmar, el diálogo dice quién puede reactivar, y la base la tiene revocada (1.6s)
+  ✓   51 [chromium] › e2e/admin-memberships.spec.ts:179:7 › /admin/memberships · la administración de la plataforma, con membresía en la organización › reactiva una revocada, y la base la tiene activa (1.5s)
+  ✓   52 [chromium] › e2e/admin-memberships.spec.ts:192:7 › /admin/memberships · la administración de la plataforma, con membresía en la organización › por teclado: se llega a «Agregar membresía», Enter abre y Escape devuelve el foco (1.8s)
+  ✓   53 [chromium] › e2e/admin-memberships.spec.ts:222:7 › /admin/memberships · la administración de la plataforma, con membresía en la organización › a 390 px la tabla y el botón siguen a la vista, y nada desborda (1.4s)
+  ✓   54 [chromium] › e2e/admin-memberships.spec.ts:238:7 › /admin/memberships · la administración de la plataforma, con membresía en la organización › si la lista no se puede leer, lo dice y ofrece reintentar; no pinta «no hay membresías» (1.3s)
+  ✓   55 [chromium] › e2e/admin-memberships.spec.ts:262:7 › /admin/memberships · la administración de la plataforma, con membresía en la organización › sin contexto no administra nada: la pantalla pide elegir uno y el API responde 403 (1.7s)
+  ✓   56 [chromium] › e2e/admin-memberships.spec.ts:286:7 › /admin/memberships · la gestora de la misma organización: sólo lectura › María ve la misma lista, sin columna de acciones ni un solo control, y la pantalla dice quién administra (1.5s)
+  ✓   57 [chromium] › e2e/admin-memberships.spec.ts:313:7 › /admin/memberships · la gestora de la misma organización: sólo lectura › y el servidor está de acuerdo: agregar, revocar y reactivar le responden 403 y la base no cambia (2.9s)
+  ✓   58 [chromium] › e2e/admin-memberships.spec.ts:363:7 › /admin/memberships · la gestora de la misma organización: sólo lectura › la gestora regional de la Secretaría Técnica tampoco administra las de la suya (1.3s)
+  ✓   59 [chromium] › e2e/admin-memberships.spec.ts:379:7 › /admin/memberships · quien no puede ni verlas › sin sesión, la pantalla manda a entrar (995ms)
+  ✓   60 [chromium] › e2e/admin-memberships.spec.ts:384:7 › /admin/memberships · quien no puede ni verlas › Rodrigo, representante empresarial: «Acceso denegado», con quién las ve y quién las administra (1.4s)
+  ✓   61 [chromium] › e2e/admin-users-ancho.spec.ts:65:7 › #230 · a 1440 px la tabla cabe: nada desborda y «Acciones» está a la vista (1.5s)
+  ✓   62 [chromium] › e2e/admin-users-ancho.spec.ts:65:7 › #230 · a 1024 px la tabla cabe: nada desborda y «Acciones» está a la vista (1.2s)
+  ✓   63 [chromium] › e2e/admin-users-ancho.spec.ts:108:7 › #289 · a 1440 px el rol plegado se lee y el nombre conserva su suelo (1.1s)
+  ✓   64 [chromium] › e2e/admin-users-ancho.spec.ts:108:7 › #289 · a 1024 px el rol plegado se lee y el nombre conserva su suelo (1.1s)
+  ✓   65 [chromium] › e2e/admin-users-ancho.spec.ts:152:5 › #289 · con «Ver completa» abierto, pasar de 1024 a 390 px no manda el foco a body (1.3s)
+  ✓   66 [chromium] › e2e/admin-users-ancho.spec.ts:193:5 › #230 · a 390 px el nombre de la organización se lee (ancho > 0) y no hay desborde (1.1s)
+  ✓   67 [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · convenios · «Terminar»: con la lista larga, la alerta queda a la vista y con el foco (1440) (1.4s)
+  ✘   68 [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · prácticas · «Descartar»: con la lista larga, la alerta queda a la vista y con el foco (1440) (30.1s)
+(node:184532) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [browser] Error de ruta: Cannot read properties of undefined (reading 'length')  
+[WebServer]     at ErrorDeRuta.useEffect (src/app/error.tsx:29:13)
+[WebServer]   27 |   useEffect(() => {
+[WebServer]   28 |     // A la consola, no a la pantalla.
+[WebServer] > 29 |     console.error('Error de ruta:', error.message, error.digest ?? '');
+[WebServer]      |             ^
+[WebServer]   30 |   }, [error]);
+[WebServer]   31 |
+[WebServer]   32 |   return ( (src/app/error.tsx:29:13)
+[WebServer] [browser] Error de ruta: Cannot read properties of undefined (reading 'length')  
+[WebServer]     at ErrorDeRuta.useEffect (src/app/error.tsx:29:13)
+[WebServer]   27 |   useEffect(() => {
+[WebServer]   28 |     // A la consola, no a la pantalla.
+[WebServer] > 29 |     console.error('Error de ruta:', error.message, error.digest ?? '');
+[WebServer]      |             ^
+[WebServer]   30 |   }, [error]);
+[WebServer]   31 |
+[WebServer]   32 |   return ( (src/app/error.tsx:29:13)
+  ✘   69 [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · matching · «Proponer»: con la lista larga, la alerta queda a la vista y con el foco (1440) (30.1s)
+(node:184679) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   70 [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · convenios · «Terminar»: con la lista larga, la alerta queda a la vista y con el foco (390) (1.6s)
+  ✘   71 [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · prácticas · «Descartar»: con la lista larga, la alerta queda a la vista y con el foco (390) (30.1s)
+(node:184824) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [browser] Error de ruta: Cannot read properties of undefined (reading 'length')  
+[WebServer]     at ErrorDeRuta.useEffect (src/app/error.tsx:29:13)
+[WebServer]   27 |   useEffect(() => {
+[WebServer]   28 |     // A la consola, no a la pantalla.
+[WebServer] > 29 |     console.error('Error de ruta:', error.message, error.digest ?? '');
+[WebServer]      |             ^
+[WebServer]   30 |   }, [error]);
+[WebServer]   31 |
+[WebServer]   32 |   return ( (src/app/error.tsx:29:13)
+[WebServer] [browser] Error de ruta: Cannot read properties of undefined (reading 'length')  
+[WebServer]     at ErrorDeRuta.useEffect (src/app/error.tsx:29:13)
+[WebServer]   27 |   useEffect(() => {
+[WebServer]   28 |     // A la consola, no a la pantalla.
+[WebServer] > 29 |     console.error('Error de ruta:', error.message, error.digest ?? '');
+[WebServer]      |             ^
+[WebServer]   30 |   }, [error]);
+[WebServer]   31 |
+[WebServer]   32 |   return ( (src/app/error.tsx:29:13)
+  ✘   72 [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · matching · «Proponer»: con la lista larga, la alerta queda a la vista y con el foco (390) (30.1s)
+(node:184967) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   73 [chromium] › e2e/apariencia-sin-fogonazo.spec.ts:109:7 › apariencia guardada › con tema oscuro guardado: el atributo llega y la consola queda limpia (3.1s)
+  ✓   74 [chromium] › e2e/apariencia-sin-fogonazo.spec.ts:118:7 › apariencia guardada › con tema claro EXPLÍCITO también: lo que descuadra es el atributo, no su valor (3.0s)
+  ✓   75 [chromium] › e2e/apariencia-sin-fogonazo.spec.ts:130:7 › apariencia guardada › con densidad compacta guardada: el atributo llega y la consola queda limpia (2.8s)
+  ✓   76 [chromium] › e2e/apariencia-sin-fogonazo.spec.ts:139:7 › apariencia guardada › visita nueva sin preferencia: no se inventa ningún atributo (2.9s)
+  ✓   77 [chromium] › e2e/auto-activate-last-context.spec.ts:229:7 › #337 · quien nunca activó un contexto › elige: la aplicación no abre ninguno por ella ni le avisa de nada (1.7s)
+  ✓   78 [chromium] › e2e/auto-activate-last-context.spec.ts:260:9 › #337 · con dos membresías en la misma organización se vuelve a la que se usó › salió como gestora institucional: vuelve como gestora institucional (1.7s)
+  ✓   79 [chromium] › e2e/auto-activate-last-context.spec.ts:260:9 › #337 · con dos membresías en la misma organización se vuelve a la que se usó › salió como representante empresarial: vuelve como representante empresarial (1.7s)
+  ✘   80 [chromium] › e2e/auto-activate-last-context.spec.ts:301:7 › #337 · si la última membresía ya no está vigente no se abre ninguna › revocada la que usó: ni ésa ni la otra de la misma organización; lo dice y deja elegir (7.2s)
+(node:185643) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   81 [chromium] › e2e/auto-activate-last-context.spec.ts:399:7 › #337 · si la última membresía ya no está vigente no se abre ninguna › el aviso se cierra con teclado, la pantalla no elige por nadie y no empeora la accesibilidad (2.5s)
+  ✓   82 [chromium] › e2e/auto-activate-last-context.spec.ts:454:7 › #337 · perder el contexto a mitad de sesión no abre otro por su cuenta › llegó con un contexto, otra sesión suya usó OTRO y le revocan el suyo: avisa, y no la cambia sola (2.1s)
+  ✓   83 [chromium] › e2e/bandeja.spec.ts:41:5 › «Mi trabajo» enseña los pendientes, con su plazo y su siguiente acción (883ms)
+  ✓   84 [chromium] › e2e/bandeja.spec.ts:71:5 › el resumen dice cuántos hay y cuántos van atrasados (860ms)
+  ✓   85 [chromium] › e2e/bandeja.spec.ts:82:5 › «Pendientes» y la lista de abajo se distinguen: no se leen como una contradicción (847ms)
+  ✓   86 [chromium] › e2e/busqueda.spec.ts:37:5 › desde otra pantalla, encuentra un proyecto y lleva a su ficha (2.4s)
+  ✓   87 [chromium] › e2e/busqueda.spec.ts:92:5 › el resultado dice el estado en castellano, no el valor de la base (1.2s)
+  ✓   88 [chromium] › e2e/busqueda.spec.ts:117:5 › «nuble» sin eñe encuentra «Ñuble», que es la región del producto (1.2s)
+  ✓   89 [chromium] › e2e/busqueda.spec.ts:136:5 › se llega y se elige sólo con el teclado (1.4s)
+  ✘   90 [chromium] › e2e/contexto-respuestas-tardias.spec.ts:143:7 › #321 · una respuesta lenta del contexto anterior › /needs: el listado de la universidad llega con la Secretaría activa y su fila no aparece NUNCA (30.0s)
+(node:186696) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   91 [chromium] › e2e/contexto-respuestas-tardias.spec.ts:189:7 › #321 · una respuesta lenta del contexto anterior › el buscador de la barra no ofrece lo que encontró para el contexto anterior (30.1s)
+(node:186845) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   92 [chromium] › e2e/contexto-respuestas-tardias.spec.ts:215:7 › #321 · doble cambio rápido A→B→A › universidad → Secretaría → universidad sin esperar: barra, datos y servidor dicen lo mismo (30.1s)
+(node:186994) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[medición] última usada: representante_empresarial · auto-activada: representante_empresarial · GET /needs: 2 · GET /session: 2
+  ✓   93 [chromium] › e2e/contexto-respuestas-tardias.spec.ts:333:7 › #321 · arranque sin contexto: la sesión se auto-activa en el último (B-04) › /needs: se pide sólo con el contexto ya activo, y no se ve la pantalla de «elige un contexto» (2.1s)
+  ✓   94 [chromium] › e2e/contexto-respuestas-tardias.spec.ts:416:7 › #321 · arranque sin contexto: la sesión se auto-activa en el último (B-04) › lo que la persona escribe mientras la auto-activación está en vuelo no se pierde (2.0s)
+  ✘   95 [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de necesidad deja de enseñarla al activar un contexto que no la ve (30.1s)
+(node:187435) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   96 [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de necesidad vuelve a enseñarla al volver al contexto que sí la ve (30.1s)
+(node:187773) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   97 [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de proyecto deja de enseñarla al activar un contexto que no la ve (30.1s)
+(node:188118) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   98 [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de proyecto vuelve a enseñarla al volver al contexto que sí la ve (30.1s)
+(node:188457) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   99 [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de desafío deja de enseñarla al activar un contexto que no la ve (30.1s)
+(node:188800) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  100 [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de desafío vuelve a enseñarla al volver al contexto que sí la ve (30.1s)
+(node:189146) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  101 [chromium] › e2e/cuenta-y-seguridad.spec.ts:53:7 › la cuenta propia › Rodrigo tiene su cuenta en el menú y no la seguridad de la plataforma (1.5s)
+  ✓  102 [chromium] › e2e/cuenta-y-seguridad.spec.ts:74:7 › la cuenta propia › y si teclea la dirección de Seguridad, no ve la postura: ve de quién es la pantalla (1.3s)
+  ✓  103 [chromium] › e2e/cuenta-y-seguridad.spec.ts:94:7 › la cuenta propia › /cuenta de Rodrigo dice su organización y la ETIQUETA del rol, no el id (1.7s)
+  ✓  104 [chromium] › e2e/cuenta-y-seguridad.spec.ts:147:7 › la cuenta propia › Rodrigo puede llevarse sus datos, y el archivo es suyo (1.6s)
+  ✓  105 [chromium] › e2e/cuenta-y-seguridad.spec.ts:225:7 › la cuenta propia › el ítem activo del menú se anuncia con aria-current, y /cuenta pasa axe (1.6s)
+  ✓  106 [chromium] › e2e/cuenta-y-seguridad.spec.ts:273:7 › la postura de seguridad de la plataforma › Carla ve «Seguridad», el enlace navega y la pantalla trae la postura real (2.6s)
+  ✓  107 [chromium] › e2e/cuenta-y-seguridad.spec.ts:335:7 › la postura de seguridad de la plataforma › el registro de incidentes se LEE en la pantalla, y dice lo que falta decidir (1.6s)
+  ✓  108 [chromium] › e2e/cuenta-y-seguridad.spec.ts:379:7 › la postura de seguridad de la plataforma › nadie ve el segundo factor dado por activo (1.5s)
+  ✓  109 [chromium] › e2e/dialogo.spec.ts:89:7 › el diálogo modal › se abre y el foco entra dentro (1.5s)
+  ✓  110 [chromium] › e2e/dialogo.spec.ts:97:7 › el diálogo modal › el fondo queda inerte: tabulando no se cae en nada del fondo (1.8s)
+  ✓  111 [chromium] › e2e/dialogo.spec.ts:118:7 › el diálogo modal › el fondo queda inerte: un enlace de detrás no navega (1.5s)
+  ✓  112 [chromium] › e2e/dialogo.spec.ts:141:7 › el diálogo modal › Escape cierra (1.5s)
+  ✓  113 [chromium] › e2e/dialogo.spec.ts:147:7 › el diálogo modal › el clic en el fondo cierra (1.5s)
+  ✓  114 [chromium] › e2e/dialogo.spec.ts:154:7 › el diálogo modal › el clic DENTRO no cierra (1.5s)
+  ✓  115 [chromium] › e2e/dialogo.spec.ts:163:7 › el diálogo modal › el botón de cerrar se alcanza con el teclado y cierra (1.5s)
+  ✓  116 [chromium] › e2e/dialogo.spec.ts:171:7 › el diálogo modal › tiene nombre accesible y descripción, y los dos apuntan a algo (1.5s)
+  ✓  117 [chromium] › e2e/dialogo.spec.ts:188:7 › el diálogo modal › axe no encuentra ninguna infracción con el diálogo abierto (1.7s)
+  ✓  118 [chromium] › e2e/dialogo.spec.ts:197:7 › el diálogo modal › al cerrar, el foco vuelve al botón que lo abrió (1.5s)
+  ✓  119 [chromium] › e2e/dialogo.spec.ts:210:5 › la gestora de la organización ve la lista y NO el botón que abre: la pantalla dice quién administra (1.4s)
+  ✓  120 [chromium] › e2e/dialogo.spec.ts:230:5 › quien no puede ni ver las membresías no ve el botón que abre (1.3s)
+  ✓  121 [chromium] › e2e/dialogo.spec.ts:264:5 › y quien SÍ puede desde otro contexto ve el camino, no un callejón (1.4s)
+  ✓  122 [chromium] › e2e/dialogo.spec.ts:413:7 › un diálogo que se desmonta abierto (/admin/users) › «Cancelar» devuelve el foco al botón que lo abrió, no a <body> (1.3s)
+  ✓  123 [chromium] › e2e/dialogo.spec.ts:422:7 › un diálogo que se desmonta abierto (/admin/users) › Escape hace lo mismo (1.2s)
+[foco] /admin/users tras asignar: BUTTON «Añadir organización» · recorrido: SELECT#asignar-org (en el diálogo) → BUTTON «Asignar» (en el diálogo) → BUTTON «Asignando…» (en el diálogo) → BUTTON «Asignar organización» → BUTTON «Añadir organización»
+  ✓  124 [chromium] › e2e/dialogo.spec.ts:442:7 › un diálogo que se desmonta abierto (/admin/users) › «Asignar» con éxito: el foco vuelve a quien abrió (o a main#contenido), nunca a <body> (1.4s)
+[foco] /admin/organizations al dar de alta · recorrido: INPUT#org-legal-name → SELECT#org-kind → BUTTON «Dar de alta organización» → INPUT#org-legal-name → BUTTON «Ir al formulario de alta» → INPUT#org-legal-name → BUTTON «Dar de alta organización» → SELECT#org-kind → BUTTON «Dar de alta organización» → INPUT#org-legal-name
+  ✓  125 [chromium] › e2e/dialogo.spec.ts:634:7 › el botón que guarda (/admin/organizations) › guardando conserva el foco, no envía dos veces y se ve como el deshabilitado (3.4s)
+  ✓  126 [chromium] › e2e/error-y-404.spec.ts:42:7 › la pantalla de «aqui no hay nada» (404) › una direccion que no existe pinta el panel, con sus dos filas (1.5s)
+  ✓  127 [chromium] › e2e/error-y-404.spec.ts:56:7 › la pantalla de «aqui no hay nada» (404) › ofrece una salida, y es un enlace de verdad (1.2s)
+  ✓  128 [chromium] › e2e/error-y-404.spec.ts:66:7 › la pantalla de «aqui no hay nada» (404) › no enseña ni codigo interno, ni correlationId, ni traza (1.2s)
+  ✓  129 [chromium] › e2e/error-y-404.spec.ts:77:7 › la pantalla de «aqui no hay nada» (404) › y no confirma si la cosa existe en otra organizacion (1.2s)
+  ✓  130 [chromium] › e2e/error-y-404.spec.ts:87:7 › la pantalla de «aqui no hay nada» (404) › la hora que se ofrece a soporte es legible y de 24 horas (1.3s)
+  ✓  131 [chromium] › e2e/error-y-404.spec.ts:108:7 › la raiz de la plataforma › sin sesion es un 307 a /login, no el panel de «aqui no hay nada» (317ms)
+  ✓  132 [chromium] › e2e/error-y-404.spec.ts:115:7 › la raiz de la plataforma › con sesion lleva a Mi trabajo (1.4s)
+
+──────── MÉTRICA DE CIERRE VOLUNTARIO ────────
+mediciones            : 15
+acaban en reason=cerrada, 1 pestaña, sin «caducó»: 15/15 (100%)
+vieron reason=expirada en algún momento          : 0
+navegaron a accounts.google                      : 0
+tiempo hasta /login  p50=1691ms  max=1938ms
+  ok  /mi-trabajo                  → /login?reason=cerrada
+  ok  /mi-trabajo (session lenta)  → /login?reason=cerrada
+  ok  /mi-trabajo                  → /login?reason=cerrada
+  ok  /mi-trabajo (session lenta)  → /login?reason=cerrada
+  ok  /mi-trabajo                  → /login?reason=cerrada
+  ok  /needs                       → /login?reason=cerrada
+  ok  /needs (session lenta)       → /login?reason=cerrada
+  ok  /needs                       → /login?reason=cerrada
+  ok  /needs (session lenta)       → /login?reason=cerrada
+  ok  /needs                       → /login?reason=cerrada
+  ok  /cuenta                      → /login?reason=cerrada
+  ok  /cuenta (session lenta)      → /login?reason=cerrada
+  ok  /cuenta                      → /login?reason=cerrada
+  ok  /cuenta (session lenta)      → /login?reason=cerrada
+  ok  /cuenta                      → /login?reason=cerrada
+──────────────────────────────────────────────
+
+  ✓  133 [chromium] › e2e/logout-metricas.spec.ts:33:7 › métrica: cuántas veces el cierre voluntario acaba donde debe › cierre desde varias pantallas, con y sin peticiones en vuelo (49.4s)
+  ✓  134 [chromium] › e2e/logout-vs-expiracion.spec.ts:12:7 › logout voluntario vs expiración › Cerrar sesión: misma pestaña, reason=cerrada, sin expirada ni redirect_to (1.8s)
+  ✓  135 [chromium] › e2e/logout-vs-expiracion.spec.ts:64:7 › logout voluntario vs expiración › sesión expirada (cookie muerta) conserva reason=expirada y redirect_to (1.6s)
+  ✓  136 [chromium] › e2e/logout-vs-expiracion.spec.ts:95:7 › logout voluntario vs expiración › ruta protegida tras logout vuelve a exigir autenticación (3.0s)
+  ✓  137 [chromium] › e2e/logout-vs-expiracion.spec.ts:111:7 › logout voluntario vs expiración › carrera 401 concurrente no pinta expirada tras Cerrar sesión (2.2s)
+  ✓  138 [chromium] › e2e/logout-vs-expiracion.spec.ts:145:7 › logout voluntario vs expiración › Back del navegador no devuelve contenido protegido, y recargar tampoco (3.0s)
+  ✓  139 [chromium] › e2e/logout-vs-expiracion.spec.ts:173:7 › logout voluntario vs expiración › la puerta de Google sigue en pie: /login sin motivo arranca el flujo OIDC (576ms)
+  ✓  140 [chromium] › e2e/m01-sustitucion.spec.ts:146:7 › M01 · sustituir a quien ocupa un puesto › la gestora de la organización ve al saliente y NO puede sustituirlo: la pantalla dice quién administra (1.4s)
+  ✓  141 [chromium] › e2e/m01-sustitucion.spec.ts:169:7 › M01 · sustituir a quien ocupa un puesto › y si la gestora llama al API por su cuenta, 403: nadie sale ni entra del puesto (1.6s)
+  ✓  142 [chromium] › e2e/m01-sustitucion.spec.ts:195:7 › M01 · sustituir a quien ocupa un puesto › sin motivo escrito el botón no deja confirmar (1.4s)
+  ✓  143 [chromium] › e2e/m01-sustitucion.spec.ts:219:7 › M01 · sustituir a quien ocupa un puesto › cancelar devuelve el foco al botón «Sustituir» que abrió, no a <body> (1.6s)
+  ✓  144 [chromium] › e2e/m01-sustitucion.spec.ts:241:7 › M01 · sustituir a quien ocupa un puesto › Escape hace lo mismo: el foco vuelve al botón «Sustituir» (1.5s)
+[foco] /memberships tras sustituir: DIV «sust-mxp4hdwk Sucesora ocupa el puesto de Gestor institucion» · recorrido: TEXTAREA (en el diálogo) → BUTTON (en el diálogo) → BUTTON → DIV
+  ✓  145 [chromium] › e2e/m01-sustitucion.spec.ts:262:7 › M01 · sustituir a quien ocupa un puesto › con motivo, el traspaso ocurre y la base lo confirma (2.8s)
+  ✓  146 [chromium] › e2e/m01-sustitucion.spec.ts:364:7 › M01 · sustituir a quien ocupa un puesto › la gestora ve el resultado en la lista, pero no el historial: el motivo es de quien administra (1.7s)
+  ✓  147 [chromium] › e2e/m01-sustitucion.spec.ts:395:7 › M01 · sustituir a quien ocupa un puesto › y la pantalla dice quién se ha llevado el catálogo (1.3s)
+  ✓  148 [chromium] › e2e/m01-sustitucion.spec.ts:416:7 › M01 · sustituir a quien ocupa un puesto › y el puesto ya traspasado no ofrece sustituir al saliente otra vez (1.4s)
+  ✓  149 [chromium] › e2e/m01-unidades.spec.ts:75:7 › M01 · la estructura de la organización › una gestora crea la jerarquía y la base guarda la profundidad (1.5s)
+  ✓  150 [chromium] › e2e/m01-unidades.spec.ts:105:7 › M01 · la estructura de la organización › desactivar la facultad se niega Y DICE cuál es la unidad que lo impide (1.0s)
+  ✓  151 [chromium] › e2e/m01-unidades.spec.ts:125:7 › M01 · la estructura de la organización › EL LADO QUE DEBE PASAR: de abajo arriba sí se desactiva (1.1s)
+  ✓  152 [chromium] › e2e/m01-unidades.spec.ts:142:7 › M01 · la estructura de la organización › quien no gestiona no ve el formulario, y el API le dice 403 igualmente (894ms)
+  ✓  153 [chromium] › e2e/m01-unidades.spec.ts:164:7 › M01 · la estructura de la organización › y no ve la estructura de otra organización (852ms)
+  ✓  154 [chromium] › e2e/m02-capacidades.spec.ts:162:7 › M02: capacidades en el navegador › María registra y pide revisión, una segunda gestora valida, María comparte; la UBB lo ve marcado como ajeno (4.0s)
+  ✓  155 [chromium] › e2e/m02-capacidades.spec.ts:292:7 › M02: capacidades en el navegador › la segunda gestora edita una capacidad validada: se le avisa antes, el listado dice que se anuló, y al recargar ya no lo dice (2.2s)
+  ✓  156 [chromium] › e2e/m02-capacidades.spec.ts:374:7 › M02: capacidades en el navegador › RF-006: el nombre de la persona no cruza, y dentro sí se ve (1.8s)
+  ✓  157 [chromium] › e2e/m03-ciclo.spec.ts:198:7 › M03 · el ciclo del desafío, pulsando los botones › la ficha de un borrador se abre y ofrece enviarlo a revisión (1.6s)
+  ✓  158 [chromium] › e2e/m03-ciclo.spec.ts:228:7 › M03 · el ciclo del desafío, pulsando los botones › enviar a revisión cambia el estado de verdad, y lo dice el historial (1.7s)
+  ✓  159 [chromium] › e2e/m03-ciclo.spec.ts:243:7 › M03 · el ciclo del desafío, pulsando los botones › (a) pantalla · la autora, como Secretaría Técnica, NO tiene los botones y lee por qué (1.7s)
+  ✓  160 [chromium] › e2e/m03-ciclo.spec.ts:268:7 › M03 · el ciclo del desafío, pulsando los botones › (a) pantalla · y en su propia organización, como gestora, tampoco (1.8s)
+  ✓  161 [chromium] › e2e/m03-ciclo.spec.ts:288:7 › M03 · el ciclo del desafío, pulsando los botones › (b) API · con la sesión de la autora, 403 en los TRES resultados y la base no se mueve (1.3s)
+  ✓  162 [chromium] › e2e/m03-ciclo.spec.ts:331:7 › M03 · el ciclo del desafío, pulsando los botones › otra gestora regional de la Secretaría Técnica sí lo declara admisible (1.8s)
+  ✓  163 [chromium] › e2e/m03-ciclo.spec.ts:359:7 › M03 · el ciclo del desafío, pulsando los botones › la segunda gestora sí lo declara admisible (1.9s)
+  ✓  164 [chromium] › e2e/m03-ciclo.spec.ts:375:7 › M03 · el ciclo del desafío, pulsando los botones › enviar a matching publica Y levanta la visibilidad, que van juntas (1.9s)
+  ✓  165 [chromium] › e2e/m03-ciclo.spec.ts:397:7 › M03 · el ciclo del desafío, pulsando los botones › cerrar exige motivo, y una vez cerrado la ficha ya no ofrece acciones (2.6s)
+  ✓  166 [chromium] › e2e/m03-necesidades.spec.ts:43:7 › M03: necesidades y desafíos en el navegador › con la lista llena, quien puede registrar tiene por dónde (1.0s)
+  ✓  167 [chromium] › e2e/m03-necesidades.spec.ts:66:7 › M03: necesidades y desafíos en el navegador › el otro lado: quien no puede registrar no ve la puerta (804ms)
+  ✓  168 [chromium] › e2e/m03-necesidades.spec.ts:75:7 › M03: necesidades y desafíos en el navegador › quien gestiona puede LLEVARSE el catálogo, y el archivo es un CSV de verdad (1.4s)
+  ✓  169 [chromium] › e2e/m03-necesidades.spec.ts:113:7 › M03: necesidades y desafíos en el navegador › y el archivo se lleva el filtro que se está mirando, no el catálogo entero (1.4s)
+  ✓  170 [chromium] › e2e/m03-necesidades.spec.ts:131:7 › M03: necesidades y desafíos en el navegador › el otro lado: quien registra necesidades NO puede llevarse el catálogo (1.3s)
+  ✓  171 [chromium] › e2e/m03-necesidades.spec.ts:148:7 › M03: necesidades y desafíos en el navegador › de la necesidad al desafío recién creado, sin salir a buscarlo (2.0s)
+  ✓  172 [chromium] › e2e/m03-necesidades.spec.ts:204:7 › M03: necesidades y desafíos en el navegador › VT-06: la comuna elegida se guarda por su nombre y no por su código (1.9s)
+  ✓  173 [chromium] › e2e/m03-necesidades.spec.ts:229:7 › M03: necesidades y desafíos en el navegador › #316: si otra sesión guardó mientras se editaba, el guardado no la pisa, lo dice y no pierde lo escrito (2.7s)
+  ✓  174 [chromium] › e2e/m03-necesidades.spec.ts:384:7 › M03: necesidades y desafíos en el navegador › #316: contra un API ANTERIOR, que no marca el motivo del 409, el aviso de conflicto aparece igual (1.8s)
+  ✓  175 [chromium] › e2e/m04-invitada.spec.ts:295:7 › M04 · la organización invitada lee el desafío y responde (#343) › la invitada lo encuentra en «Mi trabajo», con quién invita y el plazo, y llega a la ficha (2.2s)
+  ✓  176 [chromium] › e2e/m04-invitada.spec.ts:321:7 › M04 · la organización invitada lee el desafío y responde (#343) › la invitada lo ve en «Desafíos», aparte de los propios y dicho en texto (1.9s)
+  ✓  177 [chromium] › e2e/m04-invitada.spec.ts:337:7 › M04 · la organización invitada lee el desafío y responde (#343) › la ficha de la invitada es sólo lectura: su invitación, y nada de la dueña (2.0s)
+  ✓  178 [chromium] › e2e/m04-invitada.spec.ts:375:7 › M04 · la organización invitada lee el desafío y responde (#343) › quien NO fue invitada recibe el mismo «no disponible», sin insinuar nada (2.0s)
+  ✓  179 [chromium] › e2e/m04-invitada.spec.ts:389:7 › M04 · la organización invitada lee el desafío y responde (#343) › la dueña conserva su ficha: matching, y ninguna invitación «recibida» (2.1s)
+  ✓  180 [chromium] › e2e/m04-invitada.spec.ts:411:7 › M04 · la organización invitada lee el desafío y responde (#343) › la dueña lo ve igual en «Desafíos»: quién puede verlo, no «Ecosistema» (1.8s)
+  ✓  181 [chromium] › e2e/m04-invitada.spec.ts:425:7 › M04 · la organización invitada lee el desafío y responde (#343) › aceptar: un clic, queda en la base con su nota y la invitada sigue leyendo (3.0s)
+  ✓  182 [chromium] › e2e/m04-invitada.spec.ts:454:7 › M04 · la organización invitada lee el desafío y responde (#343) › rechazar pide confirmación; confirmado, queda en la base y la invitada deja de leer (3.1s)
+  ✓  183 [chromium] › e2e/m04-invitada.spec.ts:502:7 › M04 · el plazo de la invitación dice el mismo día en las tres pantallas (H-02, #343) › vence a las 22:30 de Chile: «Mi trabajo», «Desafíos» y la ficha dicen ese día, con el navegador en Tokio (3.7s)
+  ✓  184 [chromium] › e2e/m04-invitada.spec.ts:560:7 › M04 · la invitada a 390 px: objetivos táctiles y orden de lectura (H-01, H-06, #343) › el enlace del pendiente y los botones miden 44 px, y el objetivo va antes que la respuesta (2.8s)
+  ✓  185 [chromium] › e2e/m04-invitada.spec.ts:629:7 › M04 · la dueña publica, la invitada responde y la dueña lo lee (P7, #343; #352) › de punta a punta: la dueña publica por la pantalla y sigue su lista corta en lectura; la invitada entra, lee y acepta; la dueña ve de qué lado vino la respuesta (8.5s)
+  ✓  186 [chromium] › e2e/m04-invitada.spec.ts:839:7 › M04 · la dueña publica, la invitada responde y la dueña lo lee (P7, #343; #352) › I-19: la dueña no registra la respuesta (sin botón, y 403 por el API); la invitada responde y la dueña lo lee (5.5s)
+  ✓  187 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:265:7 › M04 · la Secretaría Técnica gestiona el matching, la empresa lo sigue (#352) — 1440 › la Secretaría Técnica llega desde «Desafíos», busca, propone, pasa a lista corta e invita, con el teclado (3.1s)
+  ✓  188 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:334:7 › M04 · la Secretaría Técnica gestiona el matching, la empresa lo sigue (#352) — 1440 › la empresa ve quién gestiona y su lista corta con el estado de la invitación, sin herramientas (2.1s)
+  ✓  189 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:361:7 › M04 · la Secretaría Técnica gestiona el matching, la empresa lo sigue (#352) — 1440 › la universidad invitada lo encuentra en «Mi trabajo» y lee su invitación, sin el matching de la empresa (2.2s)
+  ✓  190 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:385:7 › M04 · #352, H1 del CONTRA: la empresa invitada por la ST responde COMO INVITADA — 1440 › la ST invita a la propia empresa; la empresa responde desde su lectura; la base y las dos pantallas dicen que respondió la invitada (4.5s)
+  ✓  191 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:436:7 › M04 · la Secretaría Técnica gestiona el matching, la empresa lo sigue (#352) — 390 › la Secretaría Técnica propone y descarta: objetivos de 44 px y sin desbordar (2.9s)
+  ✓  192 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:487:7 › M04 · la Secretaría Técnica gestiona el matching, la empresa lo sigue (#352) — 390 › la empresa: la lista corta en lectura, sin el descartado y sin desbordar (2.0s)
+  ✓  193 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:506:7 › M04 · la Secretaría Técnica gestiona el matching, la empresa lo sigue (#352) — 390 › la universidad acepta a 390 px; la empresa y la Secretaría Técnica lo leen, con de qué lado vino (5.1s)
+  ✓  194 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:547:7 › M04 · la Secretaría Técnica gestiona el matching, la empresa lo sigue (#352) — 390 › H3: la empresa, con un 403 o un 404 al leer su lista corta, lee qué pasó y qué hacer, sin «Reintentar» (3.8s)
+  ✓  195 [chromium] › e2e/m04-secretaria-tecnica.spec.ts:577:7 › M04 · #368: la Secretaría Técnica ve vencida la invitación que envió y la vuelve a enviar — 1440 › vencido el plazo, al abrir el matching la invitación queda «vencida» y se ofrece «Invitar de nuevo»; la empresa la lee vencida (4.7s)
+  ✓  196 [chromium] › e2e/m06-convenios.spec.ts:118:5 › el CHECK de la base admite tres estados y «vencido» no es uno (446ms)
+  ✓  197 [chromium] › e2e/m06-convenios.spec.ts:147:5 › ninguna puerta del API deja que el cliente escriba el estado (354ms)
+  ✓  198 [chromium] › e2e/m06-convenios.spec.ts:176:5 › dos convenios con el mismo estado guardado se pintan distinto (1.1s)
+  ✓  199 [chromium] › e2e/m06-convenios.spec.ts:199:5 › el corte es el día de término, no el anterior (1.2s)
+  ✓  200 [chromium] › e2e/m06-convenios.spec.ts:223:5 › el aviso separa el que ya venció del que vence pronto (912ms)
+  ✓  201 [chromium] › e2e/m06-convenios.spec.ts:240:5 › el ciclo de la pantalla: registrar, poner en vigencia y terminar (1.7s)
+  ✓  202 [chromium] › e2e/m06-convenios.spec.ts:315:5 › reactivar un convenio terminado responde con una regla, no con un 500 (296ms)
+  ✓  203 [chromium] › e2e/m07-ciclo-dos-partes.spec.ts:73:7 › M07 Oleada A · ciclo dos partes › empresa: alta completa; universidad: sin Seleccionar ni Cerrar; vacío de Asignaciones (2.9s)
+  ✓  204 [chromium] › e2e/m07-ciclo-dos-partes.spec.ts:127:7 › M07 Oleada A · ciclo dos partes › con fixture SQL: seleccionar → iniciar → seguimiento → cierre (D7 UI) (4.6s)
+  ✓  205 [chromium] › e2e/m07-ciclo-dos-partes.spec.ts:206:7 › M07 Oleada A · ciclo dos partes › D13 UI: anclar a desafío propio desde alta; ajeno no aparece en el selector (1.4s)
+  ✓  206 [chromium] › e2e/m07-ciclo-dos-partes.spec.ts:233:7 › M07 Oleada A · ciclo dos partes › D11: la bandeja no lista prácticas (1.3s)
+  ✓  207 [chromium] › e2e/m07-practicas.spec.ts:45:7 › M07 · publicar exige un plazo, y la pantalla no lo esconde › una oportunidad nace en borrador y sin plazo (1.4s)
+  ✓  208 [chromium] › e2e/m07-practicas.spec.ts:56:7 › M07 · publicar exige un plazo, y la pantalla no lo esconde › pulsar «Publicar» pide el plazo en vez de mandar una petición que fallaría (1.5s)
+  ✓  209 [chromium] › e2e/m07-practicas.spec.ts:85:7 › M07 · publicar exige un plazo, y la pantalla no lo esconde › con el plazo puesto se publica, y la fecha se lee en chileno (1.6s)
+  ✓  210 [chromium] › e2e/m08-formacion.spec.ts:70:7 › M08 · agrupar una brecha es decisión de quien la registró › la compartida ofrece Agrupar y suma; la que no, ni lo ofrece (1.4s)
+  ✓  211 [chromium] › e2e/m08-formacion.spec.ts:104:7 › M08 · agrupar una brecha es decisión de quien la registró › el API distingue 201, 400 y 404 y no los confunde (1.4s)
+  ✓  212 [chromium] › e2e/m08-formacion.spec.ts:173:7 › M08 · agrupar una brecha es decisión de quien la registró › RF-008: no hay finalizar a secas (1.3s)
+  ✓  213 [chromium] › e2e/m08-formacion.spec.ts:213:7 › M08 · agrupar una brecha es decisión de quien la registró › marcar como del ecosistema, mirar el grupo y sacar de él (1.6s)
+  ✓  214 [chromium] › e2e/m08-formacion.spec.ts:263:7 › M08 · agrupar una brecha es decisión de quien la registró › una brecha que señala a otra organización no sale al ecosistema (1.1s)
+  ✓  215 [chromium] › e2e/m08-formacion.spec.ts:310:7 › M08 · agrupar una brecha es decisión de quien la registró › buscar la oferta y relacionarla con la brecha que atiende (1.4s)
+  ✓  216 [chromium] › e2e/m10-indicadores.spec.ts:30:7 › M10 · /indicators › María (UnACh) ve las cifras de operación y cuadran con su propio API (987ms)
+  ✓  217 [chromium] › e2e/m10-indicadores.spec.ts:66:7 › M10 · /indicators › la misma persona en la Secretaría Técnica no ve las cifras de la UnACh (903ms)
+  ✓  218 [chromium] › e2e/m10-indicadores.spec.ts:87:7 › M10 · /indicators › el tablero se puede ALIMENTAR: registrar una medición llega a la base (1.8s)
+  ✓  219 [chromium] › e2e/m10-indicadores.spec.ts:147:7 › M10 · /indicators › el catálogo de M10 no queda mudo: o hay definiciones o dice por qué no (921ms)
+  ✓  220 [chromium] › e2e/m11-conocimiento.spec.ts:61:7 › M11 · publicar es un acto y se pide la razón › un activo nace en borrador (1.4s)
+  ✓  221 [chromium] › e2e/m11-conocimiento.spec.ts:70:7 › M11 · publicar es un acto y se pide la razón › una razón corta no publica (1.5s)
+  ✓  222 [chromium] › e2e/m11-conocimiento.spec.ts:93:7 › M11 · publicar es un acto y se pide la razón › con la razón escrita se publica, y la razón queda a la vista (1.6s)
+  ✓  223 [chromium] › e2e/m12-ia.spec.ts:193:7 › M12 · la IA deja rastro y el rastro no se toca › pedir ayuda desde la pantalla deja una fila de consumo (1.4s)
+  ✓  224 [chromium] › e2e/m12-ia.spec.ts:241:7 › M12 · la IA deja rastro y el rastro no se toca › la IA no escribe sola: sólo la persona aplica (HITL) (1.6s)
+  ✓  225 [chromium] › e2e/m12-ia.spec.ts:300:7 › M12 · la IA deja rastro y el rastro no se toca › la fila de consumo no se edita ni se borra por ninguna vía de la aplicación (2.6s)
+  ✓  226 [chromium] › e2e/m12-ia.spec.ts:378:7 › M12 · la IA deja rastro y el rastro no se toca › el kill switch corta, y sin él la IA responde (674ms)
+  ✓  227 [chromium] › e2e/m12-ia.spec.ts:387:7 › M12 · la IA deja rastro y el rastro no se toca › #292 · sin proveedor no hay asistencia, y no es el interruptor quien corta (932ms)
+  ✓  228 [chromium] › e2e/m12-ia.spec.ts:404:7 › M12 · la IA deja rastro y el rastro no se toca › el kill switch entiende lo que su dueño escribe, no sólo la palabra 'true' (2.4s)
+  ✓  229 [chromium] › e2e/m12-ia.spec.ts:422:7 › M12 · la IA deja rastro y el rastro no se toca › los permisos llegan a la herramienta: necesidad ajena, 404 y sin consumo (843ms)
+  ✓  230 [chromium] › e2e/m13-financiamiento.spec.ts:204:7 › M13 — cómo se llega y qué se ve › a la ficha se llega a clic: Proyectos → proyecto → «Financiamiento» (2.1s)
+  ✓  231 [chromium] › e2e/m13-financiamiento.spec.ts:229:7 › M13 — cómo se llega y qué se ve › RF-004: /funding lista convocatorias con su fuente y cuándo se comprobó (1.4s)
+  ✓  232 [chromium] › e2e/m13-financiamiento.spec.ts:248:7 › M13 — cómo se llega y qué se ve › RF-001: una organización cualquiera NO ve los formularios del catálogo (1.3s)
+  ✓  233 [chromium] › e2e/m13-financiamiento.spec.ts:264:7 › M13 — cómo se llega y qué se ve › RF-001: la Secretaría Técnica sí puede mantenerlo, y la fila nueva la ven las demás (2.0s)
+  ✓  234 [chromium] › e2e/m13-financiamiento.spec.ts:305:7 › M13 — cómo se llega y qué se ve › la ficha no deja peticiones en rojo ni errores de consola (1.6s)
+  ✓  235 [chromium] › e2e/m13-financiamiento.spec.ts:352:7 › M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012) › la estimación se anuncia como no vinculante y no usa palabras de decisión (1.7s)
+  ✓  236 [chromium] › e2e/m13-financiamiento.spec.ts:374:7 › M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012) › RF-012: se distingue lo que sugirió la IA de lo que estimó una persona (1.6s)
+  ✓  237 [chromium] › e2e/m13-financiamiento.spec.ts:395:7 › M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012) › la estimación no ofrece fuente que comprobar; el resultado oficial sí (1.7s)
+  ✓  238 [chromium] › e2e/m13-financiamiento.spec.ts:412:7 › M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012) › el resultado oficial no usa palabras de estimación (1.6s)
+  ✓  239 [chromium] › e2e/m13-financiamiento.spec.ts:427:7 › M13 — criterios y estados (RF-007, RF-010) › los tres estados de criterio se muestran, incluido «dudoso» (1.6s)
+  ✓  240 [chromium] › e2e/m13-financiamiento.spec.ts:445:7 › M13 — criterios y estados (RF-007, RF-010) › una postulación sin entregar no se pinta como entregada (1.6s)
+  ✓  241 [chromium] › e2e/m13-financiamiento.spec.ts:473:7 › M13 — criterios y estados (RF-007, RF-010) › un proyecto sin financiamiento lo dice, y no finge filas (1.5s)
+  ✓  242 [chromium] › e2e/m13-financiamiento.spec.ts:499:7 › M13 — la sección dejó de ser de sólo lectura (RF-008, RF-010, RF-011) › hay controles, y registrar una entrega cambia lo que se ve (2.2s)
+  ✓  243 [chromium] › e2e/m13-financiamiento.spec.ts:549:7 › M13 — la sección dejó de ser de sólo lectura (RF-008, RF-010, RF-011) › RF-002/RF-003: la postulación enseña el instrumento y las bases que sí se pueden mirar (1.6s)
+  ✓  244 [chromium] › e2e/m13-financiamiento.spec.ts:571:7 › M13 — lo que estaba abierto y se cerró el mismo día › se llega a Financiamiento desde la navegación, no tecleando la URL (1.4s)
+  ✓  245 [chromium] › e2e/m13-financiamiento.spec.ts:587:7 › M13 — lo que estaba abierto y se cerró el mismo día › el historial traduce los eventos de M13 en vez de enseñar su identificador (1.7s)
+  ✓  246 [chromium] › e2e/m13-financiamiento.spec.ts:651:7 › M13 — RF-009: la checklist de una postulación › se escribe qué falta, se ve que falta, y marcarlo lo dice (2.3s)
+  ✓  247 [chromium] › e2e/m13-financiamiento.spec.ts:684:7 › M13 — RF-009: la checklist de una postulación › un ítem opcional no cuenta como bloqueo para presentar (1.9s)
+  ✓  248 [chromium] › e2e/m13-financiamiento.spec.ts:708:7 › M13 — RF-013: con quién se postula › se suma una parte con su papel, y no se repite en el mismo papel (2.2s)
+  ✓  249 [chromium] › e2e/m13-financiamiento.spec.ts:757:7 › M13 — RF-005: registrar una pre-evaluación desde la pantalla › el formulario avisa antes de escribir, y lo que nace es una estimación (2.0s)
+  ✓  250 [chromium] › e2e/m13-financiamiento.spec.ts:870:9 › M13 — RF-005: registrar una pre-evaluación desde la pantalla › un rechazo del API deja el mensaje a la vista y el foco en el primer campo (1440) (2.0s)
+  ✓  251 [chromium] › e2e/m13-financiamiento.spec.ts:870:9 › M13 — RF-005: registrar una pre-evaluación desde la pantalla › un rechazo del API deja el mensaje a la vista y el foco en el primer campo (390) (1.9s)
+  ✓  252 [chromium] › e2e/modulo-a-gd1a.spec.ts:210:7 › Módulo A · el puesto de administración de plataforma › nadie lo administra: quien entra no puede quedarse el puesto, y cuando se le otorga el menú se abre (6.5s)
+  ✓  253 [chromium] › e2e/modulo-a-gd1a.spec.ts:305:7 › Módulo A · el puesto de administración de plataforma › con el puesto ocupado, otra sesión tampoco puede tomarlo ni moverlo (1.8s)
+  ✓  254 [chromium] › e2e/modulo-a-gd1a.spec.ts:331:7 › Módulo A · el puesto de administración de plataforma › quien no lo administra no ve Personas ni Plataforma, ni entrando por la dirección (2.7s)
+  ✓  255 [chromium] › e2e/modulo-a-gd1a.spec.ts:377:7 › Módulo A · habilitar y deshabilitar una cuenta › deshabilitar deja rastro en PostgreSQL y tumba la sesión viva en el acto (4.5s)
+  ✓  256 [chromium] › e2e/modulo-a-gd1a.spec.ts:430:7 › Módulo A · habilitar y deshabilitar una cuenta › quien administra no puede deshabilitarse a sí misma (1.5s)
+  ✓  257 [chromium] › e2e/modulo-a-gd1a.spec.ts:448:7 › Módulo A · alta de organización › dar de alta una organización: queda en la tabla, en la base y en la auditoría (1.7s)
+  ✓  258 [chromium] › e2e/modulo-a-gd1a.spec.ts:485:7 › Módulo A · alta de organización › y con su comuna queda UBICADA: el catálogo le pone la región (2.0s)
+  ✓  259 [chromium] › e2e/modulo-a-gd1a.spec.ts:549:7 › Módulo A · alta de organización › un listado con una fila mala no carga NINGUNA, y dice qué fila es (1.5s)
+  ✓  260 [chromium] › e2e/modulo-a-gd1a.spec.ts:588:7 › Módulo A · alta de organización › y un listado limpio se carga desde la pantalla, ubicado (1.8s)
+  ✓  261 [chromium] › e2e/modulo-a-gd1a.spec.ts:632:7 › Módulo A · alta de organización › un nombre legal de un carácter: la pantalla no lo ofrece y el servidor lo rechaza (1.8s)
+  ✓  262 [chromium] › e2e/modulo-a-gd1a.spec.ts:662:7 › Módulo A · el modo soporte está cerrado a propósito › «Actuar aquí» responde que no y deja la sesión intacta (2.2s)
+  ✓  263 [chromium] › e2e/modulo-a-gd1a.spec.ts:693:7 › Módulo A · el modo soporte está cerrado a propósito › el API lo dice con el código que promete, y una organización que no existe es 404 (1.3s)
+  ✓  264 [chromium] › e2e/modulo-a-gd1a.spec.ts:723:7 › GD-1a · documentos de la necesidad › adjuntar un documento y volver a descargarlo con el mismo contenido (1.9s)
+  ✓  265 [chromium] › e2e/modulo-a-gd1a.spec.ts:790:7 › GD-1a · documentos de la necesidad › los documentos de una necesidad ajena no existen para quien no es de ese tenant (1.3s)
+  ✓  266 [chromium] › e2e/needs-ajena-en-su-region.spec.ts:341:7 › #329 · una universidad lee la necesidad convertida de una empresa de su región › el listado dice de qué organización es cada fila, con texto, y no la presenta como propia (1.7s)
+  ✓  267 [chromium] › e2e/needs-ajena-en-su-region.spec.ts:378:7 › #329 · una universidad lee la necesidad convertida de una empresa de su región › la ficha es sólo lectura: sin edición, sin IA ni conversión; sus documentos se descargan y no se suben, y no pide al API lo que no muestra (2.0s)
+  ✓  268 [chromium] › e2e/needs-ajena-en-su-region.spec.ts:448:7 › #329 · una universidad lee la necesidad convertida de una empresa de su región › a 390 px: la tarjeta de la fila dice de quién es, nada desborda, y la ficha sigue siendo sólo lectura (3.0s)
+  ✓  269 [chromium] › e2e/needs-ajena-en-su-region.spec.ts:482:7 › #329 · una universidad lee la necesidad convertida de una empresa de su región › a 1024 px: la tabla de seis columnas no desborda ni tapa sus controles, y la ficha tampoco (3.2s)
+  ✓  270 [chromium] › e2e/needs-ajena-en-su-region.spec.ts:555:7 › #329 · una universidad lee la necesidad convertida de una empresa de su región › la universidad no abre lo que no lista: el borrador de la empresa es «no disponible» (1.4s)
+  ✓  271 [chromium] › e2e/needs-ajena-en-su-region.spec.ts:566:7 › #329 · una universidad lee la necesidad convertida de una empresa de su región › para la dueña no cambia: ve sus dos necesidades como suyas (2.3s)
+  ✓  272 [chromium] › e2e/needs-ajena-en-su-region.spec.ts:586:7 › #329 · una universidad lee la necesidad convertida de una empresa de su región › después de todo, la base dice que nadie escribió la necesidad ni llamó a la IA desde la universidad (230ms)
+  ✓  273 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /mi-trabajo monta sin errores (1.3s)
+  ✓  274 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /needs monta sin errores (1.3s)
+  ✓  275 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /needs/new monta sin errores (1.3s)
+  ✓  276 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /challenges monta sin errores (1.3s)
+  ✓  277 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /capabilities monta sin errores (1.4s)
+  ✓  278 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /capabilities/new monta sin errores (1.3s)
+  ✓  279 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /projects monta sin errores (1.3s)
+  ✓  280 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /projects/new monta sin errores (1.3s)
+  ✓  281 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /agreements monta sin errores (1.4s)
+  ✓  282 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /internships monta sin errores (1.4s)
+  ✓  283 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /training monta sin errores (1.4s)
+  ✓  284 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /knowledge monta sin errores (1.3s)
+  ✓  285 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /indicators monta sin errores (1.4s)
+  ✓  286 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /organizations monta sin errores (1.3s)
+  ✓  287 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /admin monta sin errores (1.2s)
+  ✓  288 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /memberships monta sin errores (1.3s)
+  ✓  289 [chromium] › e2e/pantallas.spec.ts:179:9 › las pantallas se abren de verdad › /admin/users monta sin errores (1.3s)
+  ✓  290 [chromium] › e2e/pantallas.spec.ts:202:7 › las pantallas se abren de verdad › /capabilities/[id]/editar monta sin errores (1.7s)
+  ✘  291 [chromium] › e2e/pantallas.spec.ts:231:7 › elegir contexto pregunta sólo cuando hay algo que elegir › con una sola membresía no pregunta y sigue al trabajo (6.4s)
+(node:207947) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  292 [chromium] › e2e/pantallas.spec.ts:244:7 › elegir contexto pregunta sólo cuando hay algo que elegir › con varias membresías las ofrece y no elige por su cuenta (1.3s)
+  ✓  293 [chromium] › e2e/quien-administra.spec.ts:70:9 › #346 · con `platform_admin` vacía, ninguna pantalla ofrece el puesto › maria: ni un botón, ni un enlace, ni un texto que ofrezca administrar la plataforma (9.2s)
+  ✓  294 [chromium] › e2e/quien-administra.spec.ts:70:9 › #346 · con `platform_admin` vacía, ninguna pantalla ofrece el puesto › mariaRegional: ni un botón, ni un enlace, ni un texto que ofrezca administrar la plataforma (8.3s)
+  ✓  295 [chromium] › e2e/quien-administra.spec.ts:70:9 › #346 · con `platform_admin` vacía, ninguna pantalla ofrece el puesto › rodrigo: ni un botón, ni un enlace, ni un texto que ofrezca administrar la plataforma (8.3s)
+  ✓  296 [chromium] › e2e/quien-administra.spec.ts:151:9 › #342 · /memberships › la administración de la plataforma, con membresía en la organización › la pantalla dice en calidad de qué administra, y ofrece los controles (1.4s)
+  ✓  297 [chromium] › e2e/quien-administra.spec.ts:167:9 › #342 · /memberships › la administración de la plataforma, con membresía en la organización › otorga una membresía, y la base la tiene activa con el rol del tipo de la organización (1.9s)
+  ✓  298 [chromium] › e2e/quien-administra.spec.ts:197:9 › #342 · /memberships › la administración de la plataforma, con membresía en la organización › cambia el rol de una membresía anterior a la regla y la pone en regla (1.6s)
+  ✓  299 [chromium] › e2e/quien-administra.spec.ts:216:9 › #342 · /memberships › la administración de la plataforma, con membresía en la organización › revoca tras confirmar, y la base la tiene revocada (1.7s)
+  ✓  300 [chromium] › e2e/quien-administra.spec.ts:236:9 › #342 · /memberships › la administración de la plataforma, con membresía en la organización › reactiva la revocada, y la base la tiene activa (1.6s)
+  ✓  301 [chromium] › e2e/quien-administra.spec.ts:247:9 › #342 · /memberships › la administración de la plataforma, con membresía en la organización › invita por correo: la pantalla dice que nadie avisa, y la invitación queda en la base a su nombre (1.6s)
+  ✓  302 [chromium] › e2e/quien-administra.spec.ts:271:9 › #342 · /memberships › la administración de la plataforma, con membresía en la organización › retira la invitación, y ese correo ya no da acceso (1.7s)
+  ✓  303 [chromium] › e2e/quien-administra.spec.ts:286:9 › #342 · /memberships › la gestora de la misma organización: sólo lectura › María ve la lista, sin un solo control, la pantalla dice quién administra, y no pide al API lo que no es suyo (1.8s)
+  ✓  304 [chromium] › e2e/quien-administra.spec.ts:350:9 › #342 · /memberships › la gestora de la misma organización: sólo lectura › y el servidor está de acuerdo: otorgar, cambiar el rol, invitar y retirar le responden 403 y la base no cambia (2.5s)
+  ✓  305 [chromium] › e2e/quien-administra.spec.ts:395:9 › #342 · /memberships › la gestora de la misma organización: sólo lectura › un fallo del API al administrar no manda a nadie a buscar un rol de gestor (2.4s)
+  ✓  306 [chromium] › e2e/quien-administra.spec.ts:453:7 › #342 · la ficha de la organización › la gestora ve la ficha de su organización, NO el formulario, y la pantalla dice quién la mantiene (1.9s)
+  ✓  307 [chromium] › e2e/quien-administra.spec.ts:478:7 › #342 · la ficha de la organización › en la ficha de OTRA organización la gestora no ve ese aviso: no es la suya (1.4s)
+  ✓  308 [chromium] › e2e/quien-administra.spec.ts:486:7 › #342 · la ficha de la organización › la administración de la plataforma, con membresía ahí, la edita: dice a quién queda visible y la base la guarda (1.7s)
+  ✓  309 [chromium] › e2e/quien-administra.spec.ts:506:7 › #342 · la ficha de la organización › y en una organización donde NO tiene membresía, la administración de la plataforma tampoco ve el formulario (1.4s)
+  ✓  310 [chromium] › e2e/quien-administra.spec.ts:554:7 › #342 · mantener el catálogo de financiamiento › desde la Secretaría Técnica (operador) se ofrece «Mantener el catálogo» (1.4s)
+  ✓  311 [chromium] › e2e/quien-administra.spec.ts:563:7 › #342 · mantener el catálogo de financiamiento › con gestor regional en una organización que NO es operador, no se ofrece, y el servidor responde 403 (1.7s)
+  ✓  312 [chromium] › e2e/quien-administra.spec.ts:597:7 › #342 · mantener el catálogo de financiamiento › y una gestora institucional tampoco: el catálogo no es de las universidades (1.4s)
+  ✘  313 [chromium] › e2e/red.spec.ts:115:7 › /red · el mapa y el grafo, en el navegador › la pantalla se arma entera y sin ensuciar la consola (1.7s)
+(node:212157) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  314 [chromium] › e2e/red.spec.ts:147:7 › /red · el mapa y el grafo, en el navegador › dibuja un punto por organización y una arista por vínculo (1.6s)
+  ✘  315 [chromium] › e2e/red.spec.ts:175:7 › /red · el mapa y el grafo, en el navegador › el territorio pinta las 16 regiones, cada una con su sigla (6.5s)
+(node:212559) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  316 [chromium] › e2e/red.spec.ts:185:7 › /red · el mapa y el grafo, en el navegador › cruce mapa → grafo: señalar una región apaga lo que no es suyo (30.1s)
+(node:212940) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  317 [chromium] › e2e/red.spec.ts:201:7 › /red · el mapa y el grafo, en el navegador › cruce grafo → mapa: señalar un nodo enciende SU región (8.6s)
+(node:213285) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  318 [chromium] › e2e/red.spec.ts:210:7 › /red · el mapa y el grafo, en el navegador › se arrastra un nodo Y SE QUEDA donde lo sueltan (4.5s)
+  ✓  319 [chromium] › e2e/red.spec.ts:254:7 › /red · el mapa y el grafo, en el navegador › el ancla NO se arrastra: es el centro del que cuelga la red (2.8s)
+  ✓  320 [chromium] › e2e/red.spec.ts:275:7 › /red · el mapa y el grafo, en el navegador › ningún nodo queda fuera del marco (1.4s)
+  ✘  321 [chromium] › e2e/roles/gestor-institucional.spec.ts:98:7 › Rol · gestor institucional (María, UnACh) › entra y sus contextos son los vigentes: la revocada no se ofrece (16.8s)
+(node:213955) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  322 [chromium] › e2e/roles/gestor-institucional.spec.ts:140:7 › Rol · gestor institucional (María, UnACh) › una membresía revocada no se activa ni pidiéndola a mano, y la sesión no cambia (1.7s)
+  ✓  323 [chromium] › e2e/roles/gestor-institucional.spec.ts:157:7 › Rol · gestor institucional (María, UnACh) › la lista es la de la UnACh: la frambuesa sí, la miel no (1.5s)
+  ✘  324 [chromium] › e2e/roles/gestor-institucional.spec.ts:177:7 › Rol · gestor institucional (María, UnACh) › cambiar de contexto por la barra recalcula lo que ve y con qué rol (30.1s)
+(node:214471) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  325 [chromium] › e2e/roles/gestor-institucional.spec.ts:289:7 › Rol · gestor institucional (María, UnACh) › no origina necesidades: la pantalla no ofrece formulario y el API dice 403 (1.8s)
+  ✓  326 [chromium] › e2e/roles/gestor-institucional.spec.ts:308:7 › Rol · gestor institucional (María, UnACh) › estructura con IA y aplica SU versión: se guarda lo editado y queda dicho (2.4s)
+  ✓  327 [chromium] › e2e/roles/gestor-institucional.spec.ts:372:7 › Rol · gestor institucional (María, UnACh) › convierte una necesidad en desafío por los cuatro pasos: nace en borrador y privado (2.2s)
+  ✓  328 [chromium] › e2e/roles/gestor-institucional.spec.ts:418:7 › Rol · gestor institucional (María, UnACh) › ve las membresías de SU organización, y sólo esas, sin poder administrarlas (1.9s)
+  ✓  329 [chromium] › e2e/roles/platform-admin.spec.ts:91:7 › Rol · administración de plataforma (Carla, capacidad C-16) › el servidor la reconoce como administradora y el menú abre las puertas de plataforma (1.4s)
+  ✓  330 [chromium] › e2e/roles/platform-admin.spec.ts:115:7 › Rol · administración de plataforma (Carla, capacidad C-16) › ve el directorio de TODAS las organizaciones, por el API y en pantalla (1.5s)
+  ✓  331 [chromium] › e2e/roles/platform-admin.spec.ts:139:7 › Rol · administración de plataforma (Carla, capacidad C-16) › el panel de plataforma dice las cifras que tiene la base, no otras (1.8s)
+  ✓  332 [chromium] › e2e/roles/platform-admin.spec.ts:189:7 › Rol · administración de plataforma (Carla, capacidad C-16) › la capacidad NO abre los datos de los inquilinos: ni la frambuesa ni la miel (1.5s)
+  ✓  333 [chromium] › e2e/roles/platform-admin.spec.ts:228:7 › Rol · administración de plataforma (Carla, capacidad C-16) › administra las membresías de la organización donde tiene membresía, y de ninguna otra (1.5s)
+  ✓  334 [chromium] › e2e/roles/platform-admin.spec.ts:251:7 › Rol · administración de plataforma (Carla, capacidad C-16) › quien no la tiene no llega: la pantalla lo dice y el API responde 403 (1.3s)
+  ✓  335 [chromium] › e2e/roles/representante-empresarial.spec.ts:61:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › entra: el servidor lo reconoce en su contexto y la barra lo dice (1.5s)
+  ✓  336 [chromium] › e2e/roles/representante-empresarial.spec.ts:85:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › la lista es la de SU organización: la miel sí, la frambuesa no (1.4s)
+  ✓  337 [chromium] › e2e/roles/representante-empresarial.spec.ts:109:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › una necesidad ajena no existe para él: 404 indistinguible y la ficha lo dice (1.4s)
+  ✓  338 [chromium] › e2e/roles/representante-empresarial.spec.ts:134:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › registra una necesidad: queda en borrador, privada, y su historial lo cuenta (2.4s)
+  ✓  339 [chromium] › e2e/roles/representante-empresarial.spec.ts:180:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › revisa con el asistente: quien escribe la necesidad lo tiene en la ficha (1.6s)
+  ✓  340 [chromium] › e2e/roles/representante-empresarial.spec.ts:202:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › no administra membresías: la pantalla lo explica y el API dice 403 (1.4s)
+  ✓  341 [chromium] › e2e/roles/representante-empresarial.spec.ts:216:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › sin sesión, el API no le contesta nada (11ms)
+  ✓  342 [chromium] › e2e/vs01-aceptacion.spec.ts:47:7 › VS-01 · la lista depende del contexto, no de la persona › María en la UnACh ve la frambuesa y no la miel (1.4s)
+  ✓  343 [chromium] › e2e/vs01-aceptacion.spec.ts:61:7 › VS-01 · la lista depende del contexto, no de la persona › la misma María en la Secretaría Técnica no ve ninguna (1.4s)
+  ✓  344 [chromium] › e2e/vs01-aceptacion.spec.ts:71:7 › VS-01 · la lista depende del contexto, no de la persona › Rodrigo ve la miel y cero frambuesa (1.4s)
+  ✓  345 [chromium] › e2e/vs01-aceptacion.spec.ts:81:7 › VS-01 · la lista depende del contexto, no de la persona › Carla no ve ninguna de las dos (1.3s)
+  ✓  346 [chromium] › e2e/vs01-aceptacion.spec.ts:93:7 › VS-01 · registrar es de quien tiene el problema › Rodrigo registra un borrador, y guardar no lo publica (3.4s)
+  ✓  347 [chromium] › e2e/vs01-aceptacion.spec.ts:128:7 › VS-01 · registrar es de quien tiene el problema › Carla no origina el ingreso: la pantalla existe y no tiene formulario (796ms)
+  ✓  348 [chromium] › e2e/vs01-aceptacion.spec.ts:146:7 › VS-01 · sin sesión no se entra › una pantalla del producto sin cookie manda a la puerta única (1.3s)
+
+
+  1) [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · prácticas · «Descartar»: con la lista larga, la alerta queda a la vista y con el foco (1440) 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Descartar', exact: true }).last()
+
+
+      217 |     ruta: "/internships",
+      218 |     abrir: async (page) => {
+    > 219 |       await page.getByRole("button", { name: "Descartar", exact: true }).last().click();
+          |                                                                                 ^
+      220 |       return page.getByLabel(/Por qué se descarta/);
+      221 |     },
+      222 |     alerta: /necesita al menos \d+ caracteres/,
+        at Object.abrir (/workspace/apps/web/e2e/alerta-a-la-vista.spec.ts:219:81)
+        at /workspace/apps/web/e2e/alerta-a-la-vista.spec.ts:250:32
+
+    Error Context: test-results/alerta-a-la-vista--289-·-p-11586-a-vista-y-con-el-foco-1440--chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/alerta-a-la-vista--289-·-p-11586-a-vista-y-con-el-foco-1440--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/alerta-a-la-vista--289-·-p-11586-a-vista-y-con-el-foco-1440--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · matching · «Proponer»: con la lista larga, la alerta queda a la vista y con el foco (1440) 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /^buscar$/i })
+
+
+      226 |     ruta: "/challenges/ch-1",
+      227 |     abrir: async (page) => {
+    > 228 |       await page.getByRole("button", { name: /^buscar$/i }).click();
+          |                                                             ^
+      229 |       await page.getByRole("button", { name: /Proponer como candidata/ }).last().click();
+      230 |       return page.getByLabel(/Por qué esta capacidad sirve/);
+      231 |     },
+        at Object.abrir (/workspace/apps/web/e2e/alerta-a-la-vista.spec.ts:228:61)
+        at /workspace/apps/web/e2e/alerta-a-la-vista.spec.ts:250:32
+
+    Error Context: test-results/alerta-a-la-vista--289-·-m-c1a10-a-vista-y-con-el-foco-1440--chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/alerta-a-la-vista--289-·-m-c1a10-a-vista-y-con-el-foco-1440--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/alerta-a-la-vista--289-·-m-c1a10-a-vista-y-con-el-foco-1440--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · prácticas · «Descartar»: con la lista larga, la alerta queda a la vista y con el foco (390) 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Descartar', exact: true }).last()
+
+
+      217 |     ruta: "/internships",
+      218 |     abrir: async (page) => {
+    > 219 |       await page.getByRole("button", { name: "Descartar", exact: true }).last().click();
+          |                                                                                 ^
+      220 |       return page.getByLabel(/Por qué se descarta/);
+      221 |     },
+      222 |     alerta: /necesita al menos \d+ caracteres/,
+        at Object.abrir (/workspace/apps/web/e2e/alerta-a-la-vista.spec.ts:219:81)
+        at /workspace/apps/web/e2e/alerta-a-la-vista.spec.ts:250:32
+
+    Error Context: test-results/alerta-a-la-vista--289-·-p-294e5-la-vista-y-con-el-foco-390--chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/alerta-a-la-vista--289-·-p-294e5-la-vista-y-con-el-foco-390--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/alerta-a-la-vista--289-·-p-294e5-la-vista-y-con-el-foco-390--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · matching · «Proponer»: con la lista larga, la alerta queda a la vista y con el foco (390) 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /^buscar$/i })
+
+
+      226 |     ruta: "/challenges/ch-1",
+      227 |     abrir: async (page) => {
+    > 228 |       await page.getByRole("button", { name: /^buscar$/i }).click();
+          |                                                             ^
+      229 |       await page.getByRole("button", { name: /Proponer como candidata/ }).last().click();
+      230 |       return page.getByLabel(/Por qué esta capacidad sirve/);
+      231 |     },
+        at Object.abrir (/workspace/apps/web/e2e/alerta-a-la-vista.spec.ts:228:61)
+        at /workspace/apps/web/e2e/alerta-a-la-vista.spec.ts:250:32
+
+    Error Context: test-results/alerta-a-la-vista--289-·-m-1a702-la-vista-y-con-el-foco-390--chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/alerta-a-la-vista--289-·-m-1a702-la-vista-y-con-el-foco-390--chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/alerta-a-la-vista--289-·-m-1a702-la-vista-y-con-el-foco-390--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › e2e/auto-activate-last-context.spec.ts:301:7 › #337 · si la última membresía ya no está vigente no se abre ninguna › revocada la que usó: ni ésa ni la otra de la misma organización; lo dice y deja elegir 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('dialog').getByRole('button', { name: 'Universidad Adventista de Chile, Representante empresarial', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for locator('dialog').getByRole('button', { name: 'Universidad Adventista de Chile, Representante empresarial', exact: true })
+
+
+      373 |       // La revocada no se ofrece; la otra de la misma organización, sí.
+      374 |       const laOtra = dialogo.getByRole("button", { name: `${NOMBRE_UNACH}, ${representante.etiqueta}`, exact: true });
+    > 375 |       await expect(laOtra).toBeVisible();
+          |                            ^
+      376 |       await expect(dialogo.getByRole("button", { name: `${NOMBRE_UNACH}, ${gestora.etiqueta}`, exact: true })).toHaveCount(0);
+      377 |       await laOtra.focus();
+      378 |       await page.keyboard.press("Enter");
+        at /workspace/apps/web/e2e/auto-activate-last-context.spec.ts:375:28
+
+    Error Context: test-results/auto-activate-last-context-2c371-ación-lo-dice-y-deja-elegir-chromium/error-context.md
+
+    Error Context: test-results/auto-activate-last-context-2c371-ación-lo-dice-y-deja-elegir-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/auto-activate-last-context-2c371-ación-lo-dice-y-deja-elegir-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/auto-activate-last-context-2c371-ación-lo-dice-y-deja-elegir-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [chromium] › e2e/contexto-respuestas-tardias.spec.ts:143:7 › #321 · una respuesta lenta del contexto anterior › /needs: el listado de la universidad llega con la Secretaría activa y su fila no aparece NUNCA 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.waitForResponse: Test timeout of 30000ms exceeded.
+
+      161 |     // Con eso en el aire, María cambia a la Secretaría Técnica.
+      162 |     red.dejarPasar();
+    > 163 |     const listadoNuevo = page.waitForResponse(
+          |                               ^
+      164 |       (r) => esListado(r.url()) && r.request().method() === "GET" && r.status() === 200,
+      165 |     );
+      166 |     await elegirPorLaBarra(page, "Secretaría Técnica Ñuble, Gestor regional");
+        at /workspace/apps/web/e2e/contexto-respuestas-tardias.spec.ts:163:31
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      75 | async function elegirPorLaBarra(page: Page, opcion: string) {
+      76 |   await chip(page).click();
+    > 77 |   await page.getByRole("button", { name: opcion, exact: true }).click();
+         |                                                                 ^
+      78 |   await expect(page.locator("dialog")).toHaveCount(0);
+      79 | }
+      80 |
+        at elegirPorLaBarra (/workspace/apps/web/e2e/contexto-respuestas-tardias.spec.ts:77:65)
+        at /workspace/apps/web/e2e/contexto-respuestas-tardias.spec.ts:166:5
+
+    Error Context: test-results/contexto-respuestas-tardia-43fc8--y-su-fila-no-aparece-NUNCA-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-respuestas-tardia-43fc8--y-su-fila-no-aparece-NUNCA-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-respuestas-tardia-43fc8--y-su-fila-no-aparece-NUNCA-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [chromium] › e2e/contexto-respuestas-tardias.spec.ts:189:7 › #321 · una respuesta lenta del contexto anterior › el buscador de la barra no ofrece lo que encontró para el contexto anterior 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.waitForResponse: Test timeout of 30000ms exceeded.
+
+      195 |     await expect(lista.getByText(FRAMBUESA)).toBeVisible();
+      196 |
+    > 197 |     const busquedaNueva = page.waitForResponse(
+          |                                ^
+      198 |       (r) => new URL(r.url()).pathname === "/api/v1/search" && r.status() === 200,
+      199 |     );
+      200 |     await elegirPorLaBarra(page, "Secretaría Técnica Ñuble, Gestor regional");
+        at /workspace/apps/web/e2e/contexto-respuestas-tardias.spec.ts:197:32
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      75 | async function elegirPorLaBarra(page: Page, opcion: string) {
+      76 |   await chip(page).click();
+    > 77 |   await page.getByRole("button", { name: opcion, exact: true }).click();
+         |                                                                 ^
+      78 |   await expect(page.locator("dialog")).toHaveCount(0);
+      79 | }
+      80 |
+        at elegirPorLaBarra (/workspace/apps/web/e2e/contexto-respuestas-tardias.spec.ts:77:65)
+        at /workspace/apps/web/e2e/contexto-respuestas-tardias.spec.ts:200:5
+
+    Error Context: test-results/contexto-respuestas-tardia-bda8d-ó-para-el-contexto-anterior-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-respuestas-tardia-bda8d-ó-para-el-contexto-anterior-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-respuestas-tardia-bda8d-ó-para-el-contexto-anterior-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) [chromium] › e2e/contexto-respuestas-tardias.spec.ts:215:7 › #321 · doble cambio rápido A→B→A › universidad → Secretaría → universidad sin esperar: barra, datos y servidor dicen lo mismo 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      75 | async function elegirPorLaBarra(page: Page, opcion: string) {
+      76 |   await chip(page).click();
+    > 77 |   await page.getByRole("button", { name: opcion, exact: true }).click();
+         |                                                                 ^
+      78 |   await expect(page.locator("dialog")).toHaveCount(0);
+      79 | }
+      80 |
+        at elegirPorLaBarra (/workspace/apps/web/e2e/contexto-respuestas-tardias.spec.ts:77:65)
+        at /workspace/apps/web/e2e/contexto-respuestas-tardias.spec.ts:230:5
+
+    Error Context: test-results/contexto-respuestas-tardia-f17ec-s-y-servidor-dicen-lo-mismo-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-respuestas-tardia-f17ec-s-y-servidor-dicen-lo-mismo-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-respuestas-tardia-f17ec-s-y-servidor-dicen-lo-mismo-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de necesidad deja de enseñarla al activar un contexto que no la ve 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      117 |   await pagina.getByRole("button", { name: /^Contexto activo:/ }).click();
+      118 |   await expect(pagina.getByRole("heading", { name: "Cambiar contexto" })).toBeVisible();
+    > 119 |   await pagina.getByRole("button", { name: nombreAccesible, exact: true }).click();
+          |                                                                            ^
+      120 |   // La barra confirma el cambio: hasta que no lo diga, no hay nada que medir.
+      121 |   // El nombre va como cadena y no como expresión regular construida: Playwright
+      122 |   // ya busca por subcadena, y una RegExp con texto interpolado es justo lo que
+        at cambiarContextoA (/workspace/apps/web/e2e/contexto-y-fichas.spec.ts:119:76)
+        at /workspace/apps/web/e2e/contexto-y-fichas.spec.ts:139:5
+
+    Error Context: test-results/contexto-y-fichas-la-ficha-31140-ar-un-contexto-que-no-la-ve-chromium/error-context.md
+
+    Error Context: test-results/contexto-y-fichas-la-ficha-31140-ar-un-contexto-que-no-la-ve-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-y-fichas-la-ficha-31140-ar-un-contexto-que-no-la-ve-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-y-fichas-la-ficha-31140-ar-un-contexto-que-no-la-ve-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de necesidad vuelve a enseñarla al volver al contexto que sí la ve 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      117 |   await pagina.getByRole("button", { name: /^Contexto activo:/ }).click();
+      118 |   await expect(pagina.getByRole("heading", { name: "Cambiar contexto" })).toBeVisible();
+    > 119 |   await pagina.getByRole("button", { name: nombreAccesible, exact: true }).click();
+          |                                                                            ^
+      120 |   // La barra confirma el cambio: hasta que no lo diga, no hay nada que medir.
+      121 |   // El nombre va como cadena y no como expresión regular construida: Playwright
+      122 |   // ya busca por subcadena, y una RegExp con texto interpolado es justo lo que
+        at cambiarContextoA (/workspace/apps/web/e2e/contexto-y-fichas.spec.ts:119:76)
+        at /workspace/apps/web/e2e/contexto-y-fichas.spec.ts:158:5
+
+    Error Context: test-results/contexto-y-fichas-y-la-fic-be2df-er-al-contexto-que-sí-la-ve-chromium/error-context.md
+
+    Error Context: test-results/contexto-y-fichas-y-la-fic-be2df-er-al-contexto-que-sí-la-ve-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-y-fichas-y-la-fic-be2df-er-al-contexto-que-sí-la-ve-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-y-fichas-y-la-fic-be2df-er-al-contexto-que-sí-la-ve-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11) [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de proyecto deja de enseñarla al activar un contexto que no la ve 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      117 |   await pagina.getByRole("button", { name: /^Contexto activo:/ }).click();
+      118 |   await expect(pagina.getByRole("heading", { name: "Cambiar contexto" })).toBeVisible();
+    > 119 |   await pagina.getByRole("button", { name: nombreAccesible, exact: true }).click();
+          |                                                                            ^
+      120 |   // La barra confirma el cambio: hasta que no lo diga, no hay nada que medir.
+      121 |   // El nombre va como cadena y no como expresión regular construida: Playwright
+      122 |   // ya busca por subcadena, y una RegExp con texto interpolado es justo lo que
+        at cambiarContextoA (/workspace/apps/web/e2e/contexto-y-fichas.spec.ts:119:76)
+        at /workspace/apps/web/e2e/contexto-y-fichas.spec.ts:139:5
+
+    Error Context: test-results/contexto-y-fichas-la-ficha-d37ac-ar-un-contexto-que-no-la-ve-chromium/error-context.md
+
+    Error Context: test-results/contexto-y-fichas-la-ficha-d37ac-ar-un-contexto-que-no-la-ve-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-y-fichas-la-ficha-d37ac-ar-un-contexto-que-no-la-ve-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-y-fichas-la-ficha-d37ac-ar-un-contexto-que-no-la-ve-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12) [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de proyecto vuelve a enseñarla al volver al contexto que sí la ve 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      117 |   await pagina.getByRole("button", { name: /^Contexto activo:/ }).click();
+      118 |   await expect(pagina.getByRole("heading", { name: "Cambiar contexto" })).toBeVisible();
+    > 119 |   await pagina.getByRole("button", { name: nombreAccesible, exact: true }).click();
+          |                                                                            ^
+      120 |   // La barra confirma el cambio: hasta que no lo diga, no hay nada que medir.
+      121 |   // El nombre va como cadena y no como expresión regular construida: Playwright
+      122 |   // ya busca por subcadena, y una RegExp con texto interpolado es justo lo que
+        at cambiarContextoA (/workspace/apps/web/e2e/contexto-y-fichas.spec.ts:119:76)
+        at /workspace/apps/web/e2e/contexto-y-fichas.spec.ts:158:5
+
+    Error Context: test-results/contexto-y-fichas-y-la-fic-ed001-er-al-contexto-que-sí-la-ve-chromium/error-context.md
+
+    Error Context: test-results/contexto-y-fichas-y-la-fic-ed001-er-al-contexto-que-sí-la-ve-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-y-fichas-y-la-fic-ed001-er-al-contexto-que-sí-la-ve-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-y-fichas-y-la-fic-ed001-er-al-contexto-que-sí-la-ve-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  13) [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de desafío deja de enseñarla al activar un contexto que no la ve 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      117 |   await pagina.getByRole("button", { name: /^Contexto activo:/ }).click();
+      118 |   await expect(pagina.getByRole("heading", { name: "Cambiar contexto" })).toBeVisible();
+    > 119 |   await pagina.getByRole("button", { name: nombreAccesible, exact: true }).click();
+          |                                                                            ^
+      120 |   // La barra confirma el cambio: hasta que no lo diga, no hay nada que medir.
+      121 |   // El nombre va como cadena y no como expresión regular construida: Playwright
+      122 |   // ya busca por subcadena, y una RegExp con texto interpolado es justo lo que
+        at cambiarContextoA (/workspace/apps/web/e2e/contexto-y-fichas.spec.ts:119:76)
+        at /workspace/apps/web/e2e/contexto-y-fichas.spec.ts:139:5
+
+    Error Context: test-results/contexto-y-fichas-la-ficha-cad7c-ar-un-contexto-que-no-la-ve-chromium/error-context.md
+
+    Error Context: test-results/contexto-y-fichas-la-ficha-cad7c-ar-un-contexto-que-no-la-ve-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-y-fichas-la-ficha-cad7c-ar-un-contexto-que-no-la-ve-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-y-fichas-la-ficha-cad7c-ar-un-contexto-que-no-la-ve-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  14) [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de desafío vuelve a enseñarla al volver al contexto que sí la ve 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      117 |   await pagina.getByRole("button", { name: /^Contexto activo:/ }).click();
+      118 |   await expect(pagina.getByRole("heading", { name: "Cambiar contexto" })).toBeVisible();
+    > 119 |   await pagina.getByRole("button", { name: nombreAccesible, exact: true }).click();
+          |                                                                            ^
+      120 |   // La barra confirma el cambio: hasta que no lo diga, no hay nada que medir.
+      121 |   // El nombre va como cadena y no como expresión regular construida: Playwright
+      122 |   // ya busca por subcadena, y una RegExp con texto interpolado es justo lo que
+        at cambiarContextoA (/workspace/apps/web/e2e/contexto-y-fichas.spec.ts:119:76)
+        at /workspace/apps/web/e2e/contexto-y-fichas.spec.ts:158:5
+
+    Error Context: test-results/contexto-y-fichas-y-la-fic-0a491-er-al-contexto-que-sí-la-ve-chromium/error-context.md
+
+    Error Context: test-results/contexto-y-fichas-y-la-fic-0a491-er-al-contexto-que-sí-la-ve-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/contexto-y-fichas-y-la-fic-0a491-er-al-contexto-que-sí-la-ve-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/contexto-y-fichas-y-la-fic-0a491-er-al-contexto-que-sí-la-ve-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  15) [chromium] › e2e/pantallas.spec.ts:231:7 › elegir contexto pregunta sólo cuando hay algo que elegir › con una sola membresía no pregunta y sigue al trabajo 
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected pattern: /\/mi-trabajo$/
+    Received string:  "http://localhost:3100/contexto"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        14 × locator resolved to <html lang="es" data-vt-theme="light" data-scroll-behavior="smooth" data-vt-density="comfortable">…</html>
+           - unexpected value "http://localhost:3100/contexto"
+
+
+      238 |     // `app/(protected)/contexto/page.tsx`; si allí se cambia, esto se pone rojo,
+      239 |     // que es exactamente lo que tiene que pasar.
+    > 240 |     await expect(page).toHaveURL(/\/mi-trabajo$/);
+          |                        ^
+      241 |     await expect(page.locator("h1").first()).toHaveText(/mi trabajo/i);
+      242 |   });
+      243 |
+        at /workspace/apps/web/e2e/pantallas.spec.ts:240:24
+
+    Error Context: test-results/pantallas-elegir-contexto--863f2-pregunta-y-sigue-al-trabajo-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/pantallas-elegir-contexto--863f2-pregunta-y-sigue-al-trabajo-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/pantallas-elegir-contexto--863f2-pregunta-y-sigue-al-trabajo-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  16) [chromium] › e2e/red.spec.ts:115:7 › /red · el mapa y el grafo, en el navegador › la pantalla se arma entera y sin ensuciar la consola 
+
+    Error: HTTP 403 en http://localhost:3100/api/v1/network/by-region | Failed to load resource: the server responded with a status of 403 (Forbidden) @ http://localhost:3100/api/v1/network/by-region | HTTP 403 en http://localhost:3100/api/v1/network/by-region | Failed to load resource: the server responded with a status of 403 (Forbidden) @ http://localhost:3100/api/v1/network/by-region
+
+    expect(received).toHaveLength(expected)
+
+    Expected length: 0
+    Received length: 4
+    Received array:  ["HTTP 403 en http://localhost:3100/api/v1/network/by-region", "Failed to load resource: the server responded with a status of 403 (Forbidden) @ http://localhost:3100/api/v1/network/by-region", "HTTP 403 en http://localhost:3100/api/v1/network/by-region", "Failed to load resource: the server responded with a status of 403 (Forbidden) @ http://localhost:3100/api/v1/network/by-region"]
+
+      142 |      * existe.
+      143 |      */
+    > 144 |     expect(errores, errores.join(" | ")).toHaveLength(0);
+          |                                          ^
+      145 |   });
+      146 |
+      147 |   test("dibuja un punto por organización y una arista por vínculo", async ({ page }) => {
+        at /workspace/apps/web/e2e/red.spec.ts:144:42
+
+    Error Context: test-results/red--red-·-el-mapa-y-el-gr-06e6e-a-y-sin-ensuciar-la-consola-chromium/error-context.md
+
+    Error Context: test-results/red--red-·-el-mapa-y-el-gr-06e6e-a-y-sin-ensuciar-la-consola-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/red--red-·-el-mapa-y-el-gr-06e6e-a-y-sin-ensuciar-la-consola-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/red--red-·-el-mapa-y-el-gr-06e6e-a-y-sin-ensuciar-la-consola-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  17) [chromium] › e2e/red.spec.ts:175:7 › /red · el mapa y el grafo, en el navegador › el territorio pinta las 16 regiones, cada una con su sigla 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  locator('path[data-region]')
+    Expected: 16
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" with timeout 5000ms
+      - waiting for locator('path[data-region]')
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      177 |     // Las 16 SIEMPRE, tengan datos o no: una región en cero es información
+      178 |     // («aquí no hay»), no una ausencia que esconder.
+    > 179 |     await expect(page.locator("path[data-region]")).toHaveCount(16);
+          |                                                     ^
+      180 |     await expect(page.locator("[data-sigla]")).toHaveCount(16);
+      181 |     // Y la eñe se lee entera: `paint-order:stroke` le comía la tilde.
+      182 |     await expect(page.locator('[data-sigla="NB"]')).toHaveCount(1);
+        at /workspace/apps/web/e2e/red.spec.ts:179:53
+
+    Error Context: test-results/red--red-·-el-mapa-y-el-gr-00512-iones-cada-una-con-su-sigla-chromium/error-context.md
+
+    Error Context: test-results/red--red-·-el-mapa-y-el-gr-00512-iones-cada-una-con-su-sigla-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/red--red-·-el-mapa-y-el-gr-00512-iones-cada-una-con-su-sigla-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/red--red-·-el-mapa-y-el-gr-00512-iones-cada-una-con-su-sigla-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  18) [chromium] › e2e/red.spec.ts:185:7 › /red · el mapa y el grafo, en el navegador › cruce mapa → grafo: señalar una región apaga lo que no es suyo 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.hover: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /^Ñuble/ })
+
+
+      188 |     expect(await page.locator('[data-dim="true"]').count()).toBe(0);
+      189 |
+    > 190 |     await page.getByRole("button", { name: /^Ñuble/ }).hover();
+          |                                                        ^
+      191 |     await expect(page.locator('path[data-region="Ñuble"]')).toHaveAttribute("data-hover", "true");
+      192 |     await expect
+      193 |       .poll(() => page.locator('[data-dim="true"]').count(), {
+        at /workspace/apps/web/e2e/red.spec.ts:190:56
+
+    Error Context: test-results/red--red-·-el-mapa-y-el-gr-aba38-ión-apaga-lo-que-no-es-suyo-chromium/error-context.md
+
+    Error Context: test-results/red--red-·-el-mapa-y-el-gr-aba38-ión-apaga-lo-que-no-es-suyo-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/red--red-·-el-mapa-y-el-gr-aba38-ión-apaga-lo-que-no-es-suyo-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/red--red-·-el-mapa-y-el-gr-aba38-ión-apaga-lo-que-no-es-suyo-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  19) [chromium] › e2e/red.spec.ts:201:7 › /red · el mapa y el grafo, en el navegador › cruce grafo → mapa: señalar un nodo enciende SU región 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: locator('path[data-region="Ñuble"]')
+    Expected: "true"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveAttribute" with timeout 5000ms
+      - waiting for locator('path[data-region="Ñuble"]')
+
+
+      205 |     await nodo.hover();
+      206 |     // La organización propia declaró Chillán Viejo: su región sale del catálogo.
+    > 207 |     await expect(page.locator('path[data-region="Ñuble"]')).toHaveAttribute("data-hover", "true");
+          |                                                             ^
+      208 |   });
+      209 |
+      210 |   test("se arrastra un nodo Y SE QUEDA donde lo sueltan", async ({ page }) => {
+        at /workspace/apps/web/e2e/red.spec.ts:207:61
+
+    Error Context: test-results/red--red-·-el-mapa-y-el-gr-aa242--un-nodo-enciende-SU-región-chromium/error-context.md
+
+    Error Context: test-results/red--red-·-el-mapa-y-el-gr-aa242--un-nodo-enciende-SU-región-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/red--red-·-el-mapa-y-el-gr-aa242--un-nodo-enciende-SU-región-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/red--red-·-el-mapa-y-el-gr-aa242--un-nodo-enciende-SU-región-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  20) [chromium] › e2e/roles/gestor-institucional.spec.ts:98:7 › Rol · gestor institucional (María, UnACh) › entra y sus contextos son los vigentes: la revocada no se ofrece 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('dialog', { name: 'Cambiar contexto' }).getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 15000ms
+      - waiting for getByRole('dialog', { name: 'Cambiar contexto' }).getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      133 |         exact: true,
+      134 |       }),
+    > 135 |     ).toBeVisible({ timeout: 15_000 });
+          |       ^
+      136 |     await expect(dialogo.getByText(/No tienes organizaciones asignadas/)).toHaveCount(0);
+      137 |     await expect(page.getByRole("button", { name: /Consultora Andes/ })).toHaveCount(0);
+      138 |   });
+        at /workspace/apps/web/e2e/roles/gestor-institucional.spec.ts:135:7
+
+    Error Context: test-results/roles-gestor-institucional-7b468-es-la-revocada-no-se-ofrece-chromium/error-context.md
+
+    Error Context: test-results/roles-gestor-institucional-7b468-es-la-revocada-no-se-ofrece-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/roles-gestor-institucional-7b468-es-la-revocada-no-se-ofrece-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/roles-gestor-institucional-7b468-es-la-revocada-no-se-ofrece-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  21) [chromium] › e2e/roles/gestor-institucional.spec.ts:177:7 › Rol · gestor institucional (María, UnACh) › cambiar de contexto por la barra recalcula lo que ve y con qué rol 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.waitForResponse: Test timeout of 30000ms exceeded.
+
+      192 |     // #321: la pantalla tiene que VOLVER A PREGUNTAR. Se escucha desde antes
+      193 |     // de pulsar: la activación y, DESPUÉS de su respuesta, un listado nuevo.
+    > 194 |     const activacion = page.waitForResponse(
+          |                             ^
+      195 |       (r) => r.url().endsWith("/api/v1/contexts/actions/activate") && r.request().method() === "POST",
+      196 |     );
+      197 |     let activado = false;
+        at /workspace/apps/web/e2e/roles/gestor-institucional.spec.ts:194:29
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Secretaría Técnica Ñuble, Gestor regional', exact: true })
+
+
+      213 |     await page
+      214 |       .getByRole("button", { name: "Secretaría Técnica Ñuble, Gestor regional", exact: true })
+    > 215 |       .click();
+          |        ^
+      216 |     expect((await activacion).status(), "activar el contexto no respondió bien").toBeLessThan(300);
+      217 |     expect(
+      218 |       await listadoNuevo,
+        at /workspace/apps/web/e2e/roles/gestor-institucional.spec.ts:215:8
+
+    Error Context: test-results/roles-gestor-institucional-b02b5-ula-lo-que-ve-y-con-qué-rol-chromium/error-context.md
+
+    Error Context: test-results/roles-gestor-institucional-b02b5-ula-lo-que-ve-y-con-qué-rol-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/roles-gestor-institucional-b02b5-ula-lo-que-ve-y-con-qué-rol-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/roles-gestor-institucional-b02b5-ula-lo-que-ve-y-con-qué-rol-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  21 failed
+    [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · prácticas · «Descartar»: con la lista larga, la alerta queda a la vista y con el foco (1440) 
+    [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · matching · «Proponer»: con la lista larga, la alerta queda a la vista y con el foco (1440) 
+    [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · prácticas · «Descartar»: con la lista larga, la alerta queda a la vista y con el foco (390) 
+    [chromium] › e2e/alerta-a-la-vista.spec.ts:241:9 › #289 · matching · «Proponer»: con la lista larga, la alerta queda a la vista y con el foco (390) 
+    [chromium] › e2e/auto-activate-last-context.spec.ts:301:7 › #337 · si la última membresía ya no está vigente no se abre ninguna › revocada la que usó: ni ésa ni la otra de la misma organización; lo dice y deja elegir 
+    [chromium] › e2e/contexto-respuestas-tardias.spec.ts:143:7 › #321 · una respuesta lenta del contexto anterior › /needs: el listado de la universidad llega con la Secretaría activa y su fila no aparece NUNCA 
+    [chromium] › e2e/contexto-respuestas-tardias.spec.ts:189:7 › #321 · una respuesta lenta del contexto anterior › el buscador de la barra no ofrece lo que encontró para el contexto anterior 
+    [chromium] › e2e/contexto-respuestas-tardias.spec.ts:215:7 › #321 · doble cambio rápido A→B→A › universidad → Secretaría → universidad sin esperar: barra, datos y servidor dicen lo mismo 
+    [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de necesidad deja de enseñarla al activar un contexto que no la ve 
+    [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de necesidad vuelve a enseñarla al volver al contexto que sí la ve 
+    [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de proyecto deja de enseñarla al activar un contexto que no la ve 
+    [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de proyecto vuelve a enseñarla al volver al contexto que sí la ve 
+    [chromium] › e2e/contexto-y-fichas.spec.ts:131:7 › la ficha de desafío deja de enseñarla al activar un contexto que no la ve 
+    [chromium] › e2e/contexto-y-fichas.spec.ts:150:7 › y la ficha de desafío vuelve a enseñarla al volver al contexto que sí la ve 
+    [chromium] › e2e/pantallas.spec.ts:231:7 › elegir contexto pregunta sólo cuando hay algo que elegir › con una sola membresía no pregunta y sigue al trabajo 
+    [chromium] › e2e/red.spec.ts:115:7 › /red · el mapa y el grafo, en el navegador › la pantalla se arma entera y sin ensuciar la consola 
+    [chromium] › e2e/red.spec.ts:175:7 › /red · el mapa y el grafo, en el navegador › el territorio pinta las 16 regiones, cada una con su sigla 
+    [chromium] › e2e/red.spec.ts:185:7 › /red · el mapa y el grafo, en el navegador › cruce mapa → grafo: señalar una región apaga lo que no es suyo 
+    [chromium] › e2e/red.spec.ts:201:7 › /red · el mapa y el grafo, en el navegador › cruce grafo → mapa: señalar un nodo enciende SU región 
+    [chromium] › e2e/roles/gestor-institucional.spec.ts:98:7 › Rol · gestor institucional (María, UnACh) › entra y sus contextos son los vigentes: la revocada no se ofrece 
+    [chromium] › e2e/roles/gestor-institucional.spec.ts:177:7 › Rol · gestor institucional (María, UnACh) › cambiar de contexto por la barra recalcula lo que ve y con qué rol 
+  327 passed (20.1m)
+
+════ e2e: Playwright salió con 1 ════
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
+     La base vt_e2e queda en pie para mirarla; la próxima corrida la reconstruye.

@@ -1,0 +1,213 @@
+
+ RUN  v3.2.7 /workspace/apps/api
+
+stdout | src/practicas-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:7567) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > #280: descartar con un motivo corto es 400 y dice el mínimo
+{"timestamp":"2026-12-15T18:22:18.134Z","correlationId":"9f4c89b3-cf9c-4624-b639-2238820417e9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":400,"latencyMs":8,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > una oportunidad nace en borrador y no se publica sin plazo (RF-001)
+{"timestamp":"2026-12-15T18:22:18.417Z","correlationId":"5f82f8c5-f96f-4c4e-a295-748dfb9f561f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > una oportunidad nace en borrador y no se publica sin plazo (RF-001)
+{"timestamp":"2026-12-15T18:22:18.438Z","correlationId":"065b753c-bc7f-4218-9537-c13ed6293030","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":400,"latencyMs":4,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > una oportunidad nace en borrador y no se publica sin plazo (RF-001)
+{"timestamp":"2026-12-15T18:22:18.455Z","correlationId":"dff36d1a-06b4-4920-8cb0-24c82f7747fe","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > la publicada la ve otra organización, pero no la edita
+{"timestamp":"2026-12-15T18:22:18.473Z","correlationId":"0fc1dabe-4377-424d-8e36-3bb4c75b25cc","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > la publicada la ve otra organización, pero no la edita
+{"timestamp":"2026-12-15T18:22:18.490Z","correlationId":"7aa70e99-91f4-4de8-adcf-9546713d2504","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":404,"latencyMs":1,"errorCode":"VT_NOT_FOUND"}
+
+···stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > #314 g2 (I-30): postular responde 403 diciendo qué pasa y qué hacer, y no escribe nada
+{"timestamp":"2026-12-15T18:22:18.503Z","correlationId":"70e2348a-fda5-485e-9af5-f81e3cc92bb0","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > RF-009: la postulación la ven las DOS partes y NADIE más; quien publica no recibe el NOMBRE antes de seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:18.518Z","correlationId":"6810dc1a-fd06-4175-85fa-1c9492f5555d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > RF-009: la postulación la ven las DOS partes y NADIE más; quien publica no recibe el NOMBRE antes de seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:18.531Z","correlationId":"24120c75-9dc7-4b57-a9c8-8dcb9fa054bf","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > RF-009: la postulación la ven las DOS partes y NADIE más; quien publica no recibe el NOMBRE antes de seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:18.539Z","correlationId":"dd6dcf00-05c2-4574-b4df-ea81000fcd2d","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T18:22:18.546Z","correlationId":"85ca436c-4d53-4616-a7e4-870762626141","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":1,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T18:22:18.554Z","correlationId":"368e2b51-11c6-42e3-862c-f421c17ecbc6","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":404,"latencyMs":3,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T18:22:18.568Z","correlationId":"9267293f-741a-432a-abdd-2412de5b2725","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T18:22:18.580Z","correlationId":"63e0884b-9364-4dec-9234-8c68555cf09e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":1,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > VER y DECIDIR son cosas distintas (RF-006)
+{"timestamp":"2026-12-15T18:22:18.587Z","correlationId":"28932105-8e6a-49b7-bc7b-867f16197dea","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":1,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T18:22:18.595Z","correlationId":"681d6dff-b5bf-4a8d-a2f1-e3390ca7da81","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T18:22:18.604Z","correlationId":"5d8fe996-1baf-4d2c-8331-db850fefab67","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":4,"errorCode":null}
+
+···stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T18:22:18.618Z","correlationId":"b51c3480-80a9-4273-890a-a70040fb5853","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":201,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T18:22:18.627Z","correlationId":"7b42dd25-0327-4781-9e27-a8bae139624b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":400,"latencyMs":1,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T18:22:18.636Z","correlationId":"7d153374-c75c-48fc-bbcb-fb3439f67373","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":400,"latencyMs":1,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T18:22:18.642Z","correlationId":"b7e75743-9c17-4e22-8551-927f17a565bb","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":400,"latencyMs":1,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+{"timestamp":"2026-12-15T18:22:18.652Z","correlationId":"a7b224e0-66df-4813-8772-d298cb053dae","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)
+{"timestamp":"2026-12-15T18:22:18.666Z","correlationId":"e2d03e81-4a13-4654-8e9c-15d934d608b5","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)
+{"timestamp":"2026-12-15T18:22:18.672Z","correlationId":"8bb3c794-931b-41a0-a6a7-44647e49b0bc","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)
+{"timestamp":"2026-12-15T18:22:18.677Z","correlationId":"78bf182a-fa7d-4c45-8f42-0f33f3924cf9","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)
+{"timestamp":"2026-12-15T18:22:18.683Z","correlationId":"240395b5-5101-44dc-bb09-780876d9fb42","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":1,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)
+{"timestamp":"2026-12-15T18:22:18.691Z","correlationId":"9e038b18-ef64-4ab4-88eb-0ff79e0f85dc","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)
+{"timestamp":"2026-12-15T18:22:18.700Z","correlationId":"7ac6b3d8-5dee-48af-adfd-81a6deca0d95","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":404,"latencyMs":2,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)
+{"timestamp":"2026-12-15T18:22:18.715Z","correlationId":"d95a2e0d-f4b1-41c8-abb4-e1bcf3b1ffd6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)
+{"timestamp":"2026-12-15T18:22:18.727Z","correlationId":"ef060ea6-5478-4088-9727-306e72651fc3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":409,"latencyMs":2,"errorCode":"VT_CONFLICT"}
+
+··stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > H2 del CONTRA de la 0111: seleccionar → asignar → descartar es 409 que dice qué hacer, no 500
+{"timestamp":"2026-12-15T18:22:18.740Z","correlationId":"924f9440-26c6-499f-90d7-9ae33416e1f4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > H2 del CONTRA de la 0111: seleccionar → asignar → descartar es 409 que dice qué hacer, no 500
+{"timestamp":"2026-12-15T18:22:18.749Z","correlationId":"2bfa5938-05c8-4134-9628-e13a43984ef0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > H2 del CONTRA de la 0111: seleccionar → asignar → descartar es 409 que dice qué hacer, no 500
+{"timestamp":"2026-12-15T18:22:18.758Z","correlationId":"88f7cf3d-300b-4ad0-be2d-0c9f50201e6c","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > H2 del CONTRA de la 0111: seleccionar → asignar → descartar es 409 que dice qué hacer, no 500
+{"timestamp":"2026-12-15T18:22:18.765Z","correlationId":"41616754-ce8a-4a35-991b-be701c39f87f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/discard","status":409,"latencyMs":3,"errorCode":"VT_CONFLICT"}
+
+stdout | src/practicas-http.test.ts > M07: prácticas por HTTP > el listado de oportunidades dice CUANTAS hay, no solo las que caben
+{"timestamp":"2026-12-15T18:22:18.775Z","correlationId":"a2494edc-8ab5-4492-9ac4-204c6f072cc6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities","status":200,"latencyMs":3,"errorCode":null}
+
+···stdout | src/practicas-postulante-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:7590) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > lado UnACh: nombrar a una persona de la UBB en el cuerpo es el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.530Z","correlationId":"63949afe-2bde-463e-8ab6-902bc1b5a5dd","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":15,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > lado UnACh: nombrar a una persona de la UBB en el cuerpo es el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.823Z","correlationId":"c5dd90bc-e448-4c92-bdbc-73cd192f5828","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > lado UnACh: nombrar a una persona de la UBB en el cuerpo es el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.838Z","correlationId":"11536352-52c0-4971-b33c-86223623bdbf","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":1,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > lado UBB: nombrar a una persona de UnACh en el cuerpo es el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.859Z","correlationId":"5a10b574-2276-4a6c-9ecb-4a0bad0bd001","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > lado UBB: nombrar a una persona de UnACh en el cuerpo es el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.875Z","correlationId":"c86c7b1b-e83d-484e-8fc4-c19682608be5","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > lado UBB: nombrar a una persona de UnACh en el cuerpo es el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.882Z","correlationId":"6d4d9ca7-12f7-4b79-b693-d1afa19458dc","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta
+{"timestamp":"2026-12-15T18:22:19.892Z","correlationId":"28c639bd-e98f-4418-bb9f-addf610ae040","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta
+{"timestamp":"2026-12-15T18:22:19.900Z","correlationId":"d07edf3a-351d-4082-a504-6f363a46e9d3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta
+{"timestamp":"2026-12-15T18:22:19.907Z","correlationId":"43900c9f-1cc7-4b58-a36f-8b0e95aa7ac3","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta
+{"timestamp":"2026-12-15T18:22:19.913Z","correlationId":"43c2bb0c-d89e-435f-8ebc-7e21026e0b1f","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta
+{"timestamp":"2026-12-15T18:22:19.919Z","correlationId":"5a4af294-c32d-4a13-96a3-86d9cdfe0d81","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":1,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta
+{"timestamp":"2026-12-15T18:22:19.923Z","correlationId":"a0ab92c9-9c10-4bc4-bd51-428f1698576e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta
+{"timestamp":"2026-12-15T18:22:19.928Z","correlationId":"ae0fed9d-a739-48bb-96a5-40cbcd6de0b9","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta
+{"timestamp":"2026-12-15T18:22:19.933Z","correlationId":"1fe1ae51-c65c-4ba0-ad80-91222691275b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > con Idempotency-Key tampoco escribe: ni postulación ni reserva de la clave
+{"timestamp":"2026-12-15T18:22:19.941Z","correlationId":"b696dc4b-c358-45b7-ae58-7fa99f0c742b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > con Idempotency-Key tampoco escribe: ni postulación ni reserva de la clave
+{"timestamp":"2026-12-15T18:22:19.948Z","correlationId":"9a4f68d1-14fc-40ae-b684-8fb48b5b6626","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > con Idempotency-Key tampoco escribe: ni postulación ni reserva de la clave
+{"timestamp":"2026-12-15T18:22:19.953Z","correlationId":"d9b718f7-49d5-4280-ac21-09aac6c42ba0","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+···stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > la misma persona desde OTRA de sus organizaciones: el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.964Z","correlationId":"9da7bde4-b36c-4fbf-a16b-a726628c2af0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > la misma persona desde OTRA de sus organizaciones: el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.971Z","correlationId":"1ee09fe4-4813-4c44-b41c-d3e9a1108f43","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > la misma persona desde OTRA de sus organizaciones: el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.976Z","correlationId":"881a0197-0d9a-4d1c-a5a9-7be157daca0e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > la misma persona desde OTRA de sus organizaciones: el mismo 403, sin fila
+{"timestamp":"2026-12-15T18:22:19.980Z","correlationId":"620b7cdf-250c-4dca-a021-ac50809903df","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":403,"latencyMs":0,"errorCode":"VT_AUTH_FORBIDDEN"}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > RF-009 por los dos lados, con dos postulantes: cada una ve la suya con nombre; quien publica, las dos sin nombre hasta seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:19.989Z","correlationId":"8176a64a-3831-4284-a807-574a2a005845","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > RF-009 por los dos lados, con dos postulantes: cada una ve la suya con nombre; quien publica, las dos sin nombre hasta seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:19.996Z","correlationId":"0ddffff1-1fa2-4342-98ee-ddbf9f3576de","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > RF-009 por los dos lados, con dos postulantes: cada una ve la suya con nombre; quien publica, las dos sin nombre hasta seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:20.008Z","correlationId":"cca7834f-f843-4747-b442-c517379bbfe2","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > RF-009 por los dos lados, con dos postulantes: cada una ve la suya con nombre; quien publica, las dos sin nombre hasta seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:20.023Z","correlationId":"9f385f35-f253-451a-b7ab-815ad83972ad","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > RF-009 por los dos lados, con dos postulantes: cada una ve la suya con nombre; quien publica, las dos sin nombre hasta seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:20.030Z","correlationId":"05570ab8-dcd9-4882-9e79-7cfa1b0406c3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > RF-009 por los dos lados, con dos postulantes: cada una ve la suya con nombre; quien publica, las dos sin nombre hasta seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:20.041Z","correlationId":"66beee53-06f8-42fd-8a67-2d5fd0fdbe56","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/practicas-postulante-http.test.ts > #364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar > RF-009 por los dos lados, con dos postulantes: cada una ve la suya con nombre; quien publica, las dos sin nombre hasta seleccionar (I-30)
+{"timestamp":"2026-12-15T18:22:20.053Z","correlationId":"7b7191e1-d490-4ec4-baca-ad471e1435ee","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":2,"errorCode":null}
+
+···
+
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+   Start at  18:22:16
+   Duration  3.50s (transform 736ms, setup 205ms, collect 1.52s, tests 1.48s, environment 0ms, prepare 92ms)
+

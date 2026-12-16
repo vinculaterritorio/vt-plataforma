@@ -118,51 +118,6 @@ const exigirOportunidadPropia = async (
 };
 
 /**
- * Ancla a desafío/proyecto (RF-003). Mismo texto si el id no existe, es ajeno
- * o no es visible bajo la RLS de quien pide (#323): no se distingue.
- */
-export const MENSAJE_ANCLA_NO_DISPONIBLE =
-  "Ese desafío o proyecto no existe o no está disponible para anclar esta oportunidad.";
-
-/** Seguimiento sólo sobre una práctica en curso (Oleada A). */
-export const MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO =
-  "Esa práctica ya no está en curso: el seguimiento se registra antes de cerrarla.";
-
-/** Tutor: membresía vigente de quien publica, no de otra organización. */
-export const MENSAJE_TUTOR_AJENO =
-  "La persona tutora no es válida: elígela de la lista de tu organización.";
-
-/**
- * RF-003 · Oleada A. El ancla tiene que existir Y ser de la organización
- * activa (desafío propio o proyecto propio). Mismo 400 si es ajeno o
- * inexistente; sin distinguir (#323).
- */
-const exigirAnclaPropia = async (
-  t: Tx,
-  ctx: RequestContext,
-  subjectType: string | undefined,
-  subjectId: string | undefined,
-): Promise<void> => {
-  if (!subjectType && !subjectId) return;
-  if (!subjectType || !subjectId) {
-    return validacion("Para anclar hace falta el tipo y el identificador del desafío o proyecto.");
-  }
-  if (!["challenge", "project"].includes(subjectType)) {
-    return validacion("Sólo se puede colgar de un desafío o de un proyecto.");
-  }
-  if (!ES_UUID.test(subjectId)) {
-    return validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
-  }
-
-  const sql =
-    subjectType === "challenge"
-      ? `SELECT 1 FROM challenge WHERE id = $1 AND organization_id = $2`
-      : `SELECT 1 FROM project WHERE id = $1 AND organization_id = $2`;
-  const fila = rows(await t.query(sql, [subjectId, ctx.organizationId]));
-  if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
-};
-
-/**
  * #400 — el nombre de la organización acompaña a la oportunidad, como en
  * desafíos, capacidades, matching y convenios. Los `INSERT/UPDATE … RETURNING *`
  * no lo traen, y la respuesta tiene que tener la misma forma venga de una
@@ -178,6 +133,141 @@ const conOrganizacion = async (t: Tx, fila: Row): Promise<Row> => {
   return { ...fila, organization_name: org?.legal_name ?? null };
 };
 
+/**
+ * D13 / Oleada A — anclar a desafío o proyecto.
+ *
+ * El mismo mensaje para lo ajeno y lo inexistente (patrón #323): no se distingue
+ * y no se escribe fila ni auditoría si falla. Bajo `withTenantContext` la RLS
+ * ya oculta lo que no se puede ver; además se exige:
+ *  - desafío: de la organización activa;
+ *  - proyecto: de la organización activa o con fila en `project_organization`
+ *    visible bajo la RLS de quien pide.
+ *
+ * Bloqueo medido (2026-12-15, sin migración): `project_tenant_isolation` deja
+ * ver `project` sólo a la dueña; `project_organization_se_lee_con_su_proyecto`
+ * exige ver ese `project`. El participante no lee ni el proyecto ni su fila
+ * en `project_organization`, así que el EXISTS de abajo nunca encuentra fila
+ * en la sesión HTTP (participa → 400, mismo mensaje que fantasma). El predicado
+ * D13 queda escrito; I-9b lo acredita con el proyecto visible a la dueña.
+ * Abrir participa→201 exige cambiar RLS o una función SECURITY DEFINER.
+ * ADR-001: lectura SQL directa.
+ */
+const MENSAJE_ANCLA_NO_DISPONIBLE =
+  "Ese desafío o proyecto no existe o no está disponible para anclar. " +
+  "Elige uno de tu organización o un proyecto en el que participes.";
+
+const exigirAnclaPropiaOParticipada = async (
+  t: Tx,
+  ctx: RequestContext,
+  subjectType: string | undefined | null,
+  subjectId: string | undefined | null,
+): Promise<{ subjectType: string | null; subjectId: string | null }> => {
+  const tipo = subjectType == null || subjectType === "" ? null : String(subjectType);
+  const id = subjectId == null || subjectId === "" ? null : String(subjectId);
+  if (tipo == null && id == null) return { subjectType: null, subjectId: null };
+  if (tipo == null || id == null) {
+    validacion("Para anclar hay que indicar el tipo y el identificador juntos.");
+  }
+  if (!["challenge", "project"].includes(tipo!)) {
+    validacion("Sólo se puede colgar de un desafío o de un proyecto.");
+  }
+  if (!ES_UUID.test(id!)) {
+    validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+  }
+
+  if (tipo === "challenge") {
+    const fila = rows(
+      await t.query(
+        `SELECT 1 FROM challenge
+          WHERE id = $1 AND organization_id = $2`,
+        [id, ctx.organizationId],
+      ),
+    );
+    if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+  } else {
+    // Dueña O participa (D13). Con RLS vigente el EXISTS no ayuda al
+    // colaborador: no ve `project` ni `project_organization` (ver bloqueo arriba).
+    const fila = rows(
+      await t.query(
+        `SELECT 1 FROM project p
+          WHERE p.id = $1
+            AND (
+              p.organization_id = $2
+              OR EXISTS (
+                SELECT 1 FROM project_organization po
+                 WHERE po.project_id = p.id AND po.organization_id = $2
+              )
+            )`,
+        [id, ctx.organizationId],
+      ),
+    );
+    if (fila.length === 0) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
+  }
+  return { subjectType: tipo, subjectId: id };
+};
+
+/** Filtro opcional de listado/conteo por ancla y/o carrera (B1). */
+export type FiltroAncla = {
+  // `| undefined` explícito: con exactOptionalPropertyTypes, `?:` no admite
+  // pasar la clave con valor undefined desde el controlador.
+  subjectType?: string | undefined;
+  subjectId?: string | undefined;
+  /** B1: oportunidades dirigidas a una carrera. */
+  programId?: string | undefined;
+};
+
+const normalizarFiltroAncla = (filtro?: FiltroAncla): { tipo: string; id: string } | null => {
+  if (!filtro) return null;
+  const tipo = filtro.subjectType?.trim() || "";
+  const id = filtro.subjectId?.trim() || "";
+  if (!tipo && !id) return null;
+  if (!tipo || !id) {
+    validacion("Para filtrar por ancla hay que enviar subjectType y subjectId juntos.");
+  }
+  if (!["challenge", "project"].includes(tipo)) {
+    validacion("Sólo se filtra por desafío o proyecto.");
+  }
+  if (!ES_UUID.test(id)) {
+    validacion("El identificador del ancla no es válido.");
+  }
+  return { tipo, id };
+};
+
+/** Fragmento WHERE + params compartido por contar y listar (ancla A + programId B1). */
+const whereOportunidades = (
+  filtro?: FiltroAncla,
+): { sql: string; params: unknown[] } => {
+  const ancla = normalizarFiltroAncla(
+    filtro
+      ? { subjectType: filtro.subjectType, subjectId: filtro.subjectId }
+      : undefined,
+  );
+  const params: unknown[] = [];
+  const partes: string[] = [];
+  if (ancla) {
+    params.push(ancla.tipo);
+    const iTipo = params.length;
+    params.push(ancla.id);
+    const iId = params.length;
+    partes.push(`o.subject_type = $${iTipo} AND o.subject_id = $${iId}`);
+  }
+  const programId = filtro?.programId?.trim() || "";
+  if (programId) {
+    if (!ES_UUID.test(programId)) {
+      validacion("El filtro de carrera no es válido.");
+    }
+    params.push(programId);
+    partes.push(
+      `EXISTS (SELECT 1 FROM internship_opportunity_program op
+                WHERE op.opportunity_id = o.id AND op.program_id = $${params.length})`,
+    );
+  }
+  return {
+    sql: partes.length ? `WHERE ${partes.join(" AND ")}` : "",
+    params,
+  };
+};
+
 /** RF-001 a RF-003. Nace en borrador: publicar es otro acto. */
 export const crearOportunidad = async (
   tx: Tx,
@@ -190,7 +280,12 @@ export const crearOportunidad = async (
     if (!(TIPOS_DE_OPORTUNIDAD as readonly string[]).includes(String(input.kind))) {
       validacion(`Tipo inválido. Válidos: ${TIPOS_DE_OPORTUNIDAD.join(", ")}.`);
     }
-    await exigirAnclaPropia(t, ctx, input.subjectType, input.subjectId);
+    const ancla = await exigirAnclaPropiaOParticipada(
+      t,
+      ctx,
+      input.subjectType,
+      input.subjectId,
+    );
 
     const hostArea = input.hostArea?.trim() || null;
     if (
@@ -217,8 +312,8 @@ export const crearOportunidad = async (
           input.vacancies ?? 1,
           input.startsOn ?? null,
           input.endsOn ?? null,
-          input.subjectType ?? null,
-          input.subjectId ?? null,
+          ancla.subjectType,
+          ancla.subjectId,
           hostArea,
           input.unitId || null,
         ],
@@ -227,8 +322,8 @@ export const crearOportunidad = async (
 
     await registrarEvento(t, ctx, {
       eventType: "InternshipOpportunityCreated",
-      subjectType: input.subjectType ?? "organization",
-      subjectId: String(input.subjectId ?? ctx.organizationId),
+      subjectType: ancla.subjectType ?? "organization",
+      subjectId: String(ancla.subjectId ?? ctx.organizationId),
     });
     return conOrganizacion(t, fila!);
   });
@@ -267,67 +362,15 @@ export const publicarOportunidad = async (
     return conOrganizacion(t, fila!);
   });
 
-/** Filtro opcional del listado: mismo WHERE en contar y en listar. */
-export type FiltroOportunidades = {
-  limite?: number;
-  desplazamiento?: number;
-  subjectType?: string;
-  subjectId?: string;
-  /** B1: oportunidades dirigidas a una carrera. */
-  programId?: string;
-};
-
-/** Valida y normaliza el filtro de ancla, o undefined si no viene. */
-const filtroAncla = (
-  subjectType?: string,
-  subjectId?: string,
-): { subjectType: string; subjectId: string } | undefined => {
-  if (!subjectType && !subjectId) return undefined;
-  if (!subjectType || !subjectId || !["challenge", "project"].includes(subjectType)) {
-    return validacion("El filtro de ancla pide tipo (challenge|project) e identificador.");
-  }
-  if (!ES_UUID.test(subjectId)) {
-    return validacion("El filtro de ancla no es válido.");
-  }
-  return { subjectType, subjectId };
-};
-
-/** Fragmento WHERE + params compartido por contar y listar. */
-const whereOportunidades = (
-  filtro: Pick<FiltroOportunidades, "subjectType" | "subjectId" | "programId">,
-): { sql: string; params: unknown[] } => {
-  const ancla = filtroAncla(filtro.subjectType, filtro.subjectId);
-  const params: unknown[] = [];
-  const partes: string[] = [];
-  if (ancla) {
-    params.push(ancla.subjectType);
-    const iTipo = params.length;
-    params.push(ancla.subjectId);
-    const iId = params.length;
-    partes.push(`o.subject_type = $${iTipo} AND o.subject_id = $${iId}`);
-  }
-  if (filtro.programId) {
-    if (!ES_UUID.test(filtro.programId)) {
-      validacion("El filtro de carrera no es válido.");
-    }
-    params.push(filtro.programId);
-    partes.push(
-      `EXISTS (SELECT 1 FROM internship_opportunity_program op
-                WHERE op.opportunity_id = o.id AND op.program_id = $${params.length})`,
-    );
-  }
-  return {
-    sql: partes.length ? `WHERE ${partes.join(" AND ")}` : "",
-    params,
-  };
-};
-
 /** Lo que se ve: la propia y las publicadas de las demás (política FOR SELECT). */
-/** Cuantas hay EN TOTAL, que es lo que una pagina llena no dice. */
+/**
+ * Cuantas hay EN TOTAL, que es lo que una pagina llena no dice.
+ * El filtro de ancla usa el MISMO WHERE que `listarOportunidades`.
+ */
 export const contarOportunidades = async (
   tx: Tx,
   ctx: RequestContext,
-  filtro: Pick<FiltroOportunidades, "subjectType" | "subjectId" | "programId"> = {},
+  filtro?: FiltroAncla,
 ): Promise<number> =>
   withTenantContext(tx, ctx, async (t) => {
     const w = whereOportunidades(filtro);
@@ -344,17 +387,27 @@ export const contarOportunidades = async (
  * Acotado desde el 12-09-2026. El frontend YA mandaba `limit` —via `conTope`—
  * y este endpoint lo IGNORABA: la pantalla creia estar acotando y no lo estaba.
  * Medido sobre los siete servicios que mandan tope: cinco no lo leian.
+ *
+ * Oleada A: filtro opcional `subjectType`+`subjectId` (mismo WHERE que el conteo).
  */
 export const listarOportunidades = async (
   tx: Tx,
   ctx: RequestContext,
-  opciones: FiltroOportunidades = { limite: 100, desplazamiento: 0 },
+  opciones: {
+    limite: number;
+    desplazamiento: number;
+    subjectType?: string | undefined;
+    subjectId?: string | undefined;
+    programId?: string | undefined;
+  } = { limite: 100, desplazamiento: 0 },
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
-    const limite = opciones.limite ?? 100;
-    const desplazamiento = opciones.desplazamiento ?? 0;
-    const w = whereOportunidades(opciones);
-    const params = [...w.params, limite, desplazamiento];
+    const w = whereOportunidades({
+      subjectType: opciones.subjectType,
+      subjectId: opciones.subjectId,
+      programId: opciones.programId,
+    });
+    const params = [...w.params, opciones.limite, opciones.desplazamiento];
     const lim = params.length - 1;
     const off = params.length;
     return rows(
@@ -363,6 +416,7 @@ export const listarOportunidades = async (
            FROM internship_opportunity o
            JOIN organization org ON org.id = o.organization_id
           ${w.sql}
+          -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
           ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
           LIMIT $${lim} OFFSET $${off}`,
         params,
@@ -725,10 +779,34 @@ export const crearAsignacion = async (
     if (!esFecha(String(input.startsOn)) || !esFechaOVacia(input.endsOn)) {
       validacion("Las fechas de la asignación se escriben como aaaa-mm-dd.");
     }
-    if (input.tutorMembershipId != null && !ES_UUID.test(String(input.tutorMembershipId))) {
-      validacion(MENSAJE_TUTOR_AJENO);
-    }
+    // Primero la postulación (404/409); después el tutor (400). Si se valida el
+    // tutor antes, un id de postulación ajeno puede salir como 400 de tutor.
     const actual = await exigirPostulacionDeMiOportunidad(t, ctx, applicationId);
+    let tutorId: string | null = null;
+    if (input.tutorMembershipId != null && String(input.tutorMembershipId).trim() !== "") {
+      if (!ES_UUID.test(String(input.tutorMembershipId))) {
+        validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+      }
+      // Oleada A: el tutor debe ser membresía vigente de quien PUBLICA (ctx).
+      const tutor = rows(
+        await t.query(
+          `SELECT m.id
+             FROM membership m
+             JOIN vt_identity vi ON vi.id = m.vt_identity_id
+             JOIN person p ON p.id = vi.person_id AND p.deactivated_at IS NULL
+            WHERE m.id = $1
+              AND m.organization_id = $2
+              AND m.status = 'active'
+              AND m.valid_from <= now()
+              AND (m.valid_until IS NULL OR m.valid_until > now())`,
+          [input.tutorMembershipId, ctx.organizationId],
+        ),
+      );
+      if (tutor.length === 0) {
+        validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+      }
+      tutorId = String(input.tutorMembershipId);
+    }
     if (actual.status !== "seleccionada") {
       // La clave foránea compuesta ya lo impide, pero reventaría con un 500 y el
       // nombre de la restricción dentro (B3 §32).
@@ -737,22 +815,6 @@ export const crearAsignacion = async (
         "Sólo se asigna a quien fue seleccionado. Selecciónalo primero: así queda " +
           "registrado quién lo decidió y cuándo.",
       );
-    }
-
-    // Tutor: membresía vigente de la organización que publica (Oleada A).
-    if (input.tutorMembershipId) {
-      const tutor = rows(
-        await t.query(
-          `SELECT 1 FROM membership
-            WHERE id = $1
-              AND organization_id = $2
-              AND status = 'active'
-              AND valid_from <= now()
-              AND (valid_until IS NULL OR valid_until > now())`,
-          [input.tutorMembershipId, ctx.organizationId],
-        ),
-      );
-      if (tutor.length === 0) validacion(MENSAJE_TUTOR_AJENO);
     }
 
     // Una postulación, una asignación: lo impone la UNIQUE de 0019. Sin traducir,
@@ -764,7 +826,7 @@ export const crearAsignacion = async (
             `INSERT INTO internship_assignment
                (application_id, tutor_membership_id, starts_on, ends_on)
              VALUES ($1, $2, $3, $4) RETURNING *`,
-            [applicationId, input.tutorMembershipId ?? null, input.startsOn, input.endsOn || null],
+            [applicationId, tutorId, input.startsOn, input.endsOn || null],
           ),
         {
           internship_assignment_unica: {
@@ -824,9 +886,13 @@ export const registrarSeguimiento = async (
       }
     }
 
-    const asignacion = await leerAsignacion(t, assignmentId);
-    if (String(asignacion.status) !== "en_curso") {
-      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO);
+    const actual = await leerAsignacion(t, assignmentId);
+    // Oleada A: no se aceptan seguimientos después del cierre.
+    if (actual.status !== "en_curso") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Esa práctica ya está cerrada: el seguimiento sólo se registra mientras está en curso.",
+      );
     }
 
     return rows(
@@ -900,7 +966,10 @@ export const listarAsignaciones = async (
   withTenantContext(tx, ctx, async (t) =>
     rows(
       await t.query(
-        `SELECT s.*, a.applicant_person_id, p.full_name, o.title AS opportunity_title,
+        // Oleada A: opportunity_id + ancla (columnas ya existentes) para la UI.
+        `SELECT s.*, a.applicant_person_id, a.opportunity_id,
+                p.full_name, o.title AS opportunity_title,
+                o.subject_type, o.subject_id,
                 o.organization_id AS publisher_organization_id
            FROM internship_assignment s
            JOIN internship_application a  ON a.id = s.application_id

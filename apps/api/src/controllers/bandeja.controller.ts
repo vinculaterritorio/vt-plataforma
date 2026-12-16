@@ -21,10 +21,13 @@
  * acuerdos de reunión abiertos con fecha y convenios vigentes que caducan. Es lo
  * que HOY tiene fecha o estado de espera en el modelo.
  *
- * No trae prácticas, formación, indicadores ni financiamiento, y no por olvido:
- * ninguno de esos tiene hoy un estado que signifique «alguien tiene que hacer
- * algo con esto». Añadirlos exigiría inventar ese estado, y una bandeja con
- * pendientes inventados es peor que una bandeja corta —enseña a ignorarla—.
+ * No trae prácticas, formación, indicadores ni financiamiento. Formación,
+ * indicadores y financiamiento: ninguno tiene hoy un estado que signifique
+ * «alguien tiene que hacer algo con esto». Prácticas (M07): la Oleada A sí
+ * crea estados de espera (asignación en curso con `ends_on`, postulación
+ * `postulada`), pero la decisión del dueño **D11** mantiene las prácticas
+ * fuera de la bandeja en esta oleada. Añadir pendientes inventados o
+ * contradecir D11 enseñaría a ignorar la bandeja.
  *
  * Desde la 0081 hay una excepción escrita a «lo de la organización»: los
  * desafíos que OTRA organización envió a la revisión de admisibilidad de ésta
