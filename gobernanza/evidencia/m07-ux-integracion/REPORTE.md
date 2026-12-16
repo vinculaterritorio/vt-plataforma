@@ -2,7 +2,7 @@
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Hash publicado:** `5d0da35a`  
+**Hash publicado:** `fcc574ae`  
 **Alcance:** a11y SegmentedFilter · prosa IA · marca e2e · fallos e2e compartidos · estándar en módulos · cobertura funciones. Sin merge / sin despliegue / sin migraciones (0138 intacta).
 
 ---
