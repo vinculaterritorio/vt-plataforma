@@ -208,10 +208,14 @@ describe("M07: prácticas por HTTP", () => {
     // versión de esta limpieza fallaba en el teardown, con los seis tests en
     // verde y el archivo en rojo. Es exactamente el patrón que ya mordió a
     // documents.test.ts en este repositorio.
-    // FORCE RLS: el informe lo escribe la universidad; con el tenant de
-    // Agrícola el DELETE no ve filas. Una sola transacción con row_security
-    // off (pg no admite varios comandos en un prepared statement del migrador).
-    const limpia = new Pool({ connectionString: URL_MIGRADOR });
+    // FORCE RLS: el informe lo escribe la universidad; vt_migrator no puede
+    // apagar row_security. Limpieza como superusuario local de prueba.
+    const urlSuper =
+      process.env.DATABASE_URL?.replace(
+        /\/\/[^@]+@/,
+        `//postgres:${encodeURIComponent("vt_password_dev")}@`,
+      ) ?? `postgresql://postgres:vt_password_dev@127.0.0.1:55432/vt`;
+    const limpia = new Pool({ connectionString: urlSuper });
     const c = await limpia.connect();
     try {
       await c.query("BEGIN");
