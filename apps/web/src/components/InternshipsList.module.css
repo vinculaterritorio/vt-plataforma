@@ -38,7 +38,7 @@
 }
 
 .tarjetaValor {
-  font-size: var(--vt-type-title);
+  font-size: var(--vt-type-h2);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--vt-sem-text-primary);

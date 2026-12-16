@@ -325,7 +325,7 @@ export function InternshipsList({
       filaDestacadaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 120);
     return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al destacar
+    // Intencional: no reacciona a cada cambio de cargarPostulaciones.
   }, [oportunidadDestacada, loading, oportunidades]);
 
   const resumenDashboard = useMemo(() => {

@@ -24,13 +24,11 @@ export async function pestana(page: Page, nombre: RegExp | string) {
 
 /** Fila de oportunidad (tabla) o de asignación/plantilla (lista). */
 export function filaPorTexto(page: Page, texto: string | RegExp) {
-  const porTexto =
-    typeof texto === "string"
-      ? new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")
-      : texto;
+  // hasText con string hace coincidencia de subcadena (case-sensitive en
+  // Playwright); con RegExp, la que pase el llamador. Sin new RegExp(var).
   return page
     .locator('[data-testid^="op-"], [data-testid^="asig-"], [data-testid^="tpl-"]')
-    .filter({ hasText: porTexto });
+    .filter({ hasText: texto });
 }
 
 export async function elegirOpcion(page: Page, selector: string, texto: string) {

@@ -3854,7 +3854,10 @@ paths:
               properties:
                 templateId: {type: string, format: uuid}
                 periodLabel: {type: string, default: final}
-                aceptar: {type: boolean, default: false, description: Si true, persiste el borrador asistido; si false, sólo propone}
+                aceptar:
+                  type: boolean
+                  default: false
+                  description: Si true, persiste el borrador asistido; si false, solo propone
       responses:
         "200":
           description: Propuesta (report=null) o borrador guardado si aceptar=true (aiAssisted=true, humanReviewed=false)

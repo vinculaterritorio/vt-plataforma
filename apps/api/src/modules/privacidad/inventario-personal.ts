@@ -122,6 +122,8 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   // 0134 (M07 B3): quién acusó recibo del informe de práctica.
   "received_by",
   "uploaded_by",
+  // 0137 (#477): quién actualizó la fila única de políticas de prácticas.
+  "updated_by",
   "validated_by",
   "verified_by",
 ];

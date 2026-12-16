@@ -156,14 +156,8 @@ export const SIN_PANTALLA = new Map([
     "POST /internships/students/:id/actions/record-consent",
     "Oleada B B2 · consentir después del alta: createStudentEnrollment ya sella al crear; recordStudentConsent() sin llamador en UI",
   ],
-  [
-    "GET /internships/reports/:id/scores",
-    "Oleada B B3 · puntajes de rúbrica: API lista; la UI muestra nota oficial agregada, no el desglose por criterio",
-  ],
-  [
-    "PATCH /internships/templates/:id",
-    "Oleada B B3 · editar plantilla en borrador: API lista; la UI crea y publica, no edita in-place (D21: vigente → nueva versión)",
-  ],
+  // GET /internships/reports/:id/scores y PATCH /internships/templates/:id
+  // ya los llama InternshipReportEditor / InternshipTemplateEditor (M07 UX).
   // M11 conocimiento
   ["GET /knowledge/assets/:id", "#314 · ficha de un activo de conocimiento: el front no la llama"],
   ["PATCH /knowledge/assets/:id", "#314 · editar un activo de conocimiento: el front no la llama"],
