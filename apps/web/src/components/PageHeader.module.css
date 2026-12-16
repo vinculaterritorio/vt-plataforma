@@ -85,4 +85,20 @@
   .titulo {
     font-size: var(--vt-type-h2);
   }
+
+  /*
+   * En 390 el encabezado no debe empujar filtros ni lista fuera del primer
+   * viewport (ESTANDAR_PRESENTACION.md). Bajada a dos renglones.
+   */
+  .cabecera {
+    gap: var(--vt-space-xs);
+    margin-bottom: var(--vt-space-md);
+  }
+
+  .bajada {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 }

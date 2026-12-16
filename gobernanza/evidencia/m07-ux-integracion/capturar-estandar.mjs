@@ -2,20 +2,23 @@
  * Capturas de pantallas de referencia + /internships (escritorio y 390).
  * Antes: renombra carreras de prueba a nombres legibles.
  * Cookie acuñada como e2e. API :3001, web :3000.
+ * Roles: universidad (María), empresa (Rodrigo).
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, copyFileSync } from "node:fs";
 import path from "node:path";
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const requireFromWeb = createRequire(path.join(ROOT, "apps/web/package.json"));
+const { chromium } = requireFromWeb("@playwright/test");
+const requireFromApi = createRequire(path.join(ROOT, "apps/api/package.json"));
+const pg = requireFromApi("pg");
+
 const OUT = path.join(ROOT, "gobernanza/evidencia/m07-ux-integracion/despues-estandar");
-const CMP = path.join(ROOT, "gobernanza/evidencia/m07-ux-integracion/comparacion");
 const ART = "/opt/cursor/artifacts";
 mkdirSync(OUT, { recursive: true });
-mkdirSync(CMP, { recursive: true });
 mkdirSync(ART, { recursive: true });
 
 const WEB = process.env.URL_WEB || "http://127.0.0.1:3000";
@@ -28,6 +31,12 @@ const MARIA = {
   identityId: "00000000-0000-4000-8000-000000000031",
   organizationId: "00000000-0000-4000-8000-000000000001",
   role: "gestor_institucional",
+};
+
+const RODRIGO = {
+  identityId: "00000000-0000-4000-8000-000000000032",
+  organizationId: "00000000-0000-4000-8000-000000000004",
+  role: "representante_empresarial",
 };
 
 const NOMBRES_LEGIBLES = [
@@ -72,16 +81,16 @@ async function nombresLegiblesEnBd() {
   }
 }
 
-function acunarSid() {
+function acunarSid(quien) {
   const out = execFileSync(
     process.execPath,
     [
       "--import",
       "tsx",
       "src/tools/acunar-sesion.cli.ts",
-      MARIA.identityId,
-      MARIA.organizationId,
-      MARIA.role,
+      quien.identityId,
+      quien.organizationId,
+      quien.role,
     ],
     {
       cwd: APPS_API,
@@ -105,71 +114,137 @@ async function shot(page, name) {
   console.log("ok", name);
 }
 
+async function capturarRol(browser, quien, prefijo, pestanasEscritorio, pestanas390) {
+  const sid = acunarSid(quien);
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    baseURL: WEB,
+  });
+  await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
+  const page = await context.newPage();
+
+  await page.goto("/needs", { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.waitForTimeout(1000);
+  await shot(page, `${prefijo}-needs-escritorio`);
+
+  await page.goto("/internships", { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.waitForTimeout(1000);
+  for (const [name, re] of pestanasEscritorio) {
+    const grupo = page.getByRole("group", { name: /secciones de pr[áa]cticas/i });
+    await grupo.getByRole("button", { name: re }).click();
+    await page.waitForTimeout(800);
+    await shot(page, `${prefijo}-${name}-escritorio`);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/needs", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(800);
+  await shot(page, `${prefijo}-needs-390`);
+
+  await page.goto("/internships", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(800);
+  for (const [name, re] of pestanas390) {
+    const grupo = page.getByRole("group", { name: /secciones de pr[áa]cticas/i });
+    await grupo.getByRole("button", { name: re }).click();
+    await page.waitForTimeout(700);
+    await shot(page, `${prefijo}-${name}-390`);
+  }
+
+  await context.close();
+}
+
 await nombresLegiblesEnBd();
-const sid = acunarSid();
+
 const browser = await chromium.launch({
   channel: "chrome",
   headless: true,
   args: ["--disable-dev-shm-usage"],
 });
-const context = await browser.newContext({
-  viewport: { width: 1280, height: 800 },
-  baseURL: WEB,
-});
-await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
-const page = await context.newPage();
 
-const rutas = [
-  ["needs-escritorio", "/needs"],
-  ["projects-escritorio", "/projects"],
-  ["challenges-escritorio", "/challenges"],
-  ["mi-trabajo-escritorio", "/mi-trabajo"],
-  ["indicators-escritorio", "/indicators"],
-  ["territorio-cifras-escritorio", "/territorio/cifras"],
-  ["internships-oportunidades-escritorio", "/internships"],
-];
-
-for (const [name, ruta] of rutas) {
-  await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await page.waitForTimeout(1200);
-  await shot(page, name);
-}
-
-await page.goto("/internships", { waitUntil: "domcontentloaded" });
-await page.waitForTimeout(1000);
-const pestanas = [
-  ["internships-oferta-escritorio", /^oferta$/i],
-  ["internships-estudiantes-escritorio", /^estudiantes$/i],
-  ["internships-asignaciones-escritorio", /^asignaciones$/i],
-  ["internships-plantillas-escritorio", /^plantillas$/i],
-];
-for (const [name, re] of pestanas) {
-  const grupo = page.getByRole("group", { name: /secciones de pr[áa]cticas/i });
-  await grupo.getByRole("button", { name: re }).click();
+// Referencias de plataforma (universidad, un solo set sin prefijo de rol)
+{
+  const sid = acunarSid(MARIA);
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    baseURL: WEB,
+  });
+  await context.addCookies([{ name: "vt_sid", value: sid, url: WEB }]);
+  const page = await context.newPage();
+  const refs = [
+    ["needs-escritorio", "/needs"],
+    ["projects-escritorio", "/projects"],
+    ["challenges-escritorio", "/challenges"],
+    ["mi-trabajo-escritorio", "/mi-trabajo"],
+    ["indicators-escritorio", "/indicators"],
+    ["territorio-cifras-escritorio", "/territorio/cifras"],
+  ];
+  for (const [name, ruta] of refs) {
+    await page.goto(ruta, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    await page.waitForTimeout(1000);
+    await shot(page, name);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/needs", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(800);
-  await shot(page, name);
+  await shot(page, "needs-390");
+  await context.close();
 }
 
-await page.setViewportSize({ width: 390, height: 844 });
-await page.goto("/needs", { waitUntil: "domcontentloaded" });
-await page.waitForTimeout(800);
-await shot(page, "needs-390");
+await capturarRol(
+  browser,
+  MARIA,
+  "univ",
+  [
+    ["oportunidades", /^oportunidades$/i],
+    ["oferta", /^oferta$/i],
+    ["estudiantes", /^estudiantes$/i],
+    ["asignaciones", /^asignaciones$/i],
+    ["plantillas", /^plantillas$/i],
+  ],
+  [
+    ["oportunidades", /^oportunidades$/i],
+    ["oferta", /^oferta$/i],
+    ["estudiantes", /^estudiantes$/i],
+    ["asignaciones", /^asignaciones$/i],
+    ["plantillas", /^plantillas$/i],
+  ],
+);
 
-const movil = [
-  ["internships-oportunidades-390", /^oportunidades$/i],
-  ["internships-oferta-390", /^oferta$/i],
-  ["internships-estudiantes-390", /^estudiantes$/i],
-  ["internships-asignaciones-390", /^asignaciones$/i],
-  ["internships-plantillas-390", /^plantillas$/i],
-];
-await page.goto("/internships", { waitUntil: "domcontentloaded" });
-await page.waitForTimeout(800);
-for (const [name, re] of movil) {
-  const grupo = page.getByRole("group", { name: /secciones de pr[áa]cticas/i });
-  await grupo.getByRole("button", { name: re }).click();
-  await page.waitForTimeout(700);
-  await shot(page, name);
+// Alias sin prefijo (compat con REPORTE y capturas previas)
+for (const base of [
+  "oportunidades",
+  "oferta",
+  "estudiantes",
+  "asignaciones",
+  "plantillas",
+]) {
+  for (const vp of ["escritorio", "390"]) {
+    const src = path.join(OUT, `univ-${base}-${vp}.png`);
+    const dest = path.join(OUT, `internships-${base}-${vp}.png`);
+    try {
+      copyFileSync(src, dest);
+      copyFileSync(src, path.join(ART, `m07-internships-${base}-${vp}.png`));
+    } catch {
+      /* si falta una pestaña, no aborta el resto */
+    }
+  }
 }
+
+await capturarRol(
+  browser,
+  RODRIGO,
+  "empresa",
+  [
+    ["oportunidades", /^oportunidades$/i],
+    ["asignaciones", /^asignaciones$/i],
+    ["oferta", /^oferta$/i],
+  ],
+  [
+    ["oportunidades", /^oportunidades$/i],
+    ["asignaciones", /^asignaciones$/i],
+    ["oferta", /^oferta$/i],
+  ],
+);
 
 await browser.close();
 console.log("listo", OUT);

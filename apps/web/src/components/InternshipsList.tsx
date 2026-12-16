@@ -1342,7 +1342,7 @@ export function InternshipsList({
                     </td>
                   </tr>
                   {detalleAbierto && (
-                  <tr>
+                  <tr data-testid={`asig-detalle-${a.id}`}>
                     <td colSpan={5}>
                     <div className={styles.detalleExpandido}>
                       {a.closingNote?.trim() ? (
