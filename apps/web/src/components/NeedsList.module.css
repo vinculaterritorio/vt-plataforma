@@ -345,13 +345,17 @@ button.titleLink {
   margin-bottom: var(--vt-space-md);
 }
 
-/* Aviso de corte / filtro como enlace textual (p. ej. «Viendo sólo abiertas»). */
+/* Aviso de corte / filtro como enlace textual (p. ej. «Viendo sólo abiertas»).
+ * Altura ≥ control táctil: WCAG 2.5.8 (e2e accesibilidad a 390). */
 .enlaceFiltro {
   appearance: none;
   border: 0;
   background: transparent;
-  padding: 0;
+  padding: 0 var(--vt-space-xs);
   margin: 0;
+  min-height: var(--vt-density-control);
+  display: inline-flex;
+  align-items: center;
   font: inherit;
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-link);
