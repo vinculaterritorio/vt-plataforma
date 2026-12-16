@@ -152,6 +152,18 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
     templateId = body.id;
     expect(body.status).toBe("borrador");
 
+    // Cobertura de forma: listado con filas (no vacío) y PATCH en borrador.
+    const listaPropia = await pedir("/internships/templates", SID_UNACH);
+    expect(listaPropia.status).toBe(200);
+    expect(
+      ((await listaPropia.json()) as { id: string }[]).some((t) => t.id === templateId),
+    ).toBe(true);
+    const patchBorrador = await pedir(`/internships/templates/${templateId}`, SID_UNACH, {
+      method: "PATCH",
+      body: JSON.stringify({ title: "Informe final B3 HTTP (editado)" }),
+    });
+    expect(patchBorrador.status, await patchBorrador.clone().text()).toBe(200);
+
     const crits = await pedir(`/internships/templates/${templateId}/criteria`, SID_UNACH);
     expect(crits.status).toBe(200);
     const lista = (await crits.json()) as { id: string }[];
@@ -305,6 +317,18 @@ describe("M07 B3: plantillas e informes por HTTP", () => {
     expect(borrador.status, await borrador.clone().text()).toBe(201);
     const rep = (await borrador.json()) as { id: string; status: string };
     reportId = rep.id;
+
+    const listadoInformes = await pedir(
+      `/internships/assignments/${assignmentId}/reports`,
+      SID_UNACH,
+    );
+    expect(listadoInformes.status).toBe(200);
+    expect(
+      ((await listadoInformes.json()) as { id: string }[]).some((r) => r.id === reportId),
+    ).toBe(true);
+    const scores = await pedir(`/internships/reports/${reportId}/scores`, SID_UNACH);
+    expect(scores.status).toBe(200);
+    expect(((await scores.json()) as unknown[]).length).toBeGreaterThanOrEqual(1);
 
     // D20: la empresa no pone la nota. Si no es autora del informe → 404;
     // si lo fuera, el servicio responde 400 («la registra la universidad»).

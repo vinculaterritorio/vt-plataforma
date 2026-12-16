@@ -973,7 +973,10 @@ const comoPuntaje = (f: Row) => ({
   reportId: f.report_id,
   criterionId: f.criterion_id,
   criterionLabel: f.criterion_label ?? null,
-  criterionWeight: f.criterion_weight ?? null,
+  criterionWeight:
+    f.criterion_weight === null || f.criterion_weight === undefined
+      ? null
+      : Number(f.criterion_weight),
   score: Number(f.score),
   comment: f.comment ?? null,
 });

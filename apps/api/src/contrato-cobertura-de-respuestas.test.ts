@@ -147,8 +147,12 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *   224 · 15-12-2026 (M07 Oleada B2): POST applications deja de ser
  *         «2xx-inalcanzable» (D14 A); se validan students (GET/POST/consent/
  *         withdraw) con filas. 224 + 6 + 4 = 234.
+ *   229 · 16-12-2026 (M07 Oleada B3–B5): plantillas (GET/PATCH), informes
+ *         (GET assignment reports + scores) y propose-collaborative-project
+ *         con filas. 229 + 6 + 4 = 239; el contrato declara 248 rutas (9 sin
+ *         2xx JSON o aún no ejercidas fuera del trinquete de esquema).
  */
-const VALIDADAS = 224;
+const VALIDADAS = 229;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

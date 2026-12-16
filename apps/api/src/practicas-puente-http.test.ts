@@ -195,10 +195,8 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
     expect(await contar()).toBe(antes);
   });
 
-  it("I-9: propio → 201; participa y no-participa → 400 idéntico (RLS bloquea D13 HTTP)", async () => {
-    // D13 pide participa→201. Hoy RLS lo impide (ver D13-CAUSA-RAIZ.txt).
-    // Este caso pone rojo si el servicio deja de exigir ancla (vuelve 201 en
-    // fantasma) o si una migración de RLS abre participa sin actualizar I-9b.
+  it("I-9: propio y participa → 201; fantasma → 400 (0128 abre la lectura al participante)", async () => {
+    // D13 + 0128: dueña y participante anclan; id inexistente sigue en 400.
     const ok = await pedir("/internships/opportunities", SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({
@@ -210,7 +208,6 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
     });
     expect(ok.status).toBe(201);
 
-    // Agrícola tiene fila en project_organization; aun así 400: no ve project.
     const participaHttp = await pedir("/internships/opportunities", SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({
@@ -220,6 +217,8 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
         subjectId: proyectoAjeno,
       }),
     });
+    expect(participaHttp.status).toBe(201);
+
     const fantasma = await pedir("/internships/opportunities", SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({
@@ -229,11 +228,9 @@ describe("M07 Oleada A · puente desafío/proyecto (D13)", () => {
         subjectId: "00000000-0000-4000-8000-00000000dead",
       }),
     });
-    expect(participaHttp.status).toBe(400);
     expect(fantasma.status).toBe(400);
-    const msgP = ((await participaHttp.json()) as { error: { message: string } }).error.message;
     const msgF = ((await fantasma.json()) as { error: { message: string } }).error.message;
-    expect(msgP).toBe(msgF);
+    expect(msgF).toMatch(/no existe o no está disponible/i);
   });
 
   it("I-9b D13: predicado SQL participa → 1; sin participación → 0 (fila visible)", async () => {

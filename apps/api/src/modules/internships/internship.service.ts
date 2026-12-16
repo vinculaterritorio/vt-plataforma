@@ -34,7 +34,12 @@ import {
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
 } from "@vt/contracts";
-import { withIdentityContext, withTenantContext, type Tx } from "@vt/auth";
+import {
+  withIdentityContext,
+  withInvitationContext,
+  withTenantContext,
+  type Tx,
+} from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { esFecha, esFechaOVacia } from "../../common/fecha";
 import { ES_UUID } from "../../common/uuid";
@@ -188,15 +193,11 @@ const exigirAnclaPropiaOParticipada = async (
       ),
     );
     if (propia.length === 0) {
-      await t.query("SELECT set_config('vt.alcance', 'invitacion', true)");
-      let permitido: Row | undefined;
-      try {
-        permitido = rows(
-          await t.query(`SELECT vt_puede_anclar_oportunidad_a_desafio($1) AS ok`, [id]),
-        )[0];
-      } finally {
-        await t.query("SELECT set_config('vt.alcance', '', true)");
-      }
+      // vt.alcance='invitacion' vive en @vt/auth (withInvitationContext), no
+      // set_config suelto aquí: A5b exige un solo módulo del API fijando alcance.
+      const permitido = await withInvitationContext(t, ctx, async (ti) =>
+        rows(await ti.query(`SELECT vt_puede_anclar_oportunidad_a_desafio($1) AS ok`, [id]))[0],
+      );
       if (!permitido?.ok) validacion(MENSAJE_ANCLA_NO_DISPONIBLE);
       // D24-a: como invitada sólo tesis o memorias.
       const k = String(kind ?? "");
