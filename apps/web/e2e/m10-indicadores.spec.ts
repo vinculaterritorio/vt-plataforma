@@ -53,7 +53,10 @@ test.describe("M10 · /indicators", () => {
       ["M-04", m04],
     ] as const) {
       const titulo = indicatorTitle(codigo);
-      const fila = page.locator("tr", { hasText: titulo });
+      // Sólo la celda «Indicador»: el texto también puede aparecer en «Qué se contó».
+      const fila = page.locator("tr").filter({
+        has: page.locator('td[data-label="Indicador"]', { hasText: titulo }),
+      });
       await expect(fila).toHaveCount(1);
       await expect(
         fila.locator('td[data-label="Valor"]'),

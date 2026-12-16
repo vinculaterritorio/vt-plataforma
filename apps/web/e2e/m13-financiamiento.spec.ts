@@ -242,7 +242,8 @@ test.describe('M13 — cómo se llega y qué se ve', () => {
     await expect(fila).toBeVisible();
     // RF-003 en pantalla: la dirección oficial y la fecha en que se miró.
     await expect(fila.getByRole('link', { name: /Bases oficiales/i })).toHaveCount(1);
-    expect(await fila.innerText()).toMatch(/comprobadas el \d{2}-\d{2}-\d{4}/);
+    // La fecha de comprobación va junto al enlace oficial (tabla estándar).
+    expect(await fila.innerText()).toMatch(/\d{2}-\d{2}-\d{4}/);
   });
 
   test('RF-001: una organización cualquiera NO ve los formularios del catálogo', async ({

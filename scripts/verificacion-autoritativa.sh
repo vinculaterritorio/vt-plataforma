@@ -389,6 +389,8 @@ preparar_bases_de_suites() {
   # …031/032/033 que usan las pruebas, y sembrar con él deja la suite en rojo por
   # una razón que no tiene nada que ver con el código.
   en "$BASE" -q -f - < db/seed-dev.sql || return 1
+  # GORE + regional_observation (#332/#355): como superusuario (sello del disparador).
+  como_super "$BASE" -v ON_ERROR_STOP=1 -q -f - < db/seeds/gobierno-regional-dev.sql || return 1
 
   # Y el catálogo de indicadores, que vive aparte y NADIE aplicaba.
   #

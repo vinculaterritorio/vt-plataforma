@@ -79,6 +79,17 @@ export const SEMILLA = {
     organizationId: "00000000-0000-4000-8000-000000000002",
     role: "gestor_regional",
   },
+  /**
+   * Elena, gestor_regional en el Gobierno Regional de Ñuble (`estado`) con
+   * relación de observación vigente (`db/seeds/gobierno-regional-dev.sql`).
+   * Es quien ve `GET /network/by-region` y la coropleta de `/red` (#332/#355).
+   * Secretaría Técnica es `operador`: no basta el rol `gestor_regional`.
+   */
+  gore: {
+    identityId: "00000000-0000-4000-8000-000000000034",
+    organizationId: "00000000-0000-4000-8000-000000000007",
+    role: "gestor_regional",
+  },
   /** Rodrigo Pérez, representante_empresarial en Agrícola Las Vegas. */
   rodrigo: {
     identityId: "00000000-0000-4000-8000-000000000032",

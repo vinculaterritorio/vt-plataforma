@@ -38,6 +38,7 @@ import { consultar, valor, lit } from "./oraculo";
 
 const MARCA = "e2e-red";
 const ORG = SEMILLA.carla.organizationId;
+const GORE = SEMILLA.gore.organizationId;
 
 /** Dos comunas reales, de regiones distintas, con su CUT oficial. */
 const CHILLAN_VIEJO = "16103"; // Ñuble
@@ -45,6 +46,8 @@ const CONCEPCION = "08101"; // Biobío
 
 /** Identificador fijo del convenio sembrado: ver el porqué en `beforeAll`. */
 const CONVENIO = "bbbb0000-0000-4000-8000-00000000beef";
+/** Convenio del GORE: el cruce grafo→mapa exige mapa (#332) y nodos a la vez. */
+const CONVENIO_GORE = "bbbb0000-0000-4000-8000-00000000be01";
 
 /** Las otras partes del convenio: las dos primeras organizaciones que no son la propia. */
 function otrasOrganizaciones(): string[] {
@@ -101,10 +104,28 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
       Number(valor(`SELECT count(*) FROM agreement_organization WHERE agreement_id = ${lit(CONVENIO)}`)),
       "la siembra del convenio no llegó a la base: el resto de este archivo mediría otra cosa",
     ).toBe(2);
+
+    // Convenio del GORE con las mismas partes ubicadas: mapa + grafo a la vez.
+    consultar(
+      `INSERT INTO agreement (id, organization_id, title, kind, status, summary)
+       VALUES (${lit(CONVENIO_GORE)}, ${lit(GORE)}, ${lit(MARCA + " convenio gore")},
+               'marco', 'borrador', ${lit(MARCA)})`,
+    );
+    consultar(
+      `INSERT INTO agreement_organization (agreement_id, organization_id, role) VALUES
+         (${lit(CONVENIO_GORE)}, ${lit(ORG)}, 'firmante'),
+         (${lit(CONVENIO_GORE)}, ${lit(partes[0]!)}, 'adherente')`,
+    );
+    expect(
+      Number(valor(`SELECT count(*) FROM agreement_organization WHERE agreement_id = ${lit(CONVENIO_GORE)}`)),
+      "la siembra del convenio del GORE no llegó a la base",
+    ).toBe(2);
   });
 
   test.afterAll(() => {
-    consultar(`DELETE FROM agreement WHERE summary = ${lit(MARCA)} OR id = ${lit(CONVENIO)}`);
+    consultar(
+      `DELETE FROM agreement WHERE summary = ${lit(MARCA)} OR id IN (${lit(CONVENIO)}, ${lit(CONVENIO_GORE)})`,
+    );
     consultar(`UPDATE organization SET comuna_cut = NULL WHERE id IN (${lit(ORG)}, ${lit(partes[0] ?? ORG)})`);
   });
 
@@ -117,7 +138,11 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     page.on("console", (m) => {
       // La URL sale de `location()`: un «Failed to load resource: 404» sin ella
       // no dice NADA, y es en lo que se fue la primera corrida de este archivo.
-      if (m.type() === "error") errores.push(`${m.text()} @ ${m.location()?.url ?? "sin url"}`);
+      if (m.type() !== "error") return;
+      const texto = `${m.text()} @ ${m.location()?.url ?? "sin url"}`;
+      // #332: universidad sin permiso regional → 403 esperado en by-region.
+      if (/network\/by-region/.test(texto) && /403/.test(texto)) return;
+      errores.push(texto);
     });
     page.on("pageerror", (e) => errores.push(`pageerror: ${e.message}`));
     /*
@@ -186,8 +211,9 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     context,
     baseURL,
   }) => {
-    // La coropleta exige regional.analytics.view (#332): universidad → 403 y 0 paths.
-    await entrarComo(context, "mariaRegional", { baseURL: baseURL ?? URL_WEB });
+    // La coropleta exige regional.analytics.view (#332/#355): estado + observación.
+    // Secretaría Técnica es operador: no basta; el fixture es `gore`.
+    await entrarComo(context, "gore", { baseURL: baseURL ?? URL_WEB });
     await page.goto("/red", { waitUntil: "networkidle" });
     // Las 16 SIEMPRE, tengan datos o no: una región en cero es información
     // («aquí no hay»), no una ausencia que esconder.
@@ -208,9 +234,8 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     context,
     baseURL,
   }) => {
-    // Mapa + permiso: María regional. El grafo del convenio sembrado es de Carla;
-    // aquí se mide el cruce mapa→atenuación con la red que ve la Secretaría.
-    await entrarComo(context, "mariaRegional", { baseURL: baseURL ?? URL_WEB });
+    // Mapa + grafo a la vez: sólo el GORE ve la coropleta (#332).
+    await entrarComo(context, "gore", { baseURL: baseURL ?? URL_WEB });
     await page.goto("/red", { waitUntil: "networkidle" });
     await expect(page.locator("path[data-region]")).toHaveCount(16);
     await page.getByRole("button", { name: /^Ñuble/ }).hover();
@@ -219,12 +244,18 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     await expect(page.getByRole("status").filter({ hasText: /Ñuble/ }).first()).toBeVisible();
   });
 
-  test("cruce grafo → mapa: señalar un nodo enciende SU región", async ({ page }) => {
+  test("cruce grafo → mapa: señalar un nodo enciende SU región", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await entrarComo(context, "gore", { baseURL: baseURL ?? URL_WEB });
     await page.goto("/red", { waitUntil: "networkidle" });
+    await expect(page.locator("path[data-region]")).toHaveCount(16);
     const nodo = page.locator(`[data-id="${ORG}"] circle[data-kind]`);
     await nodo.waitFor();
     await nodo.hover();
-    // La organización propia declaró Chillán Viejo: su región sale del catálogo.
+    // UBB (parte del convenio del GORE) declaró Chillán Viejo → Ñuble.
     await expect(page.locator('path[data-region="Ñuble"]')).toHaveAttribute("data-hover", "true");
   });
 
