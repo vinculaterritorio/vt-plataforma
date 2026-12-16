@@ -1,0 +1,51 @@
+/**
+ * Cifras compactas del estándar de presentación.
+ * Sólo tokens semánticos. Compartido por cualquier pantalla de trabajo.
+ */
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: var(--vt-space-sm);
+  margin: 0 0 var(--vt-space-xs);
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-sm);
+}
+
+.valor {
+  font-size: var(--vt-type-h2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--vt-sem-text-primary);
+  line-height: 1.2;
+}
+
+.rotulo {
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+  line-height: 1.35;
+}
+
+.aviso {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-tertiary);
+}
+
+@media (max-width: 640px) {
+  .rejilla {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .valor {
+    font-size: var(--vt-type-lead);
+  }
+}

@@ -71,7 +71,6 @@ test.describe("M07 recorrido funcional", () => {
     const tituloTesis = marca("tesis-b5");
     const tituloProyecto = marca("proy-b5");
     const tituloTpl = marca("tpl-b3");
-    const codigoTpl = `b3-${Date.now().toString(36)}`.slice(0, 20);
     const AGRICOLA = SEMILLA.rodrigo.organizationId;
 
     // ——— Universidad: carrera + cupo + estudiante ———
@@ -79,6 +78,7 @@ test.describe("M07 recorrido funcional", () => {
     await abrirPracticas(page);
     await foto(page, "01-univ-practicas-vacio");
     await pestana(page, /oferta universitaria/i);
+    await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
     await expect(
@@ -86,14 +86,13 @@ test.describe("M07 recorrido funcional", () => {
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "02-univ-carrera-creada");
 
-    const periodoCupo = page.locator("#cupo-periodo");
-    if (await periodoCupo.count()) {
-      await periodoCupo.fill("2027-1");
-      const selCarrera = page.locator("#cupo-carrera");
-      if (await selCarrera.count()) await elegirOpcion(page, "#cupo-carrera", nombreCarrera);
+    const btnCupo = page.getByRole("button", { name: /publicar cupos del per[ií]odo/i });
+    if (await btnCupo.count()) {
+      await btnCupo.click();
+      await page.locator("#cupo-periodo").fill("2027-1");
+      await elegirOpcion(page, "#cupo-carrera", nombreCarrera);
       await page
-        .getByRole("button", { name: /publicar cupo|guardar cupo|declarar cupo|guardar y publicar cupo/i })
-        .first()
+        .getByRole("button", { name: /guardar y publicar cupo/i })
         .click();
       await foto(page, "03-univ-cupo");
     } else {
@@ -314,7 +313,11 @@ test.describe("M07 recorrido funcional", () => {
     await expect(asigEmp).toBeVisible({ timeout: 15_000 });
     await foto(page, "10-empresa-asignacion");
     await asigEmp.getByRole("button", { name: /registrar seguimiento/i }).click();
-    const resumen = "x".repeat(Math.max(MIN_RESUMEN_SEGUIMIENTO, 12));
+    const resumen =
+      "Se observó avance constante en el plan de trabajo del laboratorio.".padEnd(
+        Math.max(MIN_RESUMEN_SEGUIMIENTO, 12),
+        ".",
+      );
     await asigEmp.getByLabel(/qu[eé] se observ[oó]/i).fill(resumen);
     await asigEmp.getByLabel(/fecha del seguimiento/i).fill("2027-03-15");
     await asigEmp.getByRole("button", { name: /guardar seguimiento/i }).click();
@@ -332,7 +335,6 @@ test.describe("M07 recorrido funcional", () => {
     await page.getByRole("button", { name: /nueva plantilla/i }).click();
     const editorTpl = page.getByTestId("plantilla-editor");
     await expect(editorTpl).toBeVisible({ timeout: 10_000 });
-    await page.locator("#plantilla-codigo").fill(codigoTpl);
     await page.locator("#plantilla-titulo").fill(tituloTpl);
     await page.locator("#plantilla-audiencia").selectOption("universidad");
     await editorTpl.getByRole("button", { name: /crear plantilla/i }).click();
@@ -448,7 +450,11 @@ test.describe("M07 recorrido funcional", () => {
     const asigCierre = filaPorTexto(page, tituloOpp);
     await expect(asigCierre).toBeVisible({ timeout: 20_000 });
     await asigCierre.getByRole("button", { name: /^cerrar$/i }).click();
-    const nota = "y".repeat(Math.max(MIN_NOTA_CIERRE_PRACTICA, 12));
+    const nota =
+      "Práctica completada según el plan acordado con la tutora de la empresa.".padEnd(
+        Math.max(MIN_NOTA_CIERRE_PRACTICA, 12),
+        ".",
+      );
     await asigCierre.getByLabel(/nota de cierre/i).fill(nota);
     await asigCierre.getByLabel(/c[oó]mo termin[oó]/i).selectOption("completada");
     await asigCierre.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();

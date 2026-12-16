@@ -1,6 +1,7 @@
 /**
- * Prácticas y tesis — M07.
- * Estilos propios: tabla, pestañas scrollables, dashboard, editor de informe.
+ * Prácticas y tesis — sólo lo que no está en el estándar compartido.
+ * Tabla, filtros y cifras: NeedsList.module.css + ResumenCifras.
+ * Aquí: listas de sección (oferta/asignaciones), editores de informe/plantilla.
  * Sólo tokens semánticos. Cero hex, cero --vt-p-*.
  */
 
@@ -8,112 +9,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--vt-space-lg);
-}
-
-.error {
-  padding: var(--vt-space-md) var(--vt-space-lg);
-  background: var(--vt-sem-fb-danger-surface);
-  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
-  color: var(--vt-sem-fb-danger-text);
-  border-radius: var(--vt-radius-md);
-}
-
-/* —— Dashboard —— */
-.dashboard {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--vt-space-md);
-  margin: 0 0 var(--vt-space-sm);
-}
-
-.tarjeta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vt-space-xs);
-  padding: var(--vt-space-md) var(--vt-space-lg);
-  background: var(--vt-sem-bg-surface);
-  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
-  border-radius: var(--vt-radius-md);
-  box-shadow: var(--vt-sem-elev-raised);
-}
-
-.tarjetaValor {
-  font-size: var(--vt-type-h2);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--vt-sem-text-primary);
-  line-height: 1.2;
-}
-
-.tarjetaRotulo {
-  font-size: var(--vt-type-caption);
-  color: var(--vt-sem-text-secondary);
-  line-height: 1.35;
-}
-
-.dashboardAviso {
-  margin: 0;
-  font-size: var(--vt-type-caption);
-  color: var(--vt-sem-text-tertiary);
-}
-
-/* —— Pestañas scrollables —— */
-.pestanas {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: var(--vt-space-sm);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: var(--vt-space-xs);
-  margin: 0 0 var(--vt-space-md);
-  scrollbar-width: thin;
-}
-
-.pestanas::-webkit-scrollbar {
-  height: 4px;
-}
-
-.pestana {
-  flex: 0 0 auto;
-}
-
-/* —— Tabla de oportunidades —— */
-.tabla {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--vt-sem-bg-surface);
-  border-radius: var(--vt-radius-md);
-  overflow: hidden;
-  box-shadow: var(--vt-sem-elev-raised);
-  font-size: var(--vt-type-ui);
-  display: table;
-  table-layout: auto;
-}
-
-.tabla thead {
-  background: var(--vt-sem-bg-sunken);
-  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
-  display: table-header-group;
-}
-
-.tabla th {
-  text-align: left;
-  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
-  font-size: var(--vt-type-caption);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--vt-sem-text-tertiary);
-}
-
-.tabla td {
-  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
-  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
-  vertical-align: middle;
-}
-
-.tabla tbody tr:hover {
-  background: var(--vt-sem-int-subtle-hover);
+  padding-bottom: var(--vt-space-3xl, 3rem);
 }
 
 .filaDestacada {
@@ -125,17 +21,9 @@
 .tituloFila {
   font-weight: 600;
   color: var(--vt-sem-text-primary);
-}
-
-.enlaceAncla {
-  color: var(--vt-sem-text-link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.enlaceAncla:hover,
-.enlaceAncla:focus-visible {
-  text-decoration-thickness: 2px;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
 }
 
 .accionesCelda {
@@ -152,7 +40,7 @@
   padding: var(--vt-space-sm) 0;
 }
 
-/* —— Listas (asignaciones, plantillas, etc.) —— */
+/* —— Listas de sección (oferta, estudiantes, asignaciones, plantillas) —— */
 .lista {
   list-style: none;
   margin: 0 0 var(--vt-space-lg);
@@ -373,57 +261,10 @@
   flex: 2 1 180px;
 }
 
-/* —— Móvil 390 —— */
 @media (max-width: 640px) {
-  .dashboard {
-    grid-template-columns: 1fr 1fr;
-  }
-
   .fila {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .tabla,
-  .tabla thead,
-  .tabla tbody,
-  .tabla th,
-  .tabla td,
-  .tabla tr {
-    display: block;
-  }
-
-  .tabla thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  .tabla tr {
-    padding: var(--vt-space-md) 0;
-    border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
-  }
-
-  .tabla td {
-    border-bottom: none;
-    padding: var(--vt-space-xs) var(--vt-space-md);
-  }
-
-  .tabla td::before {
-    content: attr(data-label);
-    display: block;
-    font-size: var(--vt-type-caption);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--vt-sem-text-tertiary);
-    margin-bottom: 2px;
   }
 
   .filaDinamica {

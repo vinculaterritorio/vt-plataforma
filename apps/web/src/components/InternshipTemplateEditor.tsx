@@ -1,6 +1,7 @@
 /**
  * Crear o editar una plantilla de informe (sólo universidad, borrador).
  * Una plantilla vigente no se reescribe: se pide una versión nueva.
+ * Los códigos internos se generan solos desde el título/etiqueta (D21).
  */
 
 'use client';
@@ -34,6 +35,26 @@ export interface InternshipTemplateEditorProps {
   onError: (mensaje: string) => void;
 }
 
+/** Código interno desde un título legible; único dentro del conjunto. */
+export function codigoDesdeTitulo(titulo: string, usados: Set<string>): string {
+  const base =
+    titulo
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24) || 'item';
+  let candidato = base;
+  let n = 2;
+  while (usados.has(candidato)) {
+    candidato = `${base.slice(0, 20)}-${n}`;
+    n += 1;
+  }
+  usados.add(candidato);
+  return candidato;
+}
+
 const seccionVacia = (): Seccion => ({ code: '', title: '' });
 const criterioVacio = (): CriterioForm => ({
   code: '',
@@ -59,7 +80,6 @@ export function InternshipTemplateEditor({
     plantilla.organizationId === organizationId;
   const editable = plantilla === null || esBorradorPropio;
 
-  const [codigo, setCodigo] = useState(plantilla?.code ?? 'inf-final');
   const [titulo, setTitulo] = useState(plantilla?.title ?? '');
   const [audiencia, setAudiencia] = useState<'universidad' | 'empresa'>(
     plantilla?.audience ?? 'universidad',
@@ -106,25 +126,32 @@ export function InternshipTemplateEditor({
     };
   }, [plantilla]);
 
-  const criteriosPayload = () =>
-    criterios
-      .filter((c) => c.code.trim() && c.label.trim())
+  const seccionesConCodigo = (): Seccion[] => {
+    const usados = new Set<string>();
+    return secciones
+      .filter((s) => s.title.trim())
+      .map((s) => ({
+        title: s.title.trim(),
+        code: s.code.trim() || codigoDesdeTitulo(s.title, usados),
+      }));
+  };
+
+  const criteriosConCodigo = () => {
+    const usados = new Set<string>();
+    return criterios
+      .filter((c) => c.label.trim())
       .map((c) => ({
-        code: c.code.trim(),
+        code: c.code.trim() || codigoDesdeTitulo(c.label, usados),
         label: c.label.trim(),
         weight: Number(c.weight) || 0,
         descriptor: c.descriptor.trim() || undefined,
       }));
-
-  const seccionesPayload = () =>
-    secciones
-      .filter((s) => s.code.trim() && s.title.trim())
-      .map((s) => ({ code: s.code.trim(), title: s.title.trim() }));
+  };
 
   const guardar = async () => {
-    const secs = seccionesPayload();
+    const secs = seccionesConCodigo();
     if (secs.length < 1) {
-      onError('Agrega al menos una sección con código y título.');
+      onError('Agrega al menos una sección con título.');
       return;
     }
     if (!titulo.trim() || titulo.trim().length < 3) {
@@ -134,26 +161,23 @@ export function InternshipTemplateEditor({
     setGuardando(true);
     try {
       if (plantilla === null) {
-        if (codigo.trim().length < 2) {
-          onError('El código necesita al menos 2 caracteres.');
-          return;
-        }
+        const codigo = codigoDesdeTitulo(titulo, new Set());
         const creada = await createTemplate({
-          code: codigo.trim(),
+          code: codigo,
           title: titulo.trim(),
           audience: audiencia,
           reportKind: tipoInforme,
           sections: secs,
-          includesAttendance: secs.some((s) => s.code === 'asistencia'),
-          criteria: criteriosPayload(),
+          includesAttendance: secs.some((s) => /asist/i.test(s.code) || /asist/i.test(s.title)),
+          criteria: criteriosConCodigo(),
         });
         onSaved(creada);
       } else if (esBorradorPropio) {
         const actualizada = await updateTemplate(plantilla.id, {
           title: titulo.trim(),
           sections: secs,
-          includesAttendance: secs.some((s) => s.code === 'asistencia'),
-          criteria: criteriosPayload(),
+          includesAttendance: secs.some((s) => /asist/i.test(s.code) || /asist/i.test(s.title)),
+          criteria: criteriosConCodigo(),
         });
         onSaved(actualizada);
       }
@@ -199,15 +223,6 @@ export function InternshipTemplateEditor({
               ? 'Edita el borrador. Al publicarla queda fija: los cambios posteriores van en una versión nueva.'
               : 'Crea un borrador de plantilla. Publícala cuando las secciones y la rúbrica estén listas.'}
           </p>
-          {plantilla === null && (
-            <Input
-              id="plantilla-codigo"
-              label="Código"
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value)}
-              size="compact"
-            />
-          )}
           <Input
             id="plantilla-titulo"
             label="Título"
@@ -251,19 +266,8 @@ export function InternshipTemplateEditor({
                 data-testid="plantilla-seccion"
               >
                 <Input
-                  id={`plantilla-sec-code-${i}`}
-                  label="Código"
-                  value={s.code}
-                  onChange={(e) => {
-                    const next = [...secciones];
-                    next[i] = { ...s, code: e.target.value };
-                    setSecciones(next);
-                  }}
-                  size="compact"
-                />
-                <Input
                   id={`plantilla-sec-title-${i}`}
-                  label="Título"
+                  label="Título de la sección"
                   value={s.title}
                   onChange={(e) => {
                     const next = [...secciones];
@@ -301,17 +305,6 @@ export function InternshipTemplateEditor({
                 className={styles.filaDinamica}
                 data-testid="plantilla-criterio"
               >
-                <Input
-                  id={`plantilla-crit-code-${i}`}
-                  label="Código"
-                  value={c.code}
-                  onChange={(e) => {
-                    const next = [...criterios];
-                    next[i] = { ...c, code: e.target.value };
-                    setCriterios(next);
-                  }}
-                  size="compact"
-                />
                 <Input
                   id={`plantilla-crit-label-${i}`}
                   label="Etiqueta"

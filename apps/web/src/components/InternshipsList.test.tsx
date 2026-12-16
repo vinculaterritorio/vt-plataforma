@@ -192,7 +192,7 @@ describe("InternshipsList", () => {
       ], total: 1 });
       render(<InternshipsList organizationId={MI_ORG} />);
       const fila = await screen.findByTestId("op-vieja");
-      expect(fila.textContent).toContain("cerró el 01-01-2020");
+      expect(fila.textContent).toMatch(/cerr[oó] el 01-01-2020/i);
     } finally {
       if (antes === undefined) delete process.env.TZ;
       else process.env.TZ = antes;
@@ -298,7 +298,12 @@ describe("InternshipsList", () => {
   it("Oleada A / D7: la pestaña Asignaciones existe y el vacío cita la postulación cerrada", async () => {
     oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
     render(<InternshipsList organizationId={MI_ORG} />);
-    await userEvent.click(await screen.findByRole("tab", { name: /asignaciones/i }));
+    await userEvent.click(
+      within(await screen.findByRole("group", { name: /secciones de pr[áa]cticas/i })).getByRole(
+        "button",
+        { name: /asignaciones/i },
+      ),
+    );
     expect(
       await screen.findByText(/La postulación todavía no está disponible en la plataforma/),
     ).toBeDefined();

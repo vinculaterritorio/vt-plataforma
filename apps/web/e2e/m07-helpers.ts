@@ -6,7 +6,39 @@ import { acunarSid, SEMILLA } from "./sesion";
 import { URL_API } from "./entorno";
 import { consultar, lit, valor } from "./oraculo";
 
-export const marca = (que: string) => `VTQA-REC-${que}-${Date.now().toString(36)}`;
+/**
+ * Nombre legible para pantallas + sufijo único (antes era VTQA-…).
+ * El e2e sigue pudiendo localizar por el texto completo.
+ */
+const ETIQUETAS: Record<string, string> = {
+  carrera: "Ingeniería en Alimentos",
+  est: "Camila Soto",
+  opp: "Práctica en control de calidad",
+  "tesis-b5": "Tesis anclada a desafío",
+  "proy-b5": "Proyecto colaborativo territorial",
+  "tpl-b3": "Informe final de práctica",
+  "opp-contra-b5": "Práctica de contraparte",
+  "opp-b2": "Práctica en gestión de inventario",
+  "est-b2": "Diego Núñez",
+  "carrera-b2": "Agronomía",
+};
+
+export const marca = (que: string) => {
+  const clave = que.replace(/-b\d+$/, (m) => m); // conserva -b2 etc. si está en mapa
+  const base =
+    ETIQUETAS[que] ??
+    ETIQUETAS[clave] ??
+    (que.startsWith("carrera")
+      ? "Carrera de prueba"
+      : que.startsWith("est")
+        ? "Estudiante de prueba"
+        : que.startsWith("opp")
+          ? "Oportunidad de práctica"
+          : que.startsWith("tpl")
+            ? "Plantilla de informe"
+            : que.replace(/-/g, " "));
+  return `${base} · ${Date.now().toString(36).slice(-5)}`;
+};
 
 export async function abrirPracticas(page: Page) {
   await page.goto("/internships", { waitUntil: "networkidle" });
@@ -16,9 +48,10 @@ export async function abrirPracticas(page: Page) {
 }
 
 export async function pestana(page: Page, nombre: RegExp | string) {
+  // Mismo control que Necesidades: SegmentedFilter (role=group + aria-pressed).
   await page
-    .getByRole("tablist", { name: /secciones de pr[áa]cticas/i })
-    .getByRole("tab", { name: nombre })
+    .getByRole("group", { name: /secciones de pr[áa]cticas/i })
+    .getByRole("button", { name: nombre })
     .click();
 }
 

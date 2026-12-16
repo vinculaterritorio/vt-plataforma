@@ -1,6 +1,12 @@
 /**
- * NeedsList — table + card view (responsive)
- * No literal colors; saves ≠ publishes; RLS enforced
+ * Hoja compartida de listas de trabajo (estándar de presentación).
+ * Referencia: specs/001-vs01-ui/design/ESTANDAR_PRESENTACION.md
+ *
+ * La importan Necesidades, Proyectos, Desafíos, Convenios, Procesos observados
+ * y Prácticas y tesis. Cambios visuales de tabla/filtros van AQUÍ, no en CSS
+ * propio de cada módulo.
+ *
+ * No literal colors; saves ≠ publishes; RLS enforced.
  */
 
 .list {

@@ -314,23 +314,40 @@ export function InternshipReportEditor({
         data-testid="informe-editor"
       >
         <p className={styles.meta}>
-          Informe {informe.periodLabel} ·{' '}
           {informe.status === 'firmado' ? 'Firmado' : 'Recibido'}
-          {informe.finalGrade != null ? ` · nota ${informe.finalGrade}` : ''}
-          {informe.attendedHours != null ? ` · ${informe.attendedHours} h` : ''}
+          {informe.periodLabel ? ` · ${informe.periodLabel}` : ''}
         </p>
-        {template.sections.map((s) => (
-          <div
-            key={s.code}
-            className={styles.seccion}
-            data-testid={`informe-seccion-${s.code}`}
-          >
-            <h3 className={styles.seccionTitulo}>{s.title}</h3>
-            <p className={styles.contenidoLeido}>
-              {contentComoTexto(informe.content ?? {}, s.code) || '—'}
-            </p>
-          </div>
-        ))}
+        {template.sections.map((s) => {
+          const textoSeccion = contentComoTexto(informe.content ?? {}, s.code);
+          const esAsistencia =
+            /asist/i.test(s.code) || /asist/i.test(s.title) || s.code === 'asistencia';
+          const texto =
+            textoSeccion ||
+            (esAsistencia && informe.attendedHours != null
+              ? `${informe.attendedHours} horas de asistencia`
+              : '');
+          return (
+            <div
+              key={s.code}
+              className={styles.seccion}
+              data-testid={`informe-seccion-${s.code}`}
+            >
+              <h3 className={styles.seccionTitulo}>{s.title?.trim() || 'Sección'}</h3>
+              <p className={styles.contenidoLeido}>{texto || '—'}</p>
+            </div>
+          );
+        })}
+        {/* Nota oficial una sola vez: las horas viven en la sección de asistencia si existe. */}
+        {informe.finalGrade != null && (
+          <p className={styles.meta}>Nota oficial {informe.finalGrade}</p>
+        )}
+        {informe.attendedHours != null &&
+          !template.sections.some(
+            (s) =>
+              /asist/i.test(s.code) || /asist/i.test(s.title) || s.code === 'asistencia',
+          ) && (
+            <p className={styles.meta}>{informe.attendedHours} h de asistencia</p>
+          )}
         <div className={styles.editorAcciones}>
           <Button type="button" variant="tertiary" onClick={onCancel}>
             Cerrar
@@ -354,9 +371,10 @@ export function InternshipReportEditor({
           className={styles.seccion}
           data-testid={`informe-seccion-${s.code}`}
         >
+          <h3 className={styles.seccionTitulo}>{s.title?.trim() || 'Sección'}</h3>
           <Textarea
             id={`informe-sec-${assignment.id}-${s.code}`}
-            label={s.title}
+            label={s.title?.trim() || 'Sección'}
             value={content[s.code] ?? ''}
             onChange={(e) =>
               setContent((prev) => ({ ...prev, [s.code]: e.target.value }))

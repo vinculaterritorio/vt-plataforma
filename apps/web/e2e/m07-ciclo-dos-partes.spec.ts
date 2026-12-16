@@ -15,6 +15,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar } from "./oraculo";
+import { pestana } from "./m07-helpers";
 
 const PREFIJO = "VTQA-M07A-";
 const marca = (que: string) => `${PREFIJO}${que}-${Date.now().toString(36)}`;
@@ -101,7 +102,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await fila.getByRole("button", { name: /publicar con ese plazo/i }).click();
     await expect(fila.getByText(/publicada|plazo/i).first()).toBeVisible();
 
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
+    await pestana(page, /asignaciones/i);
     // El vacío de Asignaciones (D1): título propio, no la bajada de página que
     // también menciona «postulación todavía no está disponible».
     await expect(
@@ -118,7 +119,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await expect(filaU).toBeVisible();
     await filaU.getByRole("button", { name: /ver postulaciones/i }).click();
     await expect(filaU.getByRole("button", { name: /seleccionar/i })).toHaveCount(0);
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
+    await pestana(page, /asignaciones/i);
     await expect(page.getByRole("button", { name: /^cerrar$/i })).toHaveCount(0);
 
     expect(fallidas, `hubo respuestas ≥400: ${fallidas.join("; ")}`).toEqual([]);
@@ -186,7 +187,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await fila.getByLabel("Fecha de inicio").fill(hoy);
     await fila.getByRole("button", { name: /registrar inicio$/i }).click();
 
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
+    await pestana(page, /asignaciones/i);
     const asig = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(asig).toBeVisible();
     await expect(asig.getByRole("button", { name: /^cerrar$/i })).toBeVisible();
@@ -195,7 +196,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await context.clearCookies();
     await entrarComo(context, "maria");
     await abrirPracticas(page);
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
+    await pestana(page, /asignaciones/i);
     const asigU = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(asigU).toBeVisible();
     await expect(asigU.getByRole("button", { name: /^cerrar$/i })).toHaveCount(0);
@@ -208,7 +209,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
+    await pestana(page, /asignaciones/i);
     const asigE = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await asigE.getByRole("button", { name: /^cerrar$/i }).click();
     await asigE.getByLabel("Nota de cierre").fill("Completó las horas y entregó el informe.");

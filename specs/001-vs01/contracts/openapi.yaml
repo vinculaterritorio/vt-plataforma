@@ -7019,6 +7019,52 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/practicas/politicas:
+    get:
+      tags: [admin]
+      operationId: getInternshipPolicies
+      summary: Interruptores de canal de prácticas y tesis (universidad, empresa, estudiante, mercado)
+      description: "Fila única `internship_policy` (#477, migración 0137). Sólo `platform.admin`. La pantalla /admin/practicas consume esta lectura; el módulo M07 de tenant no la edita."
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Políticas vigentes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternshipPolicy"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    patch:
+      tags: [admin]
+      operationId: patchInternshipPolicies
+      summary: Actualiza uno o más interruptores de prácticas y tesis
+      description: "Parche parcial. Sólo `platform.admin`. No forma parte del flujo de tenant de /internships."
+      x-vt-policy: platform.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                allowUniversityApply: {type: boolean}
+                allowCompanyRegister: {type: boolean}
+                allowStudentApply: {type: boolean}
+                openMarketWithoutFramework: {type: boolean}
+                requireFrameworkForDirectedSlots: {type: boolean}
+      responses:
+        "200":
+          description: Políticas tras el parche
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternshipPolicy"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/audit:
     get:
       tags: [admin]
@@ -8331,6 +8377,21 @@ components:
         callOfficialUrl: {type: string, nullable: true}
         callVerifiedOn: {type: string, format: date, nullable: true}
       description: Los campos call*/instrumentName sólo vienen poblados en el listado; al crear o cambiar estado salen null
+    InternshipPolicy:
+      type: object
+      required:
+        - allowUniversityApply
+        - allowCompanyRegister
+        - allowStudentApply
+        - openMarketWithoutFramework
+        - requireFrameworkForDirectedSlots
+      properties:
+        allowUniversityApply: {type: boolean, description: "Canal universidad puede postular (#477)"}
+        allowCompanyRegister: {type: boolean}
+        allowStudentApply: {type: boolean}
+        openMarketWithoutFramework: {type: boolean}
+        requireFrameworkForDirectedSlots: {type: boolean}
+        updatedAt: {type: string, format: date-time, nullable: true}
     InternshipOpportunity:
       type: object
       required: [id, organizationId, kind, title, vacancies, status]

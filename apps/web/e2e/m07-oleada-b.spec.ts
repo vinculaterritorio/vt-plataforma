@@ -7,25 +7,14 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, acunarSid } from "./sesion";
-import { filaPorTexto } from "./m07-helpers";
+import {
+  abrirPracticas,
+  filaPorTexto,
+  marca,
+  pestana,
+} from "./m07-helpers";
 import { URL_API } from "./entorno";
 import { MIN_RESUMEN_SEGUIMIENTO, MIN_NOTA_CIERRE_PRACTICA } from "@vt/contracts";
-
-const marca = (que: string) => `VTQA-M07B-${que}-${Date.now().toString(36)}`;
-
-async function abrirPracticas(page: Page) {
-  await page.goto("/internships", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: /pr[áa]cticas y tesis/i })).toBeVisible({
-    timeout: 20_000,
-  });
-}
-
-async function pestana(page: Page, nombre: RegExp | string) {
-  await page
-    .getByRole("tablist", { name: /secciones de pr[áa]cticas/i })
-    .getByRole("tab", { name: nombre })
-    .click();
-}
 
 /** El Select de @vt/ui no siempre acepta label: RegExp; se resuelve el value. */
 async function elegirCarrera(page: Page, selector: string, nombreCarrera: string) {
@@ -52,12 +41,14 @@ test.describe("M07 Oleada B · B1 oferta universitaria", () => {
     await abrirPracticas(page);
     await pestana(page, /oferta universitaria/i);
 
+    await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
     await expect(page.getByRole("list", { name: /carreras/i }).getByText(nombreCarrera)).toBeVisible({
       timeout: 15_000,
     });
 
+    await page.getByRole("button", { name: /publicar cupos del per[ií]odo/i }).click();
     await page.locator("#cupo-carrera").selectOption({ label: nombreCarrera });
     await page.getByLabel(/per[ií]odo \(a[nñ]o o semestre\)/i).fill("2027-1");
     await page.getByLabel(/cupos m[ií]nimos/i).fill("2");
@@ -98,13 +89,14 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     context,
   }) => {
     test.setTimeout(90_000);
-    const nombreCarrera = marca("c-b2");
-    const nombreEst = marca("est");
+    const nombreCarrera = marca("carrera-b2");
+    const nombreEst = marca("est-b2");
     const tituloOpp = marca("opp-b2");
 
     await entrarComo(context, "maria");
     await abrirPracticas(page);
     await pestana(page, /oferta universitaria/i);
+    await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
     await expect(page.getByRole("list", { name: /carreras/i }).getByText(nombreCarrera)).toBeVisible({
@@ -200,7 +192,11 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await expect(asig).toContainText(resumen.slice(0, 8), { timeout: 15_000 });
 
     await asig.getByRole("button", { name: /^cerrar$/i }).click();
-    const nota = "y".repeat(Math.max(MIN_NOTA_CIERRE_PRACTICA, 12));
+    const nota =
+      "Práctica completada según el plan acordado con la tutora.".padEnd(
+        Math.max(MIN_NOTA_CIERRE_PRACTICA, 12),
+        ".",
+      );
     await asig.getByLabel(/nota de cierre/i).fill(nota);
     await asig.getByLabel(/c[oó]mo termin[oó]/i).selectOption("completada");
     await asig.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();
