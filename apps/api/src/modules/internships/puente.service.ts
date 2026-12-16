@@ -1,18 +1,12 @@
 /**
  * Puente colaborativo M07 · B5 (D24).
  *
- * (a) Anclar tesis/memorias a desafío con invitación vigente — vive en
- *     `exigirAnclaPropiaOParticipada` + función 0136.
- * (b) Proponer proyecto colaborativo reutilizando project + project_organization.
+ * Validación y alcance de invitación. Crear el proyecto y sumar la contraparte
+ * lo orquesta el controlador con el módulo projects (ADR-001: sin import cruzado).
  */
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, withInvitationContext, type Tx } from "@vt/auth";
-import {
-  crearProyecto,
-  sumarOrganizacion,
-  PAPELES_DE_ORGANIZACION,
-} from "../projects/project.service";
 import { ES_UUID } from "../../common/uuid";
 
 type Row = Record<string, unknown>;
@@ -22,6 +16,14 @@ const validacion = (m: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, m);
 };
 
+/** Papeles admitidos al sumar contraparte (espejo de projects; el servicio lo revalida). */
+export const PAPELES_COLABORATIVOS = [
+  "coejecutora",
+  "beneficiaria",
+  "financiadora",
+  "colaboradora",
+] as const;
+
 export type PropuestaColaborativaInput = {
   challengeId?: string;
   title?: string;
@@ -30,16 +32,21 @@ export type PropuestaColaborativaInput = {
   partnerRole?: string;
 };
 
-/**
- * Crea un proyecto (opcionalmente anclado al desafío) y suma a la contraparte.
- * Si quien propone es invitada, declara alcance de invitación para que el
- * desafío ajeno sea visible al INSERT (0089).
- */
-export const proponerProyectoColaborativo = async (
+export type PropuestaValidada = {
+  title: string;
+  summary?: string;
+  challengeId: string | null;
+  partnerOrganizationId: string;
+  partnerRole: string;
+  usarAlcanceInvitacion: boolean;
+};
+
+/** Valida entrada y, si hay desafío ajeno, confirma invitación vigente. */
+export const validarPropuestaColaborativa = async (
   tx: Tx,
   ctx: RequestContext,
   input: PropuestaColaborativaInput,
-): Promise<{ project: Row; partnerOrganizationId: string; partnerRole: string }> => {
+): Promise<PropuestaValidada> => {
   const title = String(input.title ?? "").trim();
   if (!title) validacion("El proyecto colaborativo necesita un título.");
 
@@ -60,9 +67,9 @@ export const proponerProyectoColaborativo = async (
   }
 
   const partnerRole = String(input.partnerRole ?? "colaboradora").trim();
-  if (!(PAPELES_DE_ORGANIZACION as readonly string[]).includes(partnerRole)) {
+  if (!(PAPELES_COLABORATIVOS as readonly string[]).includes(partnerRole)) {
     validacion(
-      `El papel "${partnerRole}" no existe. Válidos: ${PAPELES_DE_ORGANIZACION.join(", ")}.`,
+      `El papel "${partnerRole}" no existe. Válidos: ${PAPELES_COLABORATIVOS.join(", ")}.`,
     );
   }
 
@@ -95,7 +102,6 @@ export const proponerProyectoColaborativo = async (
           "El desafío no existe o no está disponible.",
         );
       }
-      // Confirma que con alcance de invitación el desafío se lee (0089).
       const visible = await withInvitationContext(tx, ctx, async (t) =>
         rows(await t.query(`SELECT 1 FROM challenge WHERE id = $1`, [challengeId])),
       );
@@ -109,30 +115,12 @@ export const proponerProyectoColaborativo = async (
     }
   }
 
-  const crear = async () =>
-    crearProyecto(tx, ctx, {
-      title,
-      summary: input.summary,
-      challengeId: challengeId ?? undefined,
-    });
-
-  // withTenantContext no limpia vt.alcance; se fija invitacion antes del SELECT
-  // interno de crearProyecto cuando quien propone es la invitada.
-  const project = usarAlcanceInvitacion
-    ? await withInvitationContext(tx, ctx, async () => crear())
-    : await crear();
-
-  await sumarOrganizacion(
-    tx,
-    ctx,
-    String(project.id),
-    partnerOrganizationId,
-    partnerRole,
-  );
-
   return {
-    project,
+    title,
+    summary: input.summary,
+    challengeId,
     partnerOrganizationId,
     partnerRole,
+    usarAlcanceInvitacion,
   };
 };

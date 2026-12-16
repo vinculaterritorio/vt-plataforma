@@ -1,21 +1,13 @@
 /**
  * Borrador de informe con IA — M07 Oleada B, fase B4 (D23).
  *
- * Sólo propone texto por sección. Nunca pone nota ni firma. Exige revisión
- * humana antes de firmar (columna human_reviewed + CHECK de 0134). No envía
- * nombres de personas ni de organizaciones al modelo.
+ * Persistencia y contexto sin identidades. La orquestación del agente (AI-06)
+ * vive en el controlador: ADR-001 prohíbe que internships importe el módulo ai.
+ * Nunca pone nota ni firma. Exige revisión humana antes de firmar.
  */
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
-import {
-  AiNoDisponible,
-  AgenteNoConfigurado,
-  cacheDeAgentes,
-  obtenerAgente,
-  obtenerAsistentePara,
-  registrarInteraccion,
-} from "../ai";
 import { ES_UUID } from "../../common/uuid";
 
 type Row = Record<string, unknown>;
@@ -38,6 +30,11 @@ export const sinIdentidades = (texto: string): string =>
 /** Última descripción enviada al modelo (sólo suites: VT_ARNES_DE_PRUEBAS). */
 let ultimoContextoAlModelo: string | null = null;
 export const ultimoContextoAlModeloEnPrueba = (): string | null => ultimoContextoAlModelo;
+export const registrarContextoAlModeloEnPrueba = (texto: string): void => {
+  if (process.env.VT_ARNES_DE_PRUEBAS === "true" || process.env.NODE_ENV === "test") {
+    ultimoContextoAlModelo = texto;
+  }
+};
 
 export type BorradorPorSeccion = {
   code: string;
@@ -45,16 +42,21 @@ export type BorradorPorSeccion = {
   draft: string;
 };
 
-/**
- * Propone borrador por sección desde checkpoints + plantilla (D23).
- * Crea o actualiza un informe en borrador con ai_assisted=true.
- */
-export const proponerBorradorInforme = async (
+export type ContextoBorrador = {
+  assignmentId: string;
+  templateId: string;
+  periodLabel: string;
+  secciones: { code: string; title: string }[];
+  description: string;
+};
+
+/** Lee asignación, plantilla y seguimientos; arma el texto sin identidades. */
+export const prepararContextoBorrador = async (
   tx: Tx,
   ctx: RequestContext,
   assignmentId: string,
   input: { templateId?: string; periodLabel?: string } = {},
-): Promise<{ report: Row; sections: BorradorPorSeccion[]; provider: string; model: string }> =>
+): Promise<ContextoBorrador> =>
   withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(assignmentId)) validacion("El id de la asignación no es válido.");
 
@@ -104,12 +106,16 @@ export const proponerBorradorInforme = async (
       );
     }
 
-    const secciones = Array.isArray(plantilla.sections)
+    const seccionesRaw = Array.isArray(plantilla.sections)
       ? (plantilla.sections as { code?: string; title?: string }[])
       : [];
-    if (!secciones.length) validacion("La plantilla no tiene secciones.");
+    if (!seccionesRaw.length) validacion("La plantilla no tiene secciones.");
 
-    // Contexto mínimo sin identidades (D23 / VT-AI-PRIV-001).
+    const secciones = seccionesRaw.map((s, i) => ({
+      code: String(s.code ?? `sec-${i + 1}`),
+      title: String(s.title ?? s.code ?? `sec-${i + 1}`),
+    }));
+
     const resumenSeguimientos = checkpoints
       .map((c) => {
         const dia =
@@ -120,109 +126,41 @@ export const proponerBorradorInforme = async (
       })
       .join("\n");
 
-    const titulos = secciones
-      .map((s) => `- ${String(s.code ?? "")}: ${String(s.title ?? "")}`)
-      .join("\n");
+    const titulos = secciones.map((s) => `- ${s.code}: ${s.title}`).join("\n");
+    const description = `Secciones pedidas:\n${titulos}\n\nSeguimientos (sin nombres):\n${resumenSeguimientos}`;
+    registrarContextoAlModeloEnPrueba(description);
 
-    let agente;
-    try {
-      agente = await obtenerAgente(t, "AI-06", cacheDeAgentes());
-    } catch (e) {
-      if (e instanceof AgenteNoConfigurado) {
-        throw new DomainError(
-          ErrorCodes.AI_PROVIDER_UNAVAILABLE,
-          "El asistente de borrador de informes no está disponible. Puedes redactar el informe a mano.",
-        );
-      }
-      throw e;
-    }
-    if (!agente.enabled) {
-      throw new DomainError(
-        ErrorCodes.AI_PROVIDER_UNAVAILABLE,
-        "El asistente de borrador de informes está deshabilitado. Puedes redactar el informe a mano.",
-      );
-    }
+    return {
+      assignmentId,
+      templateId,
+      periodLabel: String(input.periodLabel ?? "final").trim() || "final",
+      secciones,
+      description,
+    };
+  });
 
-    const empezo = Date.now();
-    let asistente;
-    let resultado;
-    try {
-      asistente = obtenerAsistentePara(agente);
-      const description =
-        `Secciones pedidas:\n${titulos}\n\nSeguimientos (sin nombres):\n${resumenSeguimientos}`;
-      if (process.env.VT_ARNES_DE_PRUEBAS === "true" || process.env.NODE_ENV === "test") {
-        ultimoContextoAlModelo = description;
-      }
-      resultado = await asistente.estructurar({
-        title: "Informe de práctica",
-        description,
-        territory: null,
-        userId: ctx.identityId,
-      });
-    } catch (e) {
-      if (e instanceof AiNoDisponible || (e instanceof Error && /AI_PROVIDER|mock|GEMINI/i.test(e.message))) {
-        await registrarInteraccion(t, ctx, {
-          purpose: "AI-06",
-          agentCode: "AI-06",
-          promptVersion: agente.promptVersion,
-          subjectType: "internship_assignment",
-          subjectId: assignmentId,
-          provider: asistente?.provider ?? "desconocido",
-          model: asistente?.model ?? "desconocido",
-          outcome: "no_disponible",
-          latencyMs: Date.now() - empezo,
-        }).catch(() => undefined);
-        throw new DomainError(
-          ErrorCodes.AI_PROVIDER_UNAVAILABLE,
-          "La asistencia de IA no está disponible ahora. Puedes redactar el informe a mano.",
-        );
-      }
-      throw e;
-    }
-
-    // Mapear sugerencias a secciones por orden; relleno seguro si faltan.
-    const drafts: BorradorPorSeccion[] = secciones.map((s, i) => {
-      const code = String(s.code ?? `sec-${i + 1}`);
-      const title = String(s.title ?? code);
-      const sug = resultado.suggestions[i];
-      const draft = sug
-        ? sinIdentidades(String(sug.text ?? ""))
-        : `Borrador pendiente de revisión humana para «${title}».`;
-      return { code, title, draft: draft || `Borrador de «${title}».` };
-    });
-
-    const content: Record<string, string> = {};
-    for (const d of drafts) content[d.code] = d.draft;
-
-    await registrarInteraccion(t, ctx, {
-      purpose: "AI-06",
-      agentCode: "AI-06",
-      promptVersion: agente.promptVersion,
-      subjectType: "internship_assignment",
-      subjectId: assignmentId,
-      provider: resultado.provider,
-      model: resultado.model,
-      outcome: "ok",
-      usage: resultado.usage,
-      latencyMs: Date.now() - empezo,
-    });
-
-    const interaccion = rows(
-      await t.query(
-        `SELECT id FROM ai_interaction
-          WHERE organization_id = $1 AND subject_id = $2 AND purpose = 'AI-06'
-          ORDER BY created_at DESC LIMIT 1`,
-        [ctx.organizationId, assignmentId],
-      ),
-    )[0];
-
-    const periodLabel = String(input.periodLabel ?? "final").trim() || "final";
+/** Persiste el borrador asistido (sin nota ni firma). */
+export const persistirBorradorAsistido = async (
+  tx: Tx,
+  ctx: RequestContext,
+  args: {
+    assignmentId: string;
+    templateId: string;
+    periodLabel: string;
+    content: Record<string, string>;
+    drafts: BorradorPorSeccion[];
+    aiInteractionId: string | null;
+    provider: string;
+    model: string;
+  },
+): Promise<{ report: Row; sections: BorradorPorSeccion[]; provider: string; model: string }> =>
+  withTenantContext(tx, ctx, async (t) => {
     const existente = rows(
       await t.query(
         `SELECT id FROM internship_report
           WHERE assignment_id = $1 AND template_id = $2 AND period_label = $3
             AND author_organization_id = $4 AND status = 'borrador'`,
-        [assignmentId, templateId, periodLabel, ctx.organizationId],
+        [args.assignmentId, args.templateId, args.periodLabel, ctx.organizationId],
       ),
     )[0];
 
@@ -238,7 +176,7 @@ export const proponerBorradorInforme = async (
                   updated_at = now()
             WHERE id = $1
             RETURNING *`,
-          [existente.id, JSON.stringify(content), interaccion?.id ?? null],
+          [existente.id, JSON.stringify(args.content), args.aiInteractionId],
         ),
       )[0]!;
     } else {
@@ -250,12 +188,12 @@ export const proponerBorradorInforme = async (
            VALUES ($1, $2, $3, $4, $5::jsonb, true, $6, false, $7)
            RETURNING *`,
           [
-            assignmentId,
-            templateId,
+            args.assignmentId,
+            args.templateId,
             ctx.organizationId,
-            periodLabel,
-            JSON.stringify(content),
-            interaccion?.id ?? null,
+            args.periodLabel,
+            JSON.stringify(args.content),
+            args.aiInteractionId,
             ctx.identityId,
           ],
         ),
@@ -264,8 +202,8 @@ export const proponerBorradorInforme = async (
 
     return {
       report,
-      sections: drafts,
-      provider: resultado.provider,
-      model: resultado.model,
+      sections: args.drafts,
+      provider: args.provider,
+      model: args.model,
     };
   });

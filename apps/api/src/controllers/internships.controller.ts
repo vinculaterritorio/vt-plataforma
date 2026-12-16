@@ -29,6 +29,19 @@ import * as estudiantes from "../modules/internships/estudiantes.service";
 import * as informes from "../modules/internships/informes.service";
 import * as informesIa from "../modules/internships/informes-ia.service";
 import * as puente from "../modules/internships/puente.service";
+import {
+  AiNoDisponible,
+  AgenteNoConfigurado,
+  cacheDeAgentes,
+  obtenerAgente,
+  obtenerAsistentePara,
+  registrarInteraccion,
+} from "../modules/ai";
+import {
+  crearProyecto,
+  sumarOrganizacion,
+} from "../modules/projects/project.service";
+import { withInvitationContext, withTenantContext } from "@vt/auth";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
@@ -150,9 +163,32 @@ export class InternshipsController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const out = await enTransaccion((tx) =>
-      puente.proponerProyectoColaborativo(tx, ctx, body ?? {}),
-    );
+    const out = await enTransaccion(async (tx) => {
+      const v = await puente.validarPropuestaColaborativa(tx, ctx, body ?? {});
+      const crear = () =>
+        crearProyecto(tx, ctx, {
+          title: v.title,
+          summary: v.summary,
+          challengeId: v.challengeId ?? undefined,
+        });
+      // withTenantContext no limpia vt.alcance; se fija invitacion antes del
+      // SELECT interno de crearProyecto cuando quien propone es la invitada.
+      const project = v.usarAlcanceInvitacion
+        ? await withInvitationContext(tx, ctx, async () => crear())
+        : await crear();
+      await sumarOrganizacion(
+        tx,
+        ctx,
+        String(project.id),
+        v.partnerOrganizationId,
+        v.partnerRole,
+      );
+      return {
+        project,
+        partnerOrganizationId: v.partnerOrganizationId,
+        partnerRole: v.partnerRole,
+      };
+    });
     return {
       id: out.project.id,
       title: out.project.title,
@@ -717,9 +753,124 @@ export class InternshipsController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const out = await enTransaccion((tx) =>
-      informesIa.proponerBorradorInforme(tx, ctx, id, body ?? {}),
-    );
+    const out = await enTransaccion(async (tx) => {
+      const ctxBorrador = await informesIa.prepararContextoBorrador(
+        tx,
+        ctx,
+        id,
+        body ?? {},
+      );
+
+      let agente;
+      try {
+        agente = await obtenerAgente(tx, "AI-06", cacheDeAgentes());
+      } catch (e) {
+        if (e instanceof AgenteNoConfigurado) {
+          throw new DomainError(
+            ErrorCodes.AI_PROVIDER_UNAVAILABLE,
+            "El asistente de borrador de informes no está disponible. Puedes redactar el informe a mano.",
+          );
+        }
+        throw e;
+      }
+      if (!agente.enabled) {
+        throw new DomainError(
+          ErrorCodes.AI_PROVIDER_UNAVAILABLE,
+          "El asistente de borrador de informes está deshabilitado. Puedes redactar el informe a mano.",
+        );
+      }
+
+      const empezo = Date.now();
+      let asistente: { provider: string; model: string } | undefined;
+      let resultado: {
+        suggestions: { text?: string }[];
+        provider: string;
+        model: string;
+        usage?: unknown;
+      };
+      try {
+        asistente = obtenerAsistentePara(agente);
+        resultado = await asistente.estructurar({
+          title: "Informe de práctica",
+          description: ctxBorrador.description,
+          territory: null,
+          userId: ctx.identityId,
+        });
+      } catch (e) {
+        if (
+          e instanceof AiNoDisponible ||
+          (e instanceof Error && /AI_PROVIDER|mock|GEMINI/i.test(e.message))
+        ) {
+          await registrarInteraccion(tx, ctx, {
+            purpose: "AI-06",
+            agentCode: "AI-06",
+            promptVersion: agente.promptVersion,
+            subjectType: "internship_assignment",
+            subjectId: id,
+            provider: asistente?.provider ?? "desconocido",
+            model: asistente?.model ?? "desconocido",
+            outcome: "no_disponible",
+            latencyMs: Date.now() - empezo,
+          }).catch(() => undefined);
+          throw new DomainError(
+            ErrorCodes.AI_PROVIDER_UNAVAILABLE,
+            "La asistencia de IA no está disponible ahora. Puedes redactar el informe a mano.",
+          );
+        }
+        throw e;
+      }
+
+      const drafts: informesIa.BorradorPorSeccion[] = ctxBorrador.secciones.map(
+        (s, i) => {
+          const sug = resultado.suggestions[i];
+          const draft = sug
+            ? informesIa.sinIdentidades(String(sug.text ?? ""))
+            : `Borrador pendiente de revisión humana para «${s.title}».`;
+          return {
+            code: s.code,
+            title: s.title,
+            draft: draft || `Borrador de «${s.title}».`,
+          };
+        },
+      );
+      const content: Record<string, string> = {};
+      for (const d of drafts) content[d.code] = d.draft;
+
+      await registrarInteraccion(tx, ctx, {
+        purpose: "AI-06",
+        agentCode: "AI-06",
+        promptVersion: agente.promptVersion,
+        subjectType: "internship_assignment",
+        subjectId: id,
+        provider: resultado.provider,
+        model: resultado.model,
+        outcome: "ok",
+        usage: resultado.usage as never,
+        latencyMs: Date.now() - empezo,
+      });
+
+      const interaccion = await withTenantContext(tx, ctx, async (t) => {
+        const filas = (await t.query(
+          `SELECT id FROM ai_interaction
+            WHERE organization_id = $1 AND subject_id = $2 AND purpose = 'AI-06'
+            ORDER BY created_at DESC LIMIT 1`,
+          [ctx.organizationId, id],
+        )) as { id: string }[];
+        return Array.isArray(filas) ? filas : [];
+      });
+      const aiInteractionId = interaccion[0] ? String(interaccion[0].id) : null;
+
+      return informesIa.persistirBorradorAsistido(tx, ctx, {
+        assignmentId: ctxBorrador.assignmentId,
+        templateId: ctxBorrador.templateId,
+        periodLabel: ctxBorrador.periodLabel,
+        content,
+        drafts,
+        aiInteractionId,
+        provider: resultado.provider,
+        model: resultado.model,
+      });
+    });
     return {
       report: comoInforme(out.report),
       sections: out.sections,
