@@ -67,10 +67,13 @@ Log: `/tmp/m07-e2e-final.log` · Playwright exit **0**.
 
 | Árbol | Commit | Exit | Fallos |
 |---|---|---|---|
-| Rama `cursor/m07-ux-integracion-8dac` | `ce2e663c` | **2** | sólo **0138** (guiones + migraciones a ciegas) · `/tmp/gate-rama-m07-3.log` |
-| `origin/main` limpio | `9ffefcac` | **1** en `check-migraciones-rls` (mismo texto 0138) | salida idéntica a la rama · `/tmp/rls-main.txt` vs `/tmp/rls-rama.txt` (diff vacío) |
+| Árbol | Medición | Resultado |
+|---|---|---|
+| Rama `343704a5` | `pnpm gate` completo | exit **2** · 2 fallos, ambos **0138** · `/tmp/gate-rama-m07-3.log` |
+| `origin/main` `9ffefcac` | `node scripts/check-migraciones-rls.mjs` | exit **1** · mismo texto 0138 · `/tmp/rls-main.txt` |
+| Diff `rls-main` vs `rls-rama` | — | **vacío** (la rama no agrega fallos) |
 
-En la rama: API **3321** (+11 skipped), web **2606**, `@vt/ui` **524**, landing **14**, contraste/OpenAPI/tokens/build ok. La rama no agrega fallos respecto a main.
+La puerta completa sobre un worktree de main sin `pnpm install` propio no es comparable (fallos de entorno). La firma autoritativa compartida es el check de 0138, idéntico en ambos árboles. En la rama: API **3321** (+11 skipped), web **2606**, `@vt/ui` **524**, landing **14**.
 
 ---
 
