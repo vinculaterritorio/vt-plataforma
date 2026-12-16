@@ -52,6 +52,11 @@ import {
   listSupply,
   createSupply,
   publishSupply,
+  listFrameworks,
+  createFramework,
+  terminateFramework,
+  registerTakenStudent,
+  applyAsStudent,
   setOpportunityPrograms,
   listStudents,
   createStudent,
@@ -67,6 +72,7 @@ import {
   type Checkpoint,
   type AcademicProgram,
   type InternshipSupply,
+  type InternshipFramework,
   type StudentEnrollment,
   type ReportTemplate,
   type InternshipReport,
@@ -175,6 +181,10 @@ export function InternshipsList({
   const [cupoMin, setCupoMin] = useState('2');
   const [cupoMax, setCupoMax] = useState('5');
   const [carreraCupo, setCarreraCupo] = useState('');
+  const [horasCupo, setHorasCupo] = useState('180');
+  const [semanasCupo, setSemanasCupo] = useState('5');
+  const [marcos, setMarcos] = useState<InternshipFramework[]>([]);
+  const [empresaMarco, setEmpresaMarco] = useState('');
   const [areaEmpresa, setAreaEmpresa] = useState('');
   const [carrerasDirigidas, setCarrerasDirigidas] = useState<string[]>([]);
   const [filtroCarrera, setFiltroCarrera] = useState('');
@@ -182,6 +192,16 @@ export function InternshipsList({
   const [nombreEstudiante, setNombreEstudiante] = useState('');
   const [carreraEstudiante, setCarreraEstudiante] = useState('');
   const [periodoEstudiante, setPeriodoEstudiante] = useState('2027-1');
+  const [cohorteEstudiante, setCohorteEstudiante] = useState('');
+  const [anioCarreraEstudiante, setAnioCarreraEstudiante] = useState('');
+  const [titulacionEstudiante, setTitulacionEstudiante] = useState('');
+  const [filtroCohorte, setFiltroCohorte] = useState('');
+  const [horasOportunidad, setHorasOportunidad] = useState('180');
+  const [semanasOportunidad, setSemanasOportunidad] = useState('5');
+  const [registroNombre, setRegistroNombre] = useState('');
+  const [registroInicio, setRegistroInicio] = useState('');
+  const [registroOpp, setRegistroOpp] = useState('');
+  const esEmpresa = orgActiva?.organizationKind === 'empresa';
   const [plantillas, setPlantillas] = useState<ReportTemplate[]>([]);
   const [editorPlantilla, setEditorPlantilla] = useState<ReportTemplate | null | 'nueva'>(null);
   const [informes, setInformes] = useState<Record<string, InternshipReport[] | null | undefined>>(
@@ -531,10 +551,11 @@ export function InternshipsList({
             if (!v) return;
             setPestana(v);
             if (v === 'oferta') {
-              void Promise.all([listPrograms(), listSupply()])
-                .then(([p, s]) => {
+              void Promise.all([listPrograms(), listSupply(), listFrameworks()])
+                .then(([p, s, m]) => {
                   setCarreras(p);
                   setCupos(s);
+                  setMarcos(m);
                 })
                 .catch((err) => {
                   setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
@@ -681,9 +702,20 @@ export function InternshipsList({
                       programId: carreraEstudiante,
                       period: periodoEstudiante,
                       consentConfirmed: true,
+                      cohortYear: cohorteEstudiante ? Number(cohorteEstudiante) : undefined,
+                      programYear: anioCarreraEstudiante
+                        ? Number(anioCarreraEstudiante)
+                        : undefined,
+                      expectedGraduationYear: titulacionEstudiante
+                        ? Number(titulacionEstudiante)
+                        : undefined,
                     });
                     setNombreEstudiante('');
-                    setEstudiantes(await listStudents());
+                    setEstudiantes(
+                      await listStudents(
+                        filtroCohorte ? { cohortYear: filtroCohorte } : undefined,
+                      ),
+                    );
                   })
                 }
               >
@@ -716,7 +748,43 @@ export function InternshipsList({
               value={periodoEstudiante}
               onChange={(e) => setPeriodoEstudiante(e.target.value)}
             />
+            <Input
+              id="est-cohorte"
+              label="Año cohorte (ingreso)"
+              type="number"
+              value={cohorteEstudiante}
+              onChange={(e) => setCohorteEstudiante(e.target.value)}
+            />
+            <Input
+              id="est-anio-carrera"
+              label="Año de carrera (1–15)"
+              type="number"
+              value={anioCarreraEstudiante}
+              onChange={(e) => setAnioCarreraEstudiante(e.target.value)}
+            />
+            <Input
+              id="est-titulacion"
+              label="Año esperado de titulación"
+              type="number"
+              value={titulacionEstudiante}
+              onChange={(e) => setTitulacionEstudiante(e.target.value)}
+            />
           </BloqueAlta>
+          <Input
+            id="filtro-cohorte"
+            label="Filtrar por cohorte"
+            type="number"
+            value={filtroCohorte}
+            onChange={(e) => {
+              const v = e.target.value;
+              setFiltroCohorte(v);
+              void listStudents(v ? { cohortYear: v } : undefined)
+                .then(setEstudiantes)
+                .catch((err) =>
+                  setError(err instanceof Error ? err.message : 'No se pudo filtrar.'),
+                );
+            }}
+          />
           <ul className={styles.lista} aria-label="Estudiantes inscritas">
             {estudiantes.map((e) => (
               <li key={e.id} className={styles.fila}>
@@ -724,6 +792,9 @@ export function InternshipsList({
                   <span className={styles.titulo}>{e.fullName ?? 'Sin nombre'}</span>
                   <span className={styles.meta}>
                     {e.programName ?? 'Carrera'} · {e.period} · {e.status}
+                    {e.cohortYear ? ` · cohorte ${e.cohortYear}` : ''}
+                    {e.programYear ? ` · ${e.programYear}º` : ''}
+                    {e.expectedGraduationYear ? ` · tit. ${e.expectedGraduationYear}` : ''}
                   </span>
                 </span>
                 {e.status !== 'retirada' && (
@@ -913,12 +984,17 @@ export function InternshipsList({
                   disabled={!carreraCupo || Number(cupoMin) < 1 || Number(cupoMax) < Number(cupoMin)}
                   onClick={() =>
                     void accion(async () => {
+                      const horas = Number(horasCupo);
+                      const semanas = Number(semanasCupo);
                       const creado = await createSupply({
                         programId: carreraCupo,
                         period: periodoCupo,
                         kinds: ['practica'],
                         studentsMin: Number(cupoMin),
                         studentsMax: Number(cupoMax),
+                        hoursRequired: Number.isFinite(horas) && horas > 0 ? horas : undefined,
+                        durationWeeks:
+                          Number.isFinite(semanas) && semanas > 0 ? semanas : undefined,
                       });
                       await publishSupply(creado.id);
                       setCupos(await listSupply());
@@ -962,8 +1038,107 @@ export function InternshipsList({
                 value={cupoMax}
                 onChange={(e) => setCupoMax(e.target.value)}
               />
+              <Input
+                id="cupo-horas"
+                label="Horas requeridas"
+                type="number"
+                value={horasCupo}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setHorasCupo(v);
+                  const h = Number(v);
+                  if (Number.isFinite(h) && h > 0) {
+                    setSemanasCupo(String(Math.ceil(h / 40)));
+                  }
+                }}
+              />
+              <p className={styles.meta}>
+                {Number(horasCupo) > 0
+                  ? `${(Number(horasCupo) / 8).toLocaleString('es-CL', { maximumFractionDigits: 1 })} jornadas (8 h) · semanas sugeridas editables abajo`
+                  : 'Indica horas para ver jornadas (8 h) y semanas sugeridas.'}
+              </p>
+              <Input
+                id="cupo-semanas"
+                label="Semanas de duración"
+                type="number"
+                value={semanasCupo}
+                onChange={(e) => setSemanasCupo(e.target.value)}
+              />
             </BloqueAlta>
           )}
+          <ul className={styles.lista} aria-label="Cupos">
+            {cupos.map((s) => (
+              <li key={s.id} className={styles.fila}>
+                <span className={styles.texto}>
+                  <span className={styles.titulo}>
+                    {s.programName ?? 'Carrera'} · {s.period}
+                  </span>
+                  <span className={styles.meta}>
+                    {s.studentsMin}–{s.studentsMax} estudiantes · {s.status}
+                    {s.hoursRequired
+                      ? ` · ${s.hoursRequired} h (${(s.hoursRequired / 8).toLocaleString('es-CL', { maximumFractionDigits: 1 })} jornadas)`
+                      : ''}
+                    {s.durationWeeks ? ` · ${s.durationWeeks} sem.` : ''}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <BloqueAlta
+            titulo="Marco de prácticas con empresa"
+            acciones={
+              <Button
+                type="button"
+                disabled={!empresaMarco.trim()}
+                onClick={() =>
+                  void accion(async () => {
+                    await createFramework({ companyOrganizationId: empresaMarco.trim() });
+                    setEmpresaMarco('');
+                    setMarcos(await listFrameworks());
+                  })
+                }
+              >
+                Registrar marco
+              </Button>
+            }
+          >
+            <Input
+              id="marco-empresa"
+              label="Identificador de la empresa"
+              value={empresaMarco}
+              onChange={(e) => setEmpresaMarco(e.target.value)}
+            />
+            <p className={styles.meta}>
+              Con marco: cupos dirigidos. Sin marco: empresa abierta (si el mercado abierto
+              está activo en políticas).
+            </p>
+          </BloqueAlta>
+          <ul className={styles.lista} aria-label="Marcos de prácticas">
+            {marcos.map((m) => (
+              <li key={m.id} className={styles.fila}>
+                <span className={styles.texto}>
+                  <span className={styles.titulo}>
+                    {m.companyName ?? m.companyOrganizationId}
+                  </span>
+                  <span className={styles.meta}>{m.status}</span>
+                </span>
+                {m.status === 'vigente' && (
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    onClick={() =>
+                      void accion(async () => {
+                        await terminateFramework(m.id);
+                        setMarcos(await listFrameworks());
+                      })
+                    }
+                  >
+                    Terminar
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -1759,6 +1934,94 @@ export function InternshipsList({
         </>
       )}
 
+      {pestana === 'oportunidades' && esEmpresa && (
+        <BloqueAlta
+          titulo="Registrar alumno ya tomado (canal C)"
+          descripcion="Alta directa a asignación, sin marketplace. Respeta el interruptor allow_company_register."
+          acciones={
+            <Button
+              type="button"
+              disabled={!registroOpp || registroNombre.trim().length < 3 || !registroInicio}
+              onClick={() =>
+                void accion(async () => {
+                  await registerTakenStudent(registroOpp, {
+                    fullName: registroNombre.trim(),
+                    startsOn: registroInicio,
+                  });
+                  setRegistroNombre('');
+                  setRegistroInicio('');
+                  setPestana('asignaciones');
+                })
+              }
+            >
+              Registrar y asignar
+            </Button>
+          }
+        >
+          <Select
+            id="reg-opp"
+            label="Oportunidad propia"
+            value={registroOpp}
+            onChange={(e) => setRegistroOpp(e.target.value)}
+            options={[
+              { value: '', label: 'Elige una oportunidad' },
+              ...oportunidades
+                .filter((o) => o.organizationId === organizationId)
+                .map((o) => ({ value: o.id, label: o.title })),
+            ]}
+          />
+          <Input
+            id="reg-nombre"
+            label="Nombre de la persona"
+            value={registroNombre}
+            onChange={(e) => setRegistroNombre(e.target.value)}
+          />
+          <Input
+            id="reg-inicio"
+            label="Fecha de inicio"
+            type="date"
+            value={registroInicio}
+            onChange={(e) => setRegistroInicio(e.target.value)}
+          />
+        </BloqueAlta>
+      )}
+
+      {pestana === 'oportunidades' && !esUniversidad && !esEmpresa && (
+        <BloqueAlta
+          titulo="Solicitar una práctica (canal A)"
+          descripcion="Disponible sólo si la plataforma activó allow_student_apply. Por defecto está apagado."
+          acciones={
+            <Button
+              type="button"
+              disabled={!registroOpp}
+              onClick={() =>
+                void accion(async () => {
+                  await applyAsStudent(registroOpp, {
+                    motivation: 'Solicitud directa del estudiante (canal A).',
+                  });
+                  setRegistroOpp('');
+                })
+              }
+            >
+              Solicitar
+            </Button>
+          }
+        >
+          <Select
+            id="sol-opp"
+            label="Oportunidad publicada"
+            value={registroOpp}
+            onChange={(e) => setRegistroOpp(e.target.value)}
+            options={[
+              { value: '', label: 'Elige una oportunidad' },
+              ...oportunidades
+                .filter((o) => o.status === 'publicada')
+                .map((o) => ({ value: o.id, label: o.title })),
+            ]}
+          />
+        </BloqueAlta>
+      )}
+
       {pestana === 'oportunidades' && !soloLectura && (
         <BloqueAlta
           obligatorios
@@ -1773,6 +2036,8 @@ export function InternshipsList({
                 );
               }
               const vac = Number(vacantes);
+              const horas = Number(horasOportunidad);
+              const semanas = Number(semanasOportunidad);
               const creada = await createOpportunity({
                 kind: tipo,
                 title: titulo.trim(),
@@ -1783,6 +2048,8 @@ export function InternshipsList({
                 subjectType: anclaElegida?.subjectType,
                 subjectId: anclaElegida?.subjectId,
                 hostArea: areaEmpresa.trim() || undefined,
+                hoursRequired: Number.isFinite(horas) && horas > 0 ? horas : undefined,
+                durationWeeks: Number.isFinite(semanas) && semanas > 0 ? semanas : undefined,
               });
               if (carrerasDirigidas.length > 0) {
                 await setOpportunityPrograms(creada.id, carrerasDirigidas);
@@ -1843,6 +2110,32 @@ export function InternshipsList({
             label="Área de la empresa (dónde se hace la práctica)"
             value={areaEmpresa}
             onChange={(e) => setAreaEmpresa(e.target.value)}
+          />
+          <Input
+            id="op-horas"
+            label="Horas requeridas"
+            type="number"
+            value={horasOportunidad}
+            onChange={(e) => {
+              const v = e.target.value;
+              setHorasOportunidad(v);
+              const h = Number(v);
+              if (Number.isFinite(h) && h > 0) {
+                setSemanasOportunidad(String(Math.ceil(h / 40)));
+              }
+            }}
+          />
+          <p className={styles.meta}>
+            {Number(horasOportunidad) > 0
+              ? `${(Number(horasOportunidad) / 8).toLocaleString('es-CL', { maximumFractionDigits: 1 })} jornadas (8 h) · semanas sugeridas editables`
+              : 'Indica horas para ver jornadas (8 h = 1 jornada).'}
+          </p>
+          <Input
+            id="op-semanas"
+            label="Semanas de duración"
+            type="number"
+            value={semanasOportunidad}
+            onChange={(e) => setSemanasOportunidad(e.target.value)}
           />
           <Select
             id="op-carrera-dirigida"

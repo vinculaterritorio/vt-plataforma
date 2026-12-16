@@ -44,7 +44,13 @@ const buscarPersonaPropia = async (
 export const listarEstudiantes = async (
   tx: Tx,
   ctx: RequestContext,
-  filtro: { programId?: string; period?: string; status?: string } = {},
+  filtro: {
+    programId?: string;
+    period?: string;
+    status?: string;
+    cohortYear?: string | number;
+    programYear?: string | number;
+  } = {},
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
     exigirUniversidad(ctx);
@@ -62,6 +68,18 @@ export const listarEstudiantes = async (
     if (filtro.status) {
       params.push(filtro.status);
       where.push(`e.status = $${params.length}`);
+    }
+    if (filtro.cohortYear != null && String(filtro.cohortYear).trim() !== "") {
+      const cy = Number(filtro.cohortYear);
+      if (!Number.isInteger(cy)) validacion("El filtro de cohorte no es válido.");
+      params.push(cy);
+      where.push(`e.cohort_year = $${params.length}`);
+    }
+    if (filtro.programYear != null && String(filtro.programYear).trim() !== "") {
+      const py = Number(filtro.programYear);
+      if (!Number.isInteger(py)) validacion("El filtro de año de carrera no es válido.");
+      params.push(py);
+      where.push(`e.program_year = $${params.length}`);
     }
     return rows(
       await t.query(
@@ -82,6 +100,10 @@ export type AltaEstudianteInput = {
   period?: string;
   /** D19: el alta registra el consentimiento en el mismo acto. */
   consentConfirmed?: boolean;
+  /** Trayectoria académica (gestor univ.). */
+  cohortYear?: number | null;
+  programYear?: number | null;
+  expectedGraduationYear?: number | null;
 };
 
 export const altaEstudiante = async (
@@ -118,14 +140,37 @@ export const altaEstudiante = async (
       personId = String(creada!.id);
     }
 
+    const numOpc = (
+      v: number | null | undefined,
+      min: number,
+      max: number,
+      etiqueta: string,
+    ): number | null => {
+      if (v === undefined || v === null || String(v).trim() === "") return null;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < min || n > max) {
+        validacion(`${etiqueta} no es válido.`);
+      }
+      return n;
+    };
+    const cohortYear = numOpc(input.cohortYear, 1990, 2100, "El año de cohorte");
+    const programYear = numOpc(input.programYear, 1, 15, "El año de carrera");
+    const expectedGraduationYear = numOpc(
+      input.expectedGraduationYear,
+      1990,
+      2100,
+      "El año de titulación",
+    );
+
     const fila = await traducirRestricciones(
       async () =>
         rows(
           await t.query(
             `INSERT INTO student_enrollment
                (organization_id, person_id, program_id, period, status,
-                consent_recorded_by, consent_recorded_at, created_by)
-             VALUES ($1, $2, $3, $4, 'disponible', $5, now(), $6)
+                consent_recorded_by, consent_recorded_at, created_by,
+                cohort_year, program_year, expected_graduation_year)
+             VALUES ($1, $2, $3, $4, 'disponible', $5, now(), $6, $7, $8, $9)
              RETURNING *`,
             [
               ctx.organizationId,
@@ -134,6 +179,9 @@ export const altaEstudiante = async (
               period,
               ctx.identityId,
               ctx.identityId,
+              cohortYear,
+              programYear,
+              expectedGraduationYear,
             ],
           ),
         )[0]!,

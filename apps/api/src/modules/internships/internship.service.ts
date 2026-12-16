@@ -43,7 +43,17 @@ import {
 import { registrarEvento } from "../audit/audit.service";
 import { esFecha, esFechaOVacia } from "../../common/fecha";
 import { ES_UUID } from "../../common/uuid";
-import { leerPoliticas, MENSAJE_CANAL_UNIVERSIDAD_APAGADO } from "./politicas.service";
+import {
+  leerPoliticas,
+  MENSAJE_CANAL_UNIVERSIDAD_APAGADO,
+  MENSAJE_CANAL_EMPRESA_APAGADO,
+  MENSAJE_CANAL_ESTUDIANTE_APAGADO,
+} from "./politicas.service";
+import {
+  condicionMercadoSinMarcoAbierto,
+  exigirMarcoSiDirigida,
+  hayMarcoVigente,
+} from "./marco.service";
 import { traducirRestricciones } from "../../common/errores-pg";
 
 type Row = Record<string, unknown>;
@@ -80,6 +90,11 @@ export interface OportunidadInput {
   /** B1 · D18: área de la empresa donde se hace la práctica. */
   hostArea?: string;
   unitId?: string;
+  /** #478: marco univ↔empresa (cupo dirigido). Sin él = mercado abierto. */
+  frameworkId?: string | null;
+  /** Horas / semanas (empresa o univ). UI: jornadas = h/8; semanas ≈ ceil(h/40). */
+  hoursRequired?: number | null;
+  durationWeeks?: number | null;
 }
 
 const validacion = (mensaje: string): never => {
@@ -329,12 +344,32 @@ export const crearOportunidad = async (
         `El área de la empresa debe tener entre ${MIN_AREA_EMPRESA_PRACTICA} y 120 caracteres.`,
       );
     }
+    const frameworkId = input.frameworkId?.trim() || null;
+    await exigirMarcoSiDirigida(t, frameworkId);
+    const hoursRequired =
+      input.hoursRequired === undefined || input.hoursRequired === null
+        ? null
+        : Number(input.hoursRequired);
+    if (hoursRequired !== null && (!Number.isInteger(hoursRequired) || hoursRequired < 1 || hoursRequired > 3000)) {
+      validacion("Las horas van entre 1 y 3000.");
+    }
+    const durationWeeks =
+      input.durationWeeks === undefined || input.durationWeeks === null
+        ? null
+        : Number(input.durationWeeks);
+    if (
+      durationWeeks !== null &&
+      (!Number.isInteger(durationWeeks) || durationWeeks < 1 || durationWeeks > 104)
+    ) {
+      validacion("Las semanas van entre 1 y 104.");
+    }
     const fila = rows(
       await t.query(
         `INSERT INTO internship_opportunity
            (organization_id, created_by, kind, title, description, vacancies,
-            starts_on, ends_on, subject_type, subject_id, host_area, unit_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            starts_on, ends_on, subject_type, subject_id, host_area, unit_id,
+            framework_id, hours_required, duration_weeks)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          RETURNING *`,
         [
           ctx.organizationId, // de ctx, nunca del input
@@ -349,6 +384,9 @@ export const crearOportunidad = async (
           ancla.subjectId,
           hostArea,
           input.unitId || null,
+          frameworkId,
+          hoursRequired,
+          durationWeeks,
         ],
       ),
     )[0];
@@ -407,10 +445,16 @@ export const contarOportunidades = async (
 ): Promise<number> =>
   withTenantContext(tx, ctx, async (t) => {
     const w = whereOportunidades(filtro);
+    const mercado = await condicionMercadoSinMarcoAbierto(t, ctx, w.params);
+    const where = w.sql
+      ? `${w.sql}${mercado.sql}`
+      : mercado.sql
+        ? `WHERE true${mercado.sql}`
+        : "";
     const fila = rows(
       await t.query(
-        `SELECT count(*)::int AS n FROM internship_opportunity o ${w.sql}`,
-        w.params,
+        `SELECT count(*)::int AS n FROM internship_opportunity o ${where}`,
+        mercado.params.length ? mercado.params : w.params,
       ),
     )[0] as { n?: number } | undefined;
     return Number(fila?.n ?? 0);
@@ -440,7 +484,14 @@ export const listarOportunidades = async (
       subjectId: opciones.subjectId,
       programId: opciones.programId,
     });
-    const params = [...w.params, opciones.limite, opciones.desplazamiento];
+    const mercado = await condicionMercadoSinMarcoAbierto(t, ctx, w.params);
+    const baseParams = mercado.params.length ? mercado.params : w.params;
+    const where = w.sql
+      ? `${w.sql}${mercado.sql}`
+      : mercado.sql
+        ? `WHERE true${mercado.sql}`
+        : "";
+    const params = [...baseParams, opciones.limite, opciones.desplazamiento];
     const lim = params.length - 1;
     const off = params.length;
     return rows(
@@ -448,7 +499,7 @@ export const listarOportunidades = async (
         `SELECT o.*, org.legal_name AS organization_name
            FROM internship_opportunity o
            JOIN organization org ON org.id = o.organization_id
-          ${w.sql}
+          ${where}
           -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
           ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
           LIMIT $${lim} OFFSET $${off}`,
@@ -1015,3 +1066,238 @@ export const listarAsignaciones = async (
       ),
     ),
   );
+
+/** #479 Modo C: la empresa registra a quien ya tomó (sin marketplace). */
+export type RegistroEmpresaInput = {
+  fullName?: string;
+  startsOn?: string;
+  endsOn?: string;
+  motivation?: string;
+  /** Vínculo mínimo opcional: organización universitaria conocida (no inventa matrícula). */
+  universityOrganizationId?: string;
+};
+
+export const registrarAlumnoPorEmpresa = async (
+  tx: Tx,
+  ctx: RequestContext,
+  opportunityId: string,
+  input: RegistroEmpresaInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const politicas = await leerPoliticas(t);
+    if (!politicas.allowCompanyRegister) {
+      throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_CANAL_EMPRESA_APAGADO);
+    }
+    if (ctx.organizationKind !== "empresa") {
+      throw new DomainError(
+        ErrorCodes.AUTH_FORBIDDEN,
+        "Sólo una empresa registra a un alumno ya tomado.",
+      );
+    }
+    const oportunidad = await exigirOportunidadPropia(t, ctx, opportunityId);
+    if (String(oportunidad.status) === "cerrada") {
+      throw new DomainError(ErrorCodes.CONFLICT, "Esa oportunidad está cerrada.");
+    }
+    const fullName = String(input.fullName ?? "").trim();
+    if (fullName.length < 3) {
+      validacion("Indica el nombre de la persona (al menos 3 caracteres).");
+    }
+    if (!input.startsOn || !esFecha(String(input.startsOn))) {
+      validacion("Indica la fecha de inicio (aaaa-mm-dd).");
+    }
+    if (!esFechaOVacia(input.endsOn)) {
+      validacion("La fecha de término se escribe como aaaa-mm-dd.");
+    }
+
+    let applicantOrgId = String(ctx.organizationId);
+    const univId = String(input.universityOrganizationId ?? "").trim();
+    if (univId) {
+      if (!ES_UUID.test(univId)) validacion("La universidad indicada no es válida.");
+      const univ = rows(
+        await t.query(`SELECT id, kind FROM organization WHERE id = $1`, [univId]),
+      )[0];
+      if (!univ || String(univ.kind) !== "universidad") {
+        validacion("La universidad indicada no es válida.");
+      }
+      // No inventar inscripción; sólo anclar la postulación a esa univ si hay marco
+      // o mercado abierto. Sin marco y mercado cerrado → rechazo.
+      if (!politicas.openMarketWithoutFramework) {
+        const ok = await hayMarcoVigente(t, univId, String(ctx.organizationId));
+        if (!ok) {
+          throw new DomainError(
+            ErrorCodes.VALIDATION_FAILED,
+            "Sin marco vigente con esa universidad no se puede anclar el registro.",
+          );
+        }
+      }
+      applicantOrgId = univId;
+    }
+
+    const persona = rows(
+      await t.query(`INSERT INTO person (full_name) VALUES ($1) RETURNING id`, [fullName]),
+    )[0];
+    const personId = String(persona!.id);
+
+    const app = rows(
+      await traducirRestricciones(
+        () =>
+          withIdentityContext(t, String(ctx.identityId ?? ""), (ti) =>
+            ti.query(
+              `INSERT INTO internship_application
+                 (opportunity_id, applicant_person_id, applicant_organization_id,
+                  registered_by, motivation, status, selected_by, selected_at)
+               VALUES ($1, $2, $3, $4, $5, 'seleccionada', $4, now())
+               RETURNING *`,
+              [
+                opportunityId,
+                personId,
+                applicantOrgId,
+                ctx.identityId,
+                input.motivation?.trim() || "Registro directo por la empresa (canal C).",
+              ],
+            ),
+          ),
+        { internship_application_unica: { mensaje: MENSAJE_YA_POSTULASTE } },
+      ),
+    )[0];
+
+    const assignment = rows(
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO internship_assignment
+               (application_id, starts_on, ends_on)
+             VALUES ($1, $2, $3) RETURNING *`,
+            [app!.id, input.startsOn, input.endsOn || null],
+          ),
+        {
+          internship_assignment_unica: {
+            mensaje: "Esa persona ya tiene una asignación en esta oportunidad.",
+          },
+        },
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "InternshipCompanyRegisteredStudent",
+      subjectType: "organization",
+      subjectId: String(ctx.organizationId),
+    });
+
+    return {
+      ...assignment,
+      application_id: app!.id,
+      applicant_person_id: personId,
+      full_name: fullName,
+      opportunity_id: opportunityId,
+      opportunity_title: oportunidad.title,
+      publisher_organization_id: ctx.organizationId,
+    };
+  });
+
+/**
+ * #480 Modo A: la persona de la sesión solicita (flag allow_student_apply).
+ * Usa la persona ligada a la identidad; la org activa es la que acompaña.
+ */
+export const postularComoEstudiante = async (
+  tx: Tx,
+  ctx: RequestContext,
+  opportunityId: string,
+  input: { motivation?: string },
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const politicas = await leerPoliticas(t);
+    if (!politicas.allowStudentApply) {
+      throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_CANAL_ESTUDIANTE_APAGADO);
+    }
+    if (!ctx.identityId || !ctx.organizationId) {
+      throw new DomainError(
+        ErrorCodes.AUTH_FORBIDDEN,
+        "Hay que entrar con una organización activa para solicitar una práctica.",
+      );
+    }
+    const yo = rows(
+      await t.query(
+        `SELECT vi.person_id
+           FROM vt_identity vi
+           JOIN person p ON p.id = vi.person_id AND p.deactivated_at IS NULL
+          WHERE vi.id = $1`,
+        [ctx.identityId],
+      ),
+    )[0];
+    if (!yo?.person_id) {
+      throw new DomainError(
+        ErrorCodes.AUTH_FORBIDDEN,
+        "Tu cuenta no tiene una persona asociada para postular.",
+      );
+    }
+    const postulante = String(yo.person_id);
+
+    const oportunidad = rows(
+      await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
+    )[0];
+    if (!oportunidad) return noEncontrado("Esa oportunidad");
+    if (oportunidad.status !== "publicada") {
+      throw new DomainError(ErrorCodes.CONFLICT, "Esa oportunidad todavía no está publicada.");
+    }
+    const cierre = dia(oportunidad.applications_close_on);
+    if (cierre && cierre < hoy()) {
+      throw new DomainError(ErrorCodes.CONFLICT, `El plazo para postular cerró el ${cierre}.`);
+    }
+
+    // Mercado/marco: si univ mira, el listado ya filtró; aquí la empresa publica
+    // y el estudiante postula — si require framework y hay framework_id, ok.
+    if (oportunidad.framework_id) {
+      await exigirMarcoSiDirigida(t, String(oportunidad.framework_id));
+    } else if (
+      !politicas.openMarketWithoutFramework &&
+      ctx.organizationKind === "universidad"
+    ) {
+      const ok = await hayMarcoVigente(
+        t,
+        String(ctx.organizationId),
+        String(oportunidad.organization_id),
+      );
+      if (!ok) {
+        throw new DomainError(
+          ErrorCodes.AUTH_FORBIDDEN,
+          "Esa oportunidad exige un marco de prácticas vigente con tu universidad.",
+        );
+      }
+    }
+
+    const yaEsta = rows(
+      await t.query(
+        `SELECT 1 FROM internship_application
+          WHERE opportunity_id = $1 AND applicant_person_id = $2`,
+        [opportunityId, postulante],
+      ),
+    );
+    if (yaEsta.length > 0) {
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_YA_POSTULASTE);
+    }
+
+    const fila = rows(
+      await traducirRestricciones(
+        () =>
+          withIdentityContext(t, String(ctx.identityId ?? ""), (ti) =>
+            ti.query(
+              `INSERT INTO internship_application
+                 (opportunity_id, applicant_person_id, applicant_organization_id,
+                  registered_by, motivation)
+               VALUES ($1, $2, $3, $4, $5)
+               RETURNING *`,
+              [
+                opportunityId,
+                postulante,
+                ctx.organizationId,
+                ctx.identityId,
+                input.motivation ?? null,
+              ],
+            ),
+          ),
+        { internship_application_unica: { mensaje: MENSAJE_YA_POSTULASTE } },
+      ),
+    )[0];
+    return fila!;
+  });

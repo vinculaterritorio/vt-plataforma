@@ -33,7 +33,22 @@ export interface Opportunity {
   subjectId: string | null;
   hostArea?: string | null;
   unitId?: string | null;
+  frameworkId?: string | null;
+  hoursRequired?: number | null;
+  durationWeeks?: number | null;
   status: string;
+}
+
+/** #478 · marco univ↔empresa. */
+export interface InternshipFramework {
+  id: string;
+  universityOrganizationId: string;
+  companyOrganizationId: string;
+  universityName: string | null;
+  companyName: string | null;
+  agreementId: string | null;
+  status: string;
+  notes: string | null;
 }
 
 /** B1 · carrera de una universidad. */
@@ -58,6 +73,8 @@ export interface InternshipSupply {
   kinds: string[];
   studentsMin: number;
   studentsMax: number;
+  durationWeeks?: number | null;
+  hoursRequired?: number | null;
   visibility: string;
   status: string;
 }
@@ -136,6 +153,9 @@ export function createOpportunity(input: {
   subjectId?: string;
   hostArea?: string;
   unitId?: string;
+  frameworkId?: string;
+  hoursRequired?: number;
+  durationWeeks?: number;
 }): Promise<Opportunity> {
   return apiClient.post<Opportunity>("/internships/opportunities", input);
 }
@@ -185,8 +205,30 @@ export function createSupply(input: {
   studentsMin: number;
   studentsMax: number;
   visibility?: string;
+  durationWeeks?: number;
+  hoursRequired?: number;
 }): Promise<InternshipSupply> {
   return apiClient.post<InternshipSupply>("/internships/supply", input);
+}
+
+export function listFrameworks(): Promise<InternshipFramework[]> {
+  return apiClient.get<InternshipFramework[]>("/internships/frameworks");
+}
+
+export function createFramework(input: {
+  universityOrganizationId?: string;
+  companyOrganizationId?: string;
+  agreementId?: string;
+  notes?: string;
+}): Promise<InternshipFramework> {
+  return apiClient.post<InternshipFramework>("/internships/frameworks", input);
+}
+
+export function terminateFramework(id: string): Promise<InternshipFramework> {
+  return apiClient.post<InternshipFramework>(
+    `/internships/frameworks/${id}/actions/terminate`,
+    {},
+  );
 }
 
 export function publishSupply(id: string): Promise<InternshipSupply> {
@@ -239,6 +281,34 @@ export function apply(
   );
 }
 
+/** #480 Modo A: la persona de la sesión solicita (flag allow_student_apply). */
+export function applyAsStudent(
+  opportunityId: string,
+  input: { motivation?: string } = {},
+): Promise<Application[]> {
+  return apiClient.post<Application[]>(
+    `/internships/opportunities/${opportunityId}/applications`,
+    { ...input, channel: "student" },
+  );
+}
+
+/** #479 Modo C: empresa registra alumno ya tomado. */
+export function registerTakenStudent(
+  opportunityId: string,
+  input: {
+    fullName: string;
+    startsOn: string;
+    endsOn?: string;
+    universityOrganizationId?: string;
+    motivation?: string;
+  },
+): Promise<Assignment> {
+  return apiClient.post<Assignment>(
+    `/internships/opportunities/${opportunityId}/actions/register-taken-student`,
+    input,
+  );
+}
+
 /** B2 · estudiante inscrita en una carrera de la universidad. */
 export interface StudentEnrollment {
   id: string;
@@ -249,17 +319,24 @@ export interface StudentEnrollment {
   period: string;
   status: string;
   consentRecordedAt: string | null;
+  cohortYear?: number | null;
+  programYear?: number | null;
+  expectedGraduationYear?: number | null;
 }
 
 export function listStudents(filtro?: {
   programId?: string;
   period?: string;
   status?: string;
+  cohortYear?: string;
+  programYear?: string;
 }): Promise<StudentEnrollment[]> {
   const qs = new URLSearchParams();
   if (filtro?.programId) qs.set("programId", filtro.programId);
   if (filtro?.period) qs.set("period", filtro.period);
   if (filtro?.status) qs.set("status", filtro.status);
+  if (filtro?.cohortYear) qs.set("cohortYear", filtro.cohortYear);
+  if (filtro?.programYear) qs.set("programYear", filtro.programYear);
   const q = qs.toString();
   return apiClient.get<StudentEnrollment[]>(`/internships/students${q ? `?${q}` : ""}`);
 }
@@ -269,6 +346,9 @@ export function createStudent(input: {
   programId: string;
   period: string;
   consentConfirmed: boolean;
+  cohortYear?: number;
+  programYear?: number;
+  expectedGraduationYear?: number;
 }): Promise<StudentEnrollment> {
   return apiClient.post<StudentEnrollment>("/internships/students", input);
 }
