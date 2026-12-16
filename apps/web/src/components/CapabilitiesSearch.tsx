@@ -41,7 +41,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Checkbox, EmptyState, Input, Select, buttonLinkProps } from '@vt/ui';
+import { Button, EmptyState, Input, Select, SegmentedFilter, buttonLinkProps } from '@vt/ui';
 import { CircleCheck, Info, TriangleAlert, Wrench } from 'lucide-react';
 import { recogerAvisoAlVolver, type AvisoAlVolver } from '@/lib/aviso-de-capacidad';
 import {
@@ -61,7 +61,6 @@ import {
   capabilityVisibilityLabel,
 } from '@/services/labels';
 import { InsigniaDeValidacion } from './InsigniaDeValidacion';
-import { ListFilters, CAMPO_EN_BANDA } from './ListFilters';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import { useAvisoConFoco } from './memberships/useAvisoConFoco';
@@ -772,7 +771,7 @@ export function CapabilitiesSearch({
 
   return (
     <div className={styles.list}>
-      <ListFilters etiqueta="Filtros de capacidades">
+      <div className={styles.filtros}>
         <Input
           id="cap-q"
           label="Buscar"
@@ -781,33 +780,34 @@ export function CapabilitiesSearch({
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <Select
-          id="cap-sujeto"
+        <SegmentedFilter
           label="De quién"
-          size="compact"
-          value={subjectType}
-          onChange={(e) => setSubjectType(e.target.value)}
-          options={[
-            { value: '', label: 'Cualquiera' },
-            ...CAPABILITY_SUBJECT_TYPES.map((t) => ({
-              value: t,
-              label: capabilitySubjectLabel(t),
-            })),
-          ]}
+          allLabel="Cualquiera"
+          options={CAPABILITY_SUBJECT_TYPES.map((t) => ({
+            value: t,
+            label: capabilitySubjectLabel(t),
+          }))}
+          value={subjectType || null}
+          onChange={(v) => setSubjectType(v ?? '')}
         />
-        <Select
-          id="cap-validacion"
+        <SegmentedFilter
           label="Validación"
-          size="compact"
-          value={validationStatus}
-          onChange={(e) => setValidationStatusFiltro(e.target.value)}
+          allLabel="Cualquiera"
+          options={CAPABILITY_VALIDATION_STATUSES.map((s) => ({
+            value: s,
+            label: capabilityValidationLabel(s),
+          }))}
+          value={validationStatus || null}
+          onChange={(v) => setValidationStatusFiltro(v ?? '')}
+        />
+        <SegmentedFilter
+          label="Alcance"
           options={[
-            { value: '', label: 'Cualquiera' },
-            ...CAPABILITY_VALIDATION_STATUSES.map((s) => ({
-              value: s,
-              label: capabilityValidationLabel(s),
-            })),
+            { value: 'todas', label: 'Todas' },
+            { value: 'mias', label: 'Sólo mi institución' },
           ]}
+          value={onlyMine ? 'mias' : 'todas'}
+          onChange={(v) => setOnlyMine(v === 'mias')}
         />
         {taxonomia !== null && taxonomia.length > 0 && (
           <Select
@@ -822,18 +822,7 @@ export function CapabilitiesSearch({
             ]}
           />
         )}
-        {/* El checkbox no lleva etiqueta encima, así que su borde inferior no
-            cae donde el de los campos: se sienta en la banda del control para
-            quedar en la misma línea que los desplegables. */}
-        <div className={CAMPO_EN_BANDA}>
-          <Checkbox
-            id="cap-solo-mias"
-            label="Sólo las de mi institución"
-            checked={onlyMine}
-            onChange={(e) => setOnlyMine(e.target.checked)}
-          />
-        </div>
-      </ListFilters>
+      </div>
       {taxonomia === null && (
         <FalloDeCarga
           tono="nota"

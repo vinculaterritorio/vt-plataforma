@@ -1,50 +1,76 @@
-# M07 UX e integración — reporte (revisión sobre `54a15fce`)
+# M07 UX e integración — reporte (ampliación Cristóbal 16-12)
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Hash publicado:** `aecaf077` (fix en `6fa8994e`)  
-**Alcance:** 5 defectos. Sin merge / sin despliegue / sin migraciones (0138 espera decisión).
+**Hash publicado:** tip de la rama (se anota al cerrar la entrega)  
+**Alcance:** a11y SegmentedFilter · prosa IA · marca e2e · fallos e2e compartidos · estándar en módulos · cobertura funciones. Sin merge / sin despliegue / sin migraciones (0138 intacta).
 
 ---
 
-## 1. IA — prosa por propósito
+## 1. Accesibilidad — anillo de foco SegmentedFilter
 
-- Actividades narra lo hecho; Aprendizajes dice qué se aprendió; Evaluación juzga.
-- Secciones distintas; con N seguimientos, Evaluación usa todos (incl. María del 09-04).
-- Sin copia literal «A. Después, b»; sin relleno; sin cambiar nombres de terceros.
-- Pruebas: dos seguimientos (ninguna sección = otra) y cuatro (se usan todos).
+`.grupo .segmento.segmento { box-shadow: none }` pisaba `.vt-focus-inset:focus-visible`. Se restauró el anillo inset en `:focus-visible` (y con `aria-pressed`).
 
-## 2. aliasesDeOrgs
+## 2. Prosa IA (mock local)
 
-- Prioriza `organization.abbreviation`.
-- `UnACh` sólo si la pedidora es Adventista (o su abbreviation es UnACh); no por contener «universidad».
+- No atribuye a la estudiante hechos de terceros (`[persona:N]`, visita de tutora).
+- Aprendizajes reformula (sin eco literal ni `::`).
+- Evaluación sin «cumplidor y sostenido» inventado ni volcado de seguimientos.
+- Cestas exclusivas entre secciones.
+- Pruebas nuevas para los cuatro defectos medidos.
 
-## 3. Capturas
+## 3. `marca()` única
 
-- `capturar-estandar.mjs` y `capturar-informe-ia.mjs`: plantillas/carreras por API; **sin** `DISABLE TRIGGER`.
-- Personas: no hay PATCH de `full_name` en el producto (sólo alta). **No se renombran por SQL**; justificado en los scripts.
+Sufijo `Date.now().toString(36)` + secuencia por proceso (evita colisión en el mismo segundo).
 
-## 4. Contador «Informes»
+## 4. E2e — diagnósticos y correcciones
 
-- Contaba sólo informes ya cargados al expandir → 0 al montar.
-- Ahora `recargarAsignaciones` precarga `listReports` de cada asignación (borrador + firmado).
+| Fallo | Causa | Acción |
+|---|---|---|
+| contexto-y-fichas, tardías, gestor-institucional, auto-activate | Specs con nombre viejo sin `· tipo` (#469) | Actualizados a `getRoleWithKindLabel` |
+| pantallas:231 | Carla tiene 2 membresías | Usa Rodrigo (1) |
+| red 403 / 0 regiones | Universidad sin `regional.analytics.view` | Ignora 403 esperado; mapa con `mariaRegional` |
+| alerta Descartar | Postulaciones lazy tras expandir | Abre «Ver detalle» antes |
+| alerta Proponer | Mock devolvía `[]` a `/audit/.../times`; `tiempos.tramos.length` tumbaba la ficha (#421) | Mock con `{ cicloHoras, tramos: [] }` + guarda en ChallengeLifecycle |
+| Playwright msedge | Sin Edge en Linux | Canal configurable / Chromium en CI |
 
-## 5. Proveedor de IA (producción vs mock)
+## 5. Estándar — pantallas tocadas
 
-| Ámbito | Qué corre |
+| Pantalla | Cambio |
 |---|---|
-| **Producción** (`NODE_ENV=production`) | El adaptador `mock` **está prohibido** (`adaptadorDePruebasPermitido`). AI-06 hereda `AI_PROVIDER` del entorno (fila `provider` NULL). Si `AI_PROVIDER=gemini` + clave → **prosa del modelo Gemini**. Si estuviera mal puesto en `mock`, el usuario vería **503**, no texto fijo. Valor exacto de Railway: **NO MEDIDO** en esta sesión (sin CLI). Diseño documentado: Gemini. |
-| **Local de esta VM** | `.env`: `AI_PROVIDER=mock` + `VT_ARNES_DE_PRUEBAS=true` → la prosa de capturas/local sale del **mock** (`borrador-informe-mock.ts`). |
-| `/health` `asistencia-ia` | Sólo kill-switch; no revela proveedor ni llama a Gemini. |
+| Proyectos | `SegmentedFilter` Estado + buscar |
+| Desafíos | `PageHeader` + acción en encabezado |
+| Convenios | Alta plegada (`+ Nuevo convenio`) |
+| Capacidades | `SegmentedFilter` (sujeto, validación, alcance); taxonomía Select |
+| Formación | Alta de brecha/grupo/oferta plegada (`BloqueAlta`) |
+| Financiamiento | Título «Financiamiento»; tabla NeedsList; org; «Viendo sólo…» enlace |
+| Cifras de operación | `PageHeader`; sin códigos `M-03` en UI |
+| Membresías | `PageHeader`; panel neutro; `Badge` local |
+| Conocimiento | Buscar sin botón; alta plegada |
+| Organizaciones | Buscar en vivo (sin botón) |
+| Estructura | `PageHeader`; alta plegada; `EmptyState` |
+| Red | `ResumenCifras`; título «El territorio» ahora no se parte a 390 |
+| Canal validación | Cola en tabla NeedsList; fechas con `fechaDeCalendario` + `.date` |
+| Candidatas | `EmptyState` con ícono |
+| Cuenta | `PageHeader` |
+| Admin prácticas | `PageHeader`; `Checkbox` `@vt/ui` (sin estilos inline) |
+| Mi trabajo | Enlace a prácticas en curso |
+| Prácticas (tabs) | `.filtrosUnaFila`: una fila con scroll a 390 |
+| Badge transversal | MembershipsTable, CifrasDelTerritorio, admin → Badge local |
+| SegmentedFilter a11y | Anillo focus restaurado |
 
-Sin cambios a secretos ni a configuración de producción.
+**En curso (worker):** PageHeader en resto de `/admin/*` y fichas `[id]` de proyecto/desafío/organización.
 
-## 6. 0138
+## 6. Cobertura e2e
 
-Sin editar.
+- Nuevo `plataforma-funciones.spec.ts`: `/procesos`, `/territorio/cifras`, canal, admin.
+- Specs fuera de suite justificados en `playwright.config.ts` (OAuth real, supersedidos, design-system).
+- M08 e2e abre el alta plegada antes de rellenar.
 
----
+## 7. Guiones
 
-## Artefactos
+`check-migraciones-rls` / 0138: no tocado (falla también en main).
 
-`gobernanza/evidencia/m07-ux-integracion/` · `/opt/cursor/artifacts/m07-*.png`
+## 8. Resultados de corrida
+
+Ver `/opt/cursor/artifacts/e2e-completo-CI.log`. Cifras finales al cerrar la entrega.

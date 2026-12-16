@@ -170,6 +170,16 @@ function responder(ruta: string): { cuerpo: unknown; total?: number } {
   if (ruta === "/challenges/ch-1") return { cuerpo: DESAFIO };
   if (ruta === "/challenges/ch-1/candidates") return { cuerpo: CANDIDATOS };
   if (ruta === "/challenges/ch-1/compatible-capabilities") return { cuerpo: COMPATIBLES };
+  // #421: la ficha pide tiempos por estado. `[]` tumba la pantalla
+  // (`tiempos.tramos.length` sobre un array). Vacío de verdad = tramos [].
+  if (ruta === "/audit/challenge/ch-1/times") {
+    return { cuerpo: { cicloHoras: null, tramos: [] } };
+  }
+  if (ruta === "/audit/challenge/ch-1") return { cuerpo: [] };
+  if (ruta === "/funding/prescreens") return { cuerpo: [] };
+  if (ruta.startsWith("/funding/calls")) return { cuerpo: [], total: 0 };
+  if (ruta === "/capability-taxonomy") return { cuerpo: [] };
+  if (ruta.startsWith("/projects")) return { cuerpo: [], total: 0 };
   return { cuerpo: [] };
 }
 

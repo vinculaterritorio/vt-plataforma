@@ -133,6 +133,19 @@
   transition: color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
+/* Misma afordancia cuando el título es un botón (cola que abre ficha en sitio). */
+button.titleLink {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
 .titleLink:hover {
   color: var(--vt-sem-text-link);
   text-decoration: underline;
@@ -330,6 +343,67 @@
   display: flex;
   justify-content: flex-end;
   margin-bottom: var(--vt-space-md);
+}
+
+/* Aviso de corte / filtro como enlace textual (p. ej. «Viendo sólo abiertas»). */
+.enlaceFiltro {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.enlaceFiltro:hover {
+  color: var(--vt-sem-text-link-hover, var(--vt-sem-text-link));
+}
+.enlaceFiltro:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/*
+ * Pestañas de sección en una sola fila a 390 px (Prácticas): scroll horizontal
+ * en vez de wrap a varias filas que descuadran el SegmentedFilter.
+ */
+.filtrosUnaFila {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.filtrosUnaFila > * {
+  flex: 0 0 auto;
+}
+
+/* Lista de controles sin viñeta (p. ej. políticas admin). */
+.listaPlana {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+}
+.filaPolitica {
+  margin: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /*

@@ -93,6 +93,11 @@
   box-shadow: 0 0 0 var(--vt-border-hair) var(--vt-sem-fb-info-border);
 }
 
+/* Fila de tabla seleccionada (cola de validación). */
+tr.filaActiva td {
+  background: var(--vt-sem-fb-info-surface, var(--vt-sem-bg-subtle));
+}
+
 .filaTitulo {
   font-size: var(--vt-type-ui);
   font-weight: 600;

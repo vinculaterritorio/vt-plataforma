@@ -573,7 +573,7 @@ export function InternshipsList({
       */}
       <InternshipsDashboard {...resumenDashboard} />
 
-      <div className={listStyles.filtros}>
+      <div className={`${listStyles.filtros} ${listStyles.filtrosUnaFila}`}>
         <SegmentedFilter<Pestana>
           label="Secciones de prácticas y tesis"
           options={

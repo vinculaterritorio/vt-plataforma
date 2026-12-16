@@ -94,6 +94,8 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
   const [cuantas, setCuantas] = useState('1');
   const [compartir, setCompartir] = useState('institucional');
   const [tituloGrupo, setTituloGrupo] = useState('');
+  const [altaBrechaAbierta, setAltaBrechaAbierta] = useState(false);
+  const [altaGrupoAbierta, setAltaGrupoAbierta] = useState(false);
   /** Sube con cada acción; es lo que hace releer los miembros del grupo. */
   const [version, setVersion] = useState(0);
   /**
@@ -348,6 +350,27 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         </>
       )}
 
+      <div className={styles.toolbar}>
+        <Button
+          type="button"
+          variant="primary"
+          size="compact"
+          aria-expanded={altaBrechaAbierta}
+          onClick={() => setAltaBrechaAbierta((v) => !v)}
+        >
+          {altaBrechaAbierta ? 'Ocultar formulario' : '+ Nueva brecha'}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="compact"
+          aria-expanded={altaGrupoAbierta}
+          onClick={() => setAltaGrupoAbierta((v) => !v)}
+        >
+          {altaGrupoAbierta ? 'Ocultar grupo' : '+ Nuevo grupo'}
+        </Button>
+      </div>
+      {altaBrechaAbierta && (
       <BloqueAlta
         obligatorios
         titulo="Nueva brecha formativa"
@@ -373,6 +396,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
             setTitulo('');
             setEtiqueta('');
             setCuantas('1');
+            setAltaBrechaAbierta(false);
           });
         }}
         nota={
@@ -449,7 +473,9 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           ]}
         />
       </BloqueAlta>
+      )}
 
+      {altaGrupoAbierta && (
       <BloqueAlta
         titulo="Nuevo grupo de brechas"
         descripcion="Un grupo junta brechas parecidas de varias instituciones para que una misma oferta formativa las atienda. Sólo entran las que sus dueñas compartieron."
@@ -464,6 +490,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           void accion(async () => {
             await createCluster(tituloGrupo.trim());
             setTituloGrupo('');
+            setAltaGrupoAbierta(false);
           });
         }}
         nota={
@@ -495,6 +522,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           onChange={(e) => setTituloGrupo(e.target.value)}
         />
       </BloqueAlta>
+      )}
     </div>
   );
 }

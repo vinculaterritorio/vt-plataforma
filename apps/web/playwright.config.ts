@@ -152,10 +152,13 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        // Edge existe en la máquina del dueño y no en un runner de Ubuntu. Sin
-        // esta condición, todo el trabajo de CI se cae al arrancar el navegador
-        // con un error que no habla de la aplicación.
-        ...(process.env.CI ? {} : { channel: "msedge" }),
+        // Edge en la máquina del dueño (Windows); Chrome/Chromium en Linux/CI.
+        // Sin canal usable, Playwright arranca Chromium embebido (CI=1 o sin Edge).
+        ...(process.env.CI
+          ? {}
+          : process.env.VT_E2E_CHANNEL
+            ? { channel: process.env.VT_E2E_CHANNEL }
+            : {}),
       },
     },
   ],

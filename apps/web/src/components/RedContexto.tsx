@@ -52,16 +52,7 @@ import { crearCanon } from '@/lib/regionesChile';
 import { getRegiones, type RegionDelCatalogo } from '@/services/territorio';
 import styles from './RedContexto.module.css';
 import { Cargando } from './Cargando';
-
-/** Una cifra de cabecera: número grande y etiqueta corta. */
-function Cifra({ valor, etiqueta }: { valor: string; etiqueta: string }) {
-  return (
-    <li className={styles.cifra}>
-      <span className={styles.cifraValor}>{valor}</span>
-      <span className={styles.cifraEtq}>{etiqueta}</span>
-    </li>
-  );
-}
+import { ResumenCifras } from './ResumenCifras';
 
 /** Una tarjeta del pie: etiqueta, dato y una línea que lo explica. */
 function Lectura({
@@ -259,11 +250,14 @@ export function RedContexto() {
 
   return (
     <>
-      <ul className={styles.cifras} aria-label="Cifras de la red">
-        <Cifra valor={derivada(String(cifras.nOrgs))} etiqueta="ORGANIZACIONES VINCULADAS" />
-        <Cifra valor={String(cifras.nVinculos)} etiqueta="VÍNCULOS" />
-        <Cifra valor={derivada(String(cifras.regionesConRed))} etiqueta="REGIONES CON RED" />
-      </ul>
+      <ResumenCifras
+        etiqueta="Cifras de la red"
+        tarjetas={[
+          { valor: derivada(String(cifras.nOrgs)), rotulo: 'Organizaciones vinculadas' },
+          { valor: cifras.nVinculos, rotulo: 'Vínculos' },
+          { valor: derivada(String(cifras.regionesConRed)), rotulo: 'Regiones con red' },
+        ]}
+      />
 
       {recortada && (
         <p role="status" className={styles.avisoTope}>

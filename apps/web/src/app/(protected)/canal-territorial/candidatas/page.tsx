@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { notFound } from 'next/navigation';
 import { Button, EmptyState } from '@vt/ui';
+import { GitMerge } from 'lucide-react';
 import type { CandidataDelCanal, ResolucionDeLaCandidata } from '@vt/contracts';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
@@ -151,6 +152,7 @@ function ColaDeCandidatas({ organizacion }: { organizacion: string }) {
       ) : !items || items.length === 0 ? (
         <EmptyState
           headingLevel={2}
+          icon={<GitMerge aria-hidden="true" focusable="false" />}
           title="No hay candidatas pendientes"
           description="Cuando una fila de la planilla coincida en comuna y sector con un borrador ya guardado, aparecerá aquí para decidir."
         />

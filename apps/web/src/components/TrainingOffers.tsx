@@ -84,6 +84,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
   /** Lo que se escribe, y lo que se ha pedido de verdad: no son lo mismo. */
   const [busqueda, setBusqueda] = useState('');
   const [consulta, setConsulta] = useState('');
+  const [altaAbierta, setAltaAbierta] = useState(false);
 
   const recargar = useCallback(async () => {
     // RF-004: `q` vacío es «tráelas todas», no «busca la cadena vacía».
@@ -381,6 +382,18 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
         </>
       )}
 
+      <div className={styles.toolbar}>
+        <Button
+          type="button"
+          variant="primary"
+          size="compact"
+          aria-expanded={altaAbierta}
+          onClick={() => setAltaAbierta((v) => !v)}
+        >
+          {altaAbierta ? 'Ocultar formulario' : '+ Nueva oferta'}
+        </Button>
+      </div>
+      {altaAbierta && (
       <BloqueAlta
         obligatorios
         titulo="Nueva oferta formativa"
@@ -396,6 +409,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           void accion(async () => {
             await createOffer({ title: titulo.trim(), modality: modalidad });
             setTitulo('');
+            setAltaAbierta(false);
           });
         }}
         nota={
@@ -437,6 +451,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           }))}
         />
       </BloqueAlta>
+      )}
     </div>
   );
 }

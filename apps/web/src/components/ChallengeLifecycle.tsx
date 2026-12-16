@@ -1008,7 +1008,7 @@ export function ChallengeLifecycle({
               onReintentar={() => void cargarTiempos()}
             />
           </div>
-        ) : tiempos.tramos.length === 0 ? (
+        ) : !Array.isArray(tiempos.tramos) || tiempos.tramos.length === 0 ? (
           <p className={styles.vacio}>
             No hay tiempos por estado. Este desafío no tiene transiciones.
           </p>

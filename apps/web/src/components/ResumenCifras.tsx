@@ -11,7 +11,8 @@
 import styles from './ResumenCifras.module.css';
 
 export interface ResumenCifra {
-  valor: number;
+  /** Número o «—» cuando la cifra no se muestra (muestra truncada, etc.). */
+  valor: number | string;
   rotulo: string;
 }
 

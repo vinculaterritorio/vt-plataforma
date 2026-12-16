@@ -285,14 +285,14 @@ export default function FundingPage() {
             <Button type="submit" variant="secondary">
               Buscar
             </Button>
-            <Button
+            <button
               type="button"
-              variant="tertiary"
+              className={lista.enlaceFiltro}
               aria-pressed={soloAbiertas}
               onClick={() => setSoloAbiertas((v) => !v)}
             >
               {soloAbiertas ? 'Viendo sólo abiertas' : 'Viendo todas'}
-            </Button>
+            </button>
           </>
         }
       >

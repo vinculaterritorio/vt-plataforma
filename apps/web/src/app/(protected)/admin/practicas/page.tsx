@@ -6,11 +6,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from '@/contexts/SessionContext';
-import { Button } from '@vt/ui';
+import { Button, Checkbox } from '@vt/ui';
 import { Cargando } from '@/components/Cargando';
+import { PageHeader } from '@/components/PageHeader';
 import { apiClient } from '@/services/api';
 import styles from '../../needs/page.module.css';
 import formStyles from '../../needs/[id]/page.module.css';
+import lista from '@/components/NeedsList.module.css';
 
 type Politicas = {
   allowUniversityApply: boolean;
@@ -74,11 +76,10 @@ export default function AdminPracticasPage() {
   if (!session?.platformAdmin) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Prácticas</h1>
-        <p className={styles.subtitle}>
-          Esta pantalla es de quien administra la plataforma. Si necesitas ese acceso,
-          pídeselo a quien la administra.
-        </p>
+        <PageHeader
+          titulo="Políticas de prácticas"
+          bajada="Esta pantalla es de quien administra la plataforma. Si necesitas ese acceso, pídeselo a quien la administra."
+        />
       </div>
     );
   }
@@ -99,13 +100,15 @@ export default function AdminPracticasPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Políticas de prácticas</h1>
-        <p className={formStyles.caption}>
-          Interruptores M07 (canales A/B/C y mercado). El API los lee en cada postulación
-          o alta. <Link href="/admin">Volver a plataforma</Link>
-        </p>
-      </div>
+      <PageHeader
+        titulo="Políticas de prácticas"
+        bajada={
+          <>
+            Interruptores M07 (canales A/B/C y mercado). El API los lee en cada
+            postulación o alta. <Link href="/admin">Volver a plataforma</Link>
+          </>
+        }
+      />
 
       {error && (
         <p role="alert" className={styles.subtitle}>
@@ -116,26 +119,21 @@ export default function AdminPracticasPage() {
       {!politicas ? (
         <Cargando />
       ) : (
-        <ul className={formStyles.form} aria-label="Políticas M07">
+        <ul className={lista.listaPlana} aria-label="Políticas M07">
           {FLAGS.map((f) => (
-            <li key={f.key} style={{ listStyle: 'none', marginBottom: '1.25rem' }}>
-              <label style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(politicas[f.key])}
-                  disabled={guardando}
-                  onChange={(e) => void toggle(f.key, e.target.checked)}
-                />
-                <span>
-                  <strong>{f.label}</strong>
-                  <br />
-                  <span className={formStyles.caption}>{f.help}</span>
-                </span>
-              </label>
+            <li key={f.key} className={lista.filaPolitica}>
+              <Checkbox
+                id={`pol-${f.key}`}
+                label={f.label}
+                checked={Boolean(politicas[f.key])}
+                disabled={guardando}
+                onChange={(e) => void toggle(f.key, e.target.checked)}
+              />
+              <p className={formStyles.caption}>{f.help}</p>
             </li>
           ))}
           {politicas.updatedAt && (
-            <li style={{ listStyle: 'none' }}>
+            <li className={lista.filaPolitica}>
               <p className={formStyles.caption}>
                 Último cambio: {new Date(politicas.updatedAt).toLocaleString('es-CL')}
               </p>

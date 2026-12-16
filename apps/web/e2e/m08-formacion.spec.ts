@@ -50,12 +50,35 @@ async function abrirFormacion(page: Page, context: BrowserContext) {
   await expect(page.getByText("Cargando oferta formativa")).toHaveCount(0);
 }
 
+/** Abre el alta plegada si el campo aún no está a la vista. */
+async function abrirAltaBrecha(page: Page) {
+  if ((await page.locator("#gap-titulo").count()) === 0) {
+    await page.getByRole("button", { name: /\+?\s*Nueva brecha/i }).click();
+  }
+  await expect(page.locator("#gap-titulo")).toBeVisible();
+}
+
+async function abrirAltaGrupo(page: Page) {
+  if ((await page.locator("#grupo-titulo").count()) === 0) {
+    await page.getByRole("button", { name: /\+?\s*Nuevo grupo/i }).click();
+  }
+  await expect(page.locator("#grupo-titulo")).toBeVisible();
+}
+
+async function abrirAltaOferta(page: Page) {
+  if ((await page.locator("#offer-titulo").count()) === 0) {
+    await page.getByRole("button", { name: /\+?\s*Nueva oferta/i }).click();
+  }
+  await expect(page.locator("#offer-titulo")).toBeVisible();
+}
+
 /** Una brecha, registrada por la pantalla: RF-001 + RF-002. */
 async function registrarBrecha(
   page: Page,
   titulo: string,
   visibilidad: "institucional" | "ecosistema",
 ) {
+  await abrirAltaBrecha(page);
   await page.locator("#gap-titulo").fill(titulo);
   await page.locator("#gap-ambito").selectOption("sector");
   await page.locator("#gap-etiqueta").fill("M08X Agroindustria");
@@ -76,6 +99,7 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
 
     // Un grupo propio, para no depender de los que ya existan en la base.
     const grupo = `${m} grupo`;
+    await abrirAltaGrupo(page);
     await page.locator("#grupo-titulo").fill(grupo);
     await page.getByRole("button", { name: "Crear grupo" }).click();
     const destino = page.locator("#grupo-destino");
@@ -175,6 +199,7 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
     await abrirFormacion(page, context);
 
     const titulo = `${m} oferta`;
+    await abrirAltaOferta(page);
     await page.locator("#offer-titulo").fill(titulo);
     await page.locator("#offer-modalidad").selectOption("mixta");
     await page.getByRole("button", { name: "Guardar oferta" }).click();
@@ -221,6 +246,7 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
     await abrirFormacion(page, context);
 
     const grupo = `${m} grupo`;
+    await abrirAltaGrupo(page);
     await page.locator("#grupo-titulo").fill(grupo);
     await page.getByRole("button", { name: "Crear grupo" }).click();
     const destino = page.locator("#grupo-destino");
@@ -230,6 +256,7 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
 
     // Nace interna y con 9 personas: el número lo pone quien registra.
     const titulo = `${m} interna que se comparte`;
+    await abrirAltaBrecha(page);
     await page.locator("#gap-titulo").fill(titulo);
     await page.locator("#gap-ambito").selectOption("sector");
     await page.locator("#gap-etiqueta").fill("M08X Agroindustria");
@@ -317,6 +344,7 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
     await abrirFormacion(page, context);
 
     const brecha = `${m} brecha que atiende`;
+    await abrirAltaBrecha(page);
     await page.locator("#gap-titulo").fill(brecha);
     await page.locator("#gap-ambito").selectOption("sector");
     await page.locator("#gap-etiqueta").fill("M08X Agroindustria");
@@ -330,6 +358,7 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
     ).toContainText(/· 1 persona(?!s)/);
 
     const titulo = `${m} oferta buscable`;
+    await abrirAltaOferta(page);
     await page.locator("#offer-titulo").fill(titulo);
     await page.getByRole("button", { name: "Guardar oferta" }).click();
     const fila = page.locator('li[data-testid^="offer-"]').filter({ hasText: titulo });
