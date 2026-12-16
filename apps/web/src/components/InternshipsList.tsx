@@ -1941,7 +1941,11 @@ export function InternshipsList({
           acciones={
             <Button
               type="button"
-              disabled={!registroOpp || registroNombre.trim().length < 3 || !registroInicio}
+              disabled={
+                !registroOpp ||
+                registroNombre.trim().length < MIN_NOMBRE_ESTUDIANTE ||
+                !registroInicio
+              }
               onClick={() =>
                 void accion(async () => {
                   await registerTakenStudent(registroOpp, {

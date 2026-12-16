@@ -31,6 +31,7 @@ import {
   ErrorCodes,
   MIN_AREA_EMPRESA_PRACTICA,
   MIN_MOTIVO_DESCARTE_POSTULACION,
+  MIN_NOMBRE_ESTUDIANTE,
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
 } from "@vt/contracts";
@@ -1099,8 +1100,10 @@ export const registrarAlumnoPorEmpresa = async (
       throw new DomainError(ErrorCodes.CONFLICT, "Esa oportunidad está cerrada.");
     }
     const fullName = String(input.fullName ?? "").trim();
-    if (fullName.length < 3) {
-      validacion("Indica el nombre de la persona (al menos 3 caracteres).");
+    if (fullName.length < MIN_NOMBRE_ESTUDIANTE) {
+      validacion(
+        `Indica el nombre de la estudiante (al menos ${MIN_NOMBRE_ESTUDIANTE} caracteres).`,
+      );
     }
     if (!input.startsOn || !esFecha(String(input.startsOn))) {
       validacion("Indica la fecha de inicio (aaaa-mm-dd).");
