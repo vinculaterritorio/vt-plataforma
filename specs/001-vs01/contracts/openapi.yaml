@@ -3448,11 +3448,17 @@ paths:
         "201":
           description: Asignación creada
           content: {application/json: {schema: {$ref: "#/components/schemas/InternshipAssignment"}}}
-        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400":
+          description: "Validación — VT_VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
-        "404": {description: Oportunidad inexistente o ajena — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "409": {description: Conflicto (cerrada, marco, etc.) — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404":
+          description: "Oportunidad inexistente o ajena — VT_NOT_FOUND"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Conflicto (cerrada, marco, etc.) — VT_CONFLICT"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /internships/opportunities/{id}/applications:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
