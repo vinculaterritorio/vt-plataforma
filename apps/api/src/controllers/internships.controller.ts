@@ -29,6 +29,7 @@ import * as estudiantes from "../modules/internships/estudiantes.service";
 import * as informes from "../modules/internships/informes.service";
 import * as informesIa from "../modules/internships/informes-ia.service";
 import * as puente from "../modules/internships/puente.service";
+import * as marco from "../modules/internships/marco.service";
 import {
   AiNoDisponible,
   AgenteNoConfigurado,
@@ -65,7 +66,21 @@ const comoOportunidad = (f: Row) => ({
   subjectId: f.subject_id ?? null,
   hostArea: f.host_area ?? null,
   unitId: f.unit_id ?? null,
+  frameworkId: f.framework_id ?? null,
   status: f.status,
+});
+
+const comoMarco = (f: Row) => ({
+  id: f.id,
+  universityOrganizationId: f.university_organization_id,
+  companyOrganizationId: f.company_organization_id,
+  universityName: f.university_name ?? null,
+  companyName: f.company_name ?? null,
+  agreementId: f.agreement_id ?? null,
+  status: f.status,
+  notes: f.notes ?? null,
+  createdAt: f.created_at,
+  updatedAt: f.updated_at,
 });
 
 const comoCarrera = (f: Row) => ({
@@ -425,6 +440,36 @@ export class InternshipsController {
     return comoOportunidad(
       await enTransaccion((tx) => practicas.publicarOportunidad(tx, ctx, id, body ?? {})),
     );
+  }
+
+  /** #478: marcos de prácticas univ↔empresa. */
+  @Get("frameworks")
+  @RequirePolicy("internship.view")
+  async listarMarcos(@Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => marco.listarMarcos(tx, ctx));
+    return filas.map(comoMarco);
+  }
+
+  @Post("frameworks")
+  @HttpCode(201)
+  @RequirePolicy("internship.manage")
+  async crearMarco(@Body() body: marco.MarcoInput, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoMarco(
+      await enTransaccion((tx) => marco.crearMarco(tx, ctx, body ?? {})),
+    );
+  }
+
+  @Post("frameworks/:id/actions/terminate")
+  @HttpCode(200)
+  @RequirePolicy("internship.manage")
+  async terminarMarco(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoMarco(await enTransaccion((tx) => marco.terminarMarco(tx, ctx, id)));
   }
 
   /**

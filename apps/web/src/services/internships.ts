@@ -33,7 +33,20 @@ export interface Opportunity {
   subjectId: string | null;
   hostArea?: string | null;
   unitId?: string | null;
+  frameworkId?: string | null;
   status: string;
+}
+
+/** #478 · marco univ↔empresa. */
+export interface InternshipFramework {
+  id: string;
+  universityOrganizationId: string;
+  companyOrganizationId: string;
+  universityName: string | null;
+  companyName: string | null;
+  agreementId: string | null;
+  status: string;
+  notes: string | null;
 }
 
 /** B1 · carrera de una universidad. */
@@ -58,6 +71,8 @@ export interface InternshipSupply {
   kinds: string[];
   studentsMin: number;
   studentsMax: number;
+  durationWeeks?: number | null;
+  hoursRequired?: number | null;
   visibility: string;
   status: string;
 }
@@ -185,8 +200,30 @@ export function createSupply(input: {
   studentsMin: number;
   studentsMax: number;
   visibility?: string;
+  durationWeeks?: number;
+  hoursRequired?: number;
 }): Promise<InternshipSupply> {
   return apiClient.post<InternshipSupply>("/internships/supply", input);
+}
+
+export function listFrameworks(): Promise<InternshipFramework[]> {
+  return apiClient.get<InternshipFramework[]>("/internships/frameworks");
+}
+
+export function createFramework(input: {
+  universityOrganizationId?: string;
+  companyOrganizationId?: string;
+  agreementId?: string;
+  notes?: string;
+}): Promise<InternshipFramework> {
+  return apiClient.post<InternshipFramework>("/internships/frameworks", input);
+}
+
+export function terminateFramework(id: string): Promise<InternshipFramework> {
+  return apiClient.post<InternshipFramework>(
+    `/internships/frameworks/${id}/actions/terminate`,
+    {},
+  );
 }
 
 export function publishSupply(id: string): Promise<InternshipSupply> {

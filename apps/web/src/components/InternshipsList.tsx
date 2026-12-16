@@ -45,6 +45,9 @@ import {
   listSupply,
   createSupply,
   publishSupply,
+  listFrameworks,
+  createFramework,
+  terminateFramework,
   setOpportunityPrograms,
   listStudents,
   createStudent,
@@ -67,6 +70,7 @@ import {
   type Checkpoint,
   type AcademicProgram,
   type InternshipSupply,
+  type InternshipFramework,
   type StudentEnrollment,
   type ReportTemplate,
   type InternshipReport,
@@ -138,6 +142,10 @@ export function InternshipsList({
   const [cupoMin, setCupoMin] = useState('2');
   const [cupoMax, setCupoMax] = useState('5');
   const [carreraCupo, setCarreraCupo] = useState('');
+  const [horasCupo, setHorasCupo] = useState('180');
+  const [semanasCupo, setSemanasCupo] = useState('5');
+  const [marcos, setMarcos] = useState<InternshipFramework[]>([]);
+  const [empresaMarco, setEmpresaMarco] = useState('');
   const [areaEmpresa, setAreaEmpresa] = useState('');
   const [carrerasDirigidas, setCarrerasDirigidas] = useState<string[]>([]);
   const [filtroCarrera, setFiltroCarrera] = useState('');
@@ -407,10 +415,11 @@ export function InternshipsList({
             onClick={() => {
               setPestana('oferta');
               if (!esGestorUniv) return;
-              void Promise.all([listPrograms(), listSupply()])
-                .then(([p, s]) => {
+              void Promise.all([listPrograms(), listSupply(), listFrameworks()])
+                .then(([p, s, m]) => {
                   setCarreras(p);
                   setCupos(s);
+                  setMarcos(m);
                 })
                 .catch((err) => {
                   setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
@@ -808,12 +817,17 @@ export function InternshipsList({
                   disabled={!carreraCupo || Number(cupoMin) < 1 || Number(cupoMax) < Number(cupoMin)}
                   onClick={() =>
                     void accion(async () => {
+                      const horas = Number(horasCupo);
+                      const semanas = Number(semanasCupo);
                       const creado = await createSupply({
                         programId: carreraCupo,
                         period: periodoCupo,
                         kinds: ['practica'],
                         studentsMin: Number(cupoMin),
                         studentsMax: Number(cupoMax),
+                        hoursRequired: Number.isFinite(horas) && horas > 0 ? horas : undefined,
+                        durationWeeks:
+                          Number.isFinite(semanas) && semanas > 0 ? semanas : undefined,
                       });
                       await publishSupply(creado.id);
                       setCupos(await listSupply());
@@ -856,6 +870,32 @@ export function InternshipsList({
                 value={cupoMax}
                 onChange={(e) => setCupoMax(e.target.value)}
               />
+              <Input
+                id="cupo-horas"
+                label="Horas requeridas"
+                type="number"
+                value={horasCupo}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setHorasCupo(v);
+                  const h = Number(v);
+                  if (Number.isFinite(h) && h > 0) {
+                    setSemanasCupo(String(Math.ceil(h / 40)));
+                  }
+                }}
+              />
+              <p className={propio.meta}>
+                {Number(horasCupo) > 0
+                  ? `${(Number(horasCupo) / 8).toLocaleString('es-CL', { maximumFractionDigits: 1 })} jornadas (8 h) · semanas sugeridas editables abajo`
+                  : 'Indica horas para ver jornadas (8 h) y semanas sugeridas.'}
+              </p>
+              <Input
+                id="cupo-semanas"
+                label="Semanas de duración"
+                type="number"
+                value={semanasCupo}
+                onChange={(e) => setSemanasCupo(e.target.value)}
+              />
             </BloqueAlta>
           <ul className={propio.lista} aria-label="Cupos">
             {cupos.map((s) => (
@@ -866,8 +906,67 @@ export function InternshipsList({
                   </span>
                   <span className={propio.meta}>
                     {s.studentsMin}–{s.studentsMax} estudiantes · {s.status}
+                    {s.hoursRequired
+                      ? ` · ${s.hoursRequired} h (${(s.hoursRequired / 8).toLocaleString('es-CL', { maximumFractionDigits: 1 })} jornadas)`
+                      : ''}
+                    {s.durationWeeks ? ` · ${s.durationWeeks} sem.` : ''}
                   </span>
                 </span>
+              </li>
+            ))}
+          </ul>
+          <BloqueAlta
+            titulo="Marco de prácticas con empresa"
+            acciones={
+              <Button
+                type="button"
+                disabled={!empresaMarco.trim()}
+                onClick={() =>
+                  void accion(async () => {
+                    await createFramework({ companyOrganizationId: empresaMarco.trim() });
+                    setEmpresaMarco('');
+                    setMarcos(await listFrameworks());
+                  })
+                }
+              >
+                Registrar marco
+              </Button>
+            }
+          >
+            <Input
+              id="marco-empresa"
+              label="Identificador de la empresa"
+              value={empresaMarco}
+              onChange={(e) => setEmpresaMarco(e.target.value)}
+            />
+            <p className={propio.meta}>
+              Con marco: cupos dirigidos. Sin marco: empresa abierta (si el mercado abierto
+              está activo en políticas).
+            </p>
+          </BloqueAlta>
+          <ul className={propio.lista} aria-label="Marcos de prácticas">
+            {marcos.map((m) => (
+              <li key={m.id} className={propio.fila}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>
+                    {m.companyName ?? m.companyOrganizationId}
+                  </span>
+                  <span className={propio.meta}>{m.status}</span>
+                </span>
+                {m.status === 'vigente' && (
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    onClick={() =>
+                      void accion(async () => {
+                        await terminateFramework(m.id);
+                        setMarcos(await listFrameworks());
+                      })
+                    }
+                  >
+                    Terminar
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

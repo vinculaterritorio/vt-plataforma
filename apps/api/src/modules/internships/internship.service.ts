@@ -44,6 +44,10 @@ import { registrarEvento } from "../audit/audit.service";
 import { esFecha, esFechaOVacia } from "../../common/fecha";
 import { ES_UUID } from "../../common/uuid";
 import { leerPoliticas, MENSAJE_CANAL_UNIVERSIDAD_APAGADO } from "./politicas.service";
+import {
+  condicionMercadoSinMarcoAbierto,
+  exigirMarcoSiDirigida,
+} from "./marco.service";
 import { traducirRestricciones } from "../../common/errores-pg";
 
 type Row = Record<string, unknown>;
@@ -80,6 +84,8 @@ export interface OportunidadInput {
   /** B1 · D18: área de la empresa donde se hace la práctica. */
   hostArea?: string;
   unitId?: string;
+  /** #478: marco univ↔empresa (cupo dirigido). Sin él = mercado abierto. */
+  frameworkId?: string | null;
 }
 
 const validacion = (mensaje: string): never => {
@@ -329,12 +335,14 @@ export const crearOportunidad = async (
         `El área de la empresa debe tener entre ${MIN_AREA_EMPRESA_PRACTICA} y 120 caracteres.`,
       );
     }
+    const frameworkId = input.frameworkId?.trim() || null;
+    await exigirMarcoSiDirigida(t, frameworkId);
     const fila = rows(
       await t.query(
         `INSERT INTO internship_opportunity
            (organization_id, created_by, kind, title, description, vacancies,
-            starts_on, ends_on, subject_type, subject_id, host_area, unit_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            starts_on, ends_on, subject_type, subject_id, host_area, unit_id, framework_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          RETURNING *`,
         [
           ctx.organizationId, // de ctx, nunca del input
@@ -349,6 +357,7 @@ export const crearOportunidad = async (
           ancla.subjectId,
           hostArea,
           input.unitId || null,
+          frameworkId,
         ],
       ),
     )[0];
@@ -407,10 +416,16 @@ export const contarOportunidades = async (
 ): Promise<number> =>
   withTenantContext(tx, ctx, async (t) => {
     const w = whereOportunidades(filtro);
+    const mercado = await condicionMercadoSinMarcoAbierto(t, ctx, w.params);
+    const where = w.sql
+      ? `${w.sql}${mercado.sql}`
+      : mercado.sql
+        ? `WHERE true${mercado.sql}`
+        : "";
     const fila = rows(
       await t.query(
-        `SELECT count(*)::int AS n FROM internship_opportunity o ${w.sql}`,
-        w.params,
+        `SELECT count(*)::int AS n FROM internship_opportunity o ${where}`,
+        mercado.params.length ? mercado.params : w.params,
       ),
     )[0] as { n?: number } | undefined;
     return Number(fila?.n ?? 0);
@@ -440,7 +455,14 @@ export const listarOportunidades = async (
       subjectId: opciones.subjectId,
       programId: opciones.programId,
     });
-    const params = [...w.params, opciones.limite, opciones.desplazamiento];
+    const mercado = await condicionMercadoSinMarcoAbierto(t, ctx, w.params);
+    const baseParams = mercado.params.length ? mercado.params : w.params;
+    const where = w.sql
+      ? `${w.sql}${mercado.sql}`
+      : mercado.sql
+        ? `WHERE true${mercado.sql}`
+        : "";
+    const params = [...baseParams, opciones.limite, opciones.desplazamiento];
     const lim = params.length - 1;
     const off = params.length;
     return rows(
@@ -448,7 +470,7 @@ export const listarOportunidades = async (
         `SELECT o.*, org.legal_name AS organization_name
            FROM internship_opportunity o
            JOIN organization org ON org.id = o.organization_id
-          ${w.sql}
+          ${where}
           -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
           ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
           LIMIT $${lim} OFFSET $${off}`,
