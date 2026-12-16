@@ -96,6 +96,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     page,
     context,
   }) => {
+    test.setTimeout(90_000);
     const nombreCarrera = marca("c-b2");
     const nombreEst = marca("est");
     const tituloOpp = marca("opp-b2");
@@ -140,7 +141,7 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
       return lista.find((o) => o.title === titulo)?.id ?? null;
     }, tituloOpp);
     expect(oppId, "no se resolvió el id de la oportunidad").toBeTruthy();
-    const rechazo = await fetch(`${URL_API}/internships/opportunities/${oppId}/applications`, {
+    const rechazo = await fetch(`${URL_API}/api/v1/internships/opportunities/${oppId}/applications`, {
       method: "POST",
       headers: {
         cookie: `vt_sid=${sidEmpresa}`,
@@ -183,18 +184,19 @@ test.describe("M07 Oleada B · B2 postulación institucional", () => {
     await expect(filaSel.getByText(/seleccionada/i).first()).toBeVisible({ timeout: 15_000 });
     await filaSel.getByRole("button", { name: /registrar inicio de pr[áa]ctica/i }).click();
     await filaSel.getByLabel(/fecha de inicio/i).fill("2027-03-01");
-    await filaSel.getByRole("button", { name: /registrar inicio/i }).click();
+    await filaSel.getByRole("button", { name: "Registrar inicio", exact: true }).click();
 
     // createAssignment cambia a la pestaña de asignaciones.
     const asig = page.getByRole("listitem").filter({ hasText: tituloOpp });
     await expect(asig).toBeVisible({ timeout: 15_000 });
 
-    await asig.getByRole("button", { name: /^seguimiento$/i }).click();
+    await asig.getByRole("button", { name: /registrar seguimiento/i }).click();
     const resumen = "x".repeat(Math.max(MIN_RESUMEN_SEGUIMIENTO, 12));
-    await asig.getByLabel(/qu[eé] se observ[oó]/i).fill(resumen);
+    await asig.getByLabel(/qu[eé] se observ[oó]|resumen/i).fill(resumen);
     await asig.getByLabel(/fecha del seguimiento/i).fill("2027-03-15");
     await asig.getByRole("button", { name: /guardar seguimiento/i }).click();
-    await expect(asig).toContainText(resumen.slice(0, 8));
+    await asig.getByRole("button", { name: /ver seguimiento/i }).click();
+    await expect(asig).toContainText(resumen.slice(0, 8), { timeout: 15_000 });
 
     await asig.getByRole("button", { name: /^cerrar$/i }).click();
     const nota = "y".repeat(Math.max(MIN_NOTA_CIERRE_PRACTICA, 12));

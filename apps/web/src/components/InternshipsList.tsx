@@ -24,13 +24,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select, Textarea } from '@vt/ui';
 import { Briefcase } from 'lucide-react';
 import {
   listOpportunities,
   createOpportunity,
   publishOpportunity,
   listApplications,
+  apply,
   selectApplication,
   discardApplication,
   createAssignment,
@@ -123,6 +124,9 @@ export function InternshipsList({
   const [nombreEstudiante, setNombreEstudiante] = useState('');
   const [carreraEstudiante, setCarreraEstudiante] = useState('');
   const [periodoEstudiante, setPeriodoEstudiante] = useState('2027-1');
+  const [postulando, setPostulando] = useState<string | null>(null);
+  const [inscripcionPostula, setInscripcionPostula] = useState('');
+  const [motivacionPostula, setMotivacionPostula] = useState('');
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
   const [totalOportunidades, setTotalOportunidades] = useState<number | null>(null);
   /**
@@ -964,6 +968,75 @@ export function InternshipsList({
                     >
                       {abierta ? 'Ocultar postulaciones' : 'Ver postulaciones'}
                     </Button>
+
+                    {esUniversidad &&
+                      o.status === 'publicada' &&
+                      !cerrada &&
+                      !esMia && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setPostulando(o.id);
+                            setInscripcionPostula('');
+                            setMotivacionPostula('');
+                            void listStudents({ status: 'disponible' })
+                              .then(setEstudiantes)
+                              .catch(() => undefined);
+                          }}
+                        >
+                          Postular estudiante
+                        </Button>
+                      )}
+
+                    {postulando === o.id && esUniversidad && (
+                      <form
+                        className={propio.formulario}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!inscripcionPostula) return;
+                          void accion(async () => {
+                            await apply(o.id, {
+                              enrollmentId: inscripcionPostula,
+                              motivation: motivacionPostula.trim() || undefined,
+                            });
+                            setPostulando(null);
+                            setInscripcionPostula('');
+                            setMotivacionPostula('');
+                            const lista = await listApplications(o.id);
+                            setPostulaciones((prev) => ({ ...prev, [o.id]: lista }));
+                            setExpandidas((prev) => ({ ...prev, [o.id]: true }));
+                          });
+                        }}
+                      >
+                        <Select
+                          id={`postula-est-${o.id}`}
+                          label="Estudiante inscrita (con consentimiento)"
+                          value={inscripcionPostula}
+                          onChange={(e) => setInscripcionPostula(e.target.value)}
+                          options={[
+                            { value: '', label: 'Elige una inscripción' },
+                            ...estudiantes
+                              .filter((s) => s.status === 'disponible')
+                              .map((s) => ({
+                                value: s.id,
+                                label: `${s.fullName ?? 'Estudiante'} · ${s.programName ?? ''} · ${s.period}`,
+                              })),
+                          ]}
+                        />
+                        <Textarea
+                          id={`postula-mot-${o.id}`}
+                          label="Motivación (opcional)"
+                          value={motivacionPostula}
+                          onChange={(e) => setMotivacionPostula(e.target.value)}
+                        />
+                        <Button type="submit" variant="secondary" disabled={!inscripcionPostula}>
+                          Enviar postulación
+                        </Button>
+                        <Button variant="tertiary" type="button" onClick={() => setPostulando(null)}>
+                          Cancelar
+                        </Button>
+                      </form>
+                    )}
 
                     {abierta && noSePudieron && (
                       <span className={propio.fundamento} role="status" data-testid={`post-fallo-${o.id}`}>
