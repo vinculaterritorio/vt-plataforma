@@ -176,7 +176,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
     const fila = filaPorTexto(page, titulo);
-    await expect(fila.first()).toBeVisible();
+    await expect(fila).toBeVisible();
     await fila.getByRole("button", { name: /ver detalle/i }).click();
     await expect(fila.getByRole("button", { name: /seleccionar/i })).toBeVisible({
       timeout: 15_000,
@@ -189,7 +189,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
 
     await pestana(page, /asignaciones/i);
     const asig = filaPorTexto(page, titulo);
-    await expect(asig.first()).toBeVisible();
+    await expect(asig).toBeVisible();
     await asig.getByRole("button", { name: /ver detalle/i }).click();
     await expect(asig.getByRole("button", { name: /cerrar práctica/i })).toBeVisible();
 
@@ -199,7 +199,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await abrirPracticas(page);
     await pestana(page, /asignaciones/i);
     const asigU = filaPorTexto(page, titulo);
-    await expect(asigU.first()).toBeVisible();
+    await expect(asigU).toBeVisible();
     await expect(asigU.getByRole("button", { name: /cerrar práctica/i })).toHaveCount(0);
     await asigU.getByRole("button", { name: /registrar seguimiento/i }).click();
     await asigU.getByLabel("Fecha del seguimiento").fill(hoy);

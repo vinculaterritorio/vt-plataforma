@@ -1272,15 +1272,14 @@ export function InternshipsList({
                   <th scope="col">Acciones</th>
                 </tr>
               </thead>
-              <tbody>
               {asignaciones.map((a) => {
                 const esPublicadora = a.publisherOrganizationId === organizationId;
                 const enCurso = a.status === 'en_curso';
                 const segs = checkpoints[a.id];
                 const detalleAbierto = detalleAsignacion === a.id;
                 return (
-                  <Fragment key={a.id}>
-                  <tr data-testid={`asig-${a.id}`}>
+                  <tbody key={a.id} data-testid={`asig-${a.id}`}>
+                  <tr>
                     <td data-label="Práctica">
                       <span className={styles.tituloFila}>
                         {a.opportunityTitle?.trim() || 'Práctica sin título'}
@@ -1342,7 +1341,7 @@ export function InternshipsList({
                     </td>
                   </tr>
                   {detalleAbierto && (
-                  <tr data-testid={`asig-detalle-${a.id}`}>
+                  <tr>
                     <td colSpan={5}>
                     <div className={styles.detalleExpandido}>
                       {a.closingNote?.trim() ? (
@@ -1637,7 +1636,7 @@ export function InternshipsList({
                               </Button>
                             );
                           })()}
-                        {enCurso && esPublicadora && (
+                        {enCurso && esPublicadora && cerrando !== a.id && (
                           <Button
                             variant="secondary"
                             size="compact"
@@ -1651,10 +1650,9 @@ export function InternshipsList({
                     </td>
                   </tr>
                   )}
-                  </Fragment>
+                  </tbody>
                 );
               })}
-              </tbody>
             </table>
           )}
         </section>

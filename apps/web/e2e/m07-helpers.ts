@@ -56,21 +56,16 @@ export async function pestana(page: Page, nombre: RegExp | string) {
 }
 
 /**
- * Fila de oportunidad/asignación/plantilla + su fila de detalle (si está abierta).
- * El detalle de asignaciones vive en un <tr> hermano (asig-detalle-…); sin
- * incluirlo, getByLabel/getByRole no ven el formulario de seguimiento ni Cerrar.
+ * Fila de oportunidad/asignación/plantilla.
+ * Las asignaciones usan <tbody data-testid="asig-…"> que envuelve la fila y el
+ * detalle expandido, así getByLabel/getByRole ven seguimiento y Cerrar.
  */
 export function filaPorTexto(page: Page, texto: string | RegExp) {
   // hasText con string hace coincidencia de subcadena (case-sensitive en
   // Playwright); con RegExp, la que pase el llamador. Sin new RegExp(var).
   return page
-    .locator(
-      '[data-testid^="op-"], [data-testid^="asig-"]:not([data-testid*="detalle"]), [data-testid^="tpl-"]',
-    )
-    .filter({ hasText: texto })
-    .locator(
-      'xpath=self::* | following-sibling::tr[starts-with(@data-testid,"asig-detalle-")][1]',
-    );
+    .locator('[data-testid^="op-"], [data-testid^="asig-"], [data-testid^="tpl-"]')
+    .filter({ hasText: texto });
 }
 
 export async function elegirOpcion(page: Page, selector: string, texto: string) {
