@@ -76,14 +76,16 @@ test.describe("M07 recorrido funcional", () => {
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "02-univ-carrera-creada");
 
-    // Cupo si hay UI de cupos
-    const cupoBtn = page.getByRole("button", { name: /publicar cupo|guardar cupo/i });
-    if (await cupoBtn.count()) {
-      const periodo = page.getByLabel(/per[ií]odo/i).first();
-      if (await periodo.count()) await periodo.fill("2027-1");
-      await elegirOpcion(page, "select", nombreCarrera).catch(() => undefined);
-      await cupoBtn.first().click();
+    // Cupo por período (Oferta universitaria)
+    const periodoCupo = page.locator("#cupo-periodo");
+    if (await periodoCupo.count()) {
+      await periodoCupo.fill("2027-1");
+      const selCarrera = page.locator("#cupo-carrera");
+      if (await selCarrera.count()) await elegirOpcion(page, "#cupo-carrera", nombreCarrera);
+      await page.getByRole("button", { name: /publicar cupo|guardar cupo|declarar cupo/i }).first().click();
       await foto(page, "03-univ-cupo");
+    } else {
+      await foto(page, "03-univ-cupo-omitido");
     }
 
     await pestana(page, /^estudiantes$/i);
