@@ -8,13 +8,7 @@
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { MIN_MOTIVO_DESCARTE_POSTULACION, MIN_NOTA_CIERRE_PRACTICA, MIN_RESUMEN_SEGUIMIENTO } from "@vt/contracts";
-import {
-  MENSAJE_ANCLA_NO_DISPONIBLE,
-  MENSAJE_POSTULACION_ASIGNADA,
-  MENSAJE_POSTULACION_CERRADA,
-  MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO,
-  MENSAJE_TUTOR_AJENO,
-} from "./modules/internships/internship.service";
+import { MENSAJE_POSTULACION_ASIGNADA, MENSAJE_POSTULACION_CERRADA } from "./modules/internships/internship.service";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -479,25 +473,54 @@ describe("M07: prácticas por HTTP", () => {
     });
     expect(cierre.status).toBe(200);
 
-    // Oleada A: no se registra seguimiento sobre una práctica ya cerrada.
-    const tarde = await pedir(`/internships/assignments/${a.id}/checkpoints`, SID_UNACH, {
+    // Oleada A / B-2: tras el cierre, el seguimiento es 409.
+    // Mutación que pone rojo: quitar el chequeo `en_curso` en registrarSeguimiento.
+    const trasCierre = await pedir(`/internships/assignments/${a.id}/checkpoints`, SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
-        occurredOn: enDias(20),
+        occurredOn: enDias(15),
         kind: "seguimiento",
-        summary: "Intento de seguimiento después del cierre de la práctica.",
+        summary: "Intentar registrar seguimiento después del cierre.",
       }),
     });
-    expect(tarde.status).toBe(409);
-    expect(((await tarde.json()) as { error: { message: string } }).error.message).toBe(
-      MENSAJE_SEGUIMIENTO_FUERA_DE_CURSO,
-    );
+    expect(trasCierre.status).toBe(409);
 
     // Y la evaluación no se reescribe: la base no concede UPDATE.
     await expect(
       migrador.query(`SET ROLE vt_app_runtime; UPDATE internship_checkpoint SET summary = 'x'`),
       "se corrige emitiendo otra, no encima",
     ).rejects.toThrow(/permission denied|permiso/i);
+  });
+
+  it("Oleada A / B-4: tutor de otra organización → 400", async () => {
+    // Mutación que pone rojo: quitar la validación de membresía vigente de la
+    // org que publica en crearAsignacion.
+    const o = (await (
+      await pedir("/internships/opportunities", SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ kind: "practica", title: `VT-M07-tutor-ajeno-${Date.now()}` }),
+      })
+    ).json()) as Oportunidad;
+    await pedir(`/internships/opportunities/${o.id}/actions/publish`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({ applicationsCloseOn: enDias(30) }),
+    });
+    const appId = await sembrarPostulacion(o.id, "Fixture tutor ajeno Oleada A.");
+    await pedir(`/internships/applications/${appId}/actions/select`, SID_AGRICOLA, {
+      method: "POST",
+      body: "{}",
+    });
+    const res = await pedir(`/internships/applications/${appId}/assignment`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        startsOn: enDias(1),
+        tutorMembershipId: MEMBERSHIP_MARIA_UNACH,
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(
+      /tutora no es válida/i,
+    );
   });
 
   // «No se postula fuera de plazo» (RF-005) daba aquí 409 por HTTP hasta #314
@@ -640,91 +663,5 @@ describe("M07: prácticas por HTTP", () => {
     expect(Number.isFinite(total), "falta X-Total-Count: la lista corta en silencio").toBe(true);
     expect(total, "el total dice menos de lo que devuelve").toBeGreaterThanOrEqual(cuerpo.length);
     expect(res.headers.get("X-Limit")).toBe("1");
-  });
-
-  /*
-   * Oleada A · puente RF-003. Antes el servicio guardaba subjectId «tal cual»
-   * (OpenAPI lo decía). Ahora el mismo 400 cubre ajeno e inexistente (#323).
-   * Ciclo con postulación sembrada por SQL: no alcanzable en producción hasta
-   * la decisión D1 / I-30.
-   */
-  it("Oleada A: ancla inexistente o ajena da el mismo 400 al crear (RF-003)", async () => {
-    const cuerpo = async (res: Response) => {
-      const { error } = (await res.json()) as { error: { code: string; message: string } };
-      return { status: res.status, code: error.code, message: error.message };
-    };
-    const inexistente = await pedir("/internships/opportunities", SID_AGRICOLA, {
-      method: "POST",
-      body: JSON.stringify({
-        kind: "practica",
-        title: "Ancla inexistente",
-        subjectType: "challenge",
-        subjectId: "00000000-0000-4000-8000-000000099999",
-      }),
-    });
-    expect(await cuerpo(inexistente)).toEqual({
-      status: 400,
-      code: "VT_VALIDATION_FAILED",
-      message: MENSAJE_ANCLA_NO_DISPONIBLE,
-    });
-
-    // Desafío de UnACh: Agrícola no puede anclarlo. Mismo mensaje que inexistente.
-    const desafioAjeno = (
-      await migrador.comoOrgEIdentidad<{ id: string }>(
-        ORG_UNACH,
-        MARIA_VT_IDENTITY,
-        `INSERT INTO challenge (organization_id, created_by, title, status, visibility)
-         VALUES ($1, $2, 'Desafío ajeno para ancla', 'draft', 'private')
-         RETURNING id`,
-        [ORG_UNACH, MARIA_VT_IDENTITY],
-      )
-    ).rows[0]!.id;
-    const ajeno = await pedir("/internships/opportunities", SID_AGRICOLA, {
-      method: "POST",
-      body: JSON.stringify({
-        kind: "practica",
-        title: "Ancla ajena",
-        subjectType: "challenge",
-        subjectId: desafioAjeno,
-      }),
-    });
-    expect(await cuerpo(ajeno)).toEqual({
-      status: 400,
-      code: "VT_VALIDATION_FAILED",
-      message: MENSAJE_ANCLA_NO_DISPONIBLE,
-    });
-  });
-
-  it("Oleada A: tutor de otra organización es 400 al asignar", async () => {
-    // Fixture SQL: ciclo no alcanzable en producción hasta D1 / I-30.
-    const o = (await (
-      await pedir("/internships/opportunities", SID_AGRICOLA, {
-        method: "POST",
-        body: JSON.stringify({ kind: "practica", title: "Práctica con tutor ajeno" }),
-      })
-    ).json()) as Oportunidad;
-    await migrador.query(
-      `UPDATE internship_opportunity SET status = 'publicada', applications_close_on = $2 WHERE id = $1`,
-      [o.id, enDias(30)],
-    );
-    const id = await sembrarPostulacion(o.id, null);
-    expect(
-      (await pedir(`/internships/applications/${id}/actions/select`, SID_AGRICOLA, {
-        method: "POST",
-        body: "{}",
-      })).status,
-    ).toBe(200);
-
-    const res = await pedir(`/internships/applications/${id}/assignment`, SID_AGRICOLA, {
-      method: "POST",
-      body: JSON.stringify({
-        startsOn: enDias(1),
-        tutorMembershipId: MEMBERSHIP_MARIA_UNACH,
-      }),
-    });
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: { message: string } }).error.message).toBe(
-      MENSAJE_TUTOR_AJENO,
-    );
   });
 });

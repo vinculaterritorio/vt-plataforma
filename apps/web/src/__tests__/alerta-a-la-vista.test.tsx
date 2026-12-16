@@ -34,6 +34,7 @@ vi.mock('@/services/agreements', async (o) => ({ ...((await o()) as object), ...
 const internships = vi.hoisted(() => ({
   listOpportunities: vi.fn(),
   listApplications: vi.fn(),
+  listAssignments: vi.fn(async () => []),
   discardApplication: vi.fn(),
   listAssignments: vi.fn(async () => []),
   listPrograms: vi.fn(async () => []),
@@ -173,7 +174,7 @@ describe('#289 · la alerta del envío forzado se trae a la vista y recibe el fo
       },
     ]);
     render(<InternshipsList organizationId={ORG} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Ver postulaciones/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /ver postulaciones/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
     const campo = screen.getByLabelText(/Por qué se descarta/);
     fireEvent.change(campo, { target: { value: 'corto' } });

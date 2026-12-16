@@ -1,0 +1,80 @@
+
+ RUN  v3.2.7 /workspace/apps/api
+
+stdout | src/practicas-oleada-a-baseline.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:7468) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-1: POST oportunidad con subjectId de desafío ajeno
+{"timestamp":"2026-12-15T18:22:11.153Z","correlationId":"51893b71-1735-42de-97b7-97a2bbf67da3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":16,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-1: POST oportunidad con subjectId de desafío ajeno
+B-1 status=201
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+{"timestamp":"2026-12-15T18:22:11.457Z","correlationId":"aa1865aa-82fa-476a-83e7-570901582f6b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":7,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+{"timestamp":"2026-12-15T18:22:11.472Z","correlationId":"bbe95a64-c547-4fdd-8eb6-7189d688f0d0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+{"timestamp":"2026-12-15T18:22:11.501Z","correlationId":"ff1c2e0a-4756-448e-b277-b3c530994110","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+{"timestamp":"2026-12-15T18:22:11.524Z","correlationId":"790e0659-c0a7-4ebf-9cec-4323b8f2405a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización
+B-4 status=201
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T18:22:11.539Z","correlationId":"fd6a7a34-7f97-4ccd-8129-8935bdd500e6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+ ✓ src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-1: POST oportunidad con subjectId de desafío ajeno 343ms
+ ✓ src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-4: assignment con tutor de otra organización 90ms
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T18:22:11.547Z","correlationId":"dfc0d979-ac30-42de-9e4b-c189b5b5fcce","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T18:22:11.557Z","correlationId":"742f5e00-0a26-4bc5-ab6a-a56ce46e66d1","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T18:22:11.568Z","correlationId":"9978653a-cc23-4a07-8de6-d0e8576886ca","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T18:22:11.578Z","correlationId":"e12467da-d632-4fd4-b3f2-71f843812247","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+{"timestamp":"2026-12-15T18:22:11.592Z","correlationId":"f3a35af0-99df-4a86-92cd-1eb49b7f2a97","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/checkpoints","status":201,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada
+B-2 status=201
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T18:22:11.603Z","correlationId":"8d8b35cf-b4e6-40bd-8a24-690ce498a7d1","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T18:22:11.610Z","correlationId":"2a5121f9-17db-48a5-9545-29d3c94fd4f0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T18:22:11.620Z","correlationId":"248fd978-ecdf-4d05-a8a7-ce100522e671","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/actions/select","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T18:22:11.627Z","correlationId":"1dcd0bbc-3055-4e44-8290-fce0f3690d89","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/applications/:id/assignment","status":201,"latencyMs":3,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+{"timestamp":"2026-12-15T18:22:11.634Z","correlationId":"07fe81e4-49ac-4767-b35c-0e9199d16ecf","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":200,"latencyMs":2,"errorCode":null}
+
+stdout | src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7)
+B-3 status=200 (D7: UI restringe; API se mantiene)
+
+ ✓ src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-2: checkpoint sobre asignación completada 66ms
+ ✓ src/practicas-oleada-a-baseline.test.ts > M07 Oleada A · medición B-1..B-4 (baseline) > B-3: cierre desde la universidad (API sin cambio por D7) 39ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  18:22:09
+   Duration  2.10s (transform 736ms, setup 144ms, collect 1.14s, tests 656ms, environment 0ms, prepare 45ms)
+

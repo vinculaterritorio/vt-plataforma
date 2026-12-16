@@ -97,8 +97,11 @@ const comoPostulacion = (f: Row) => ({
 const comoAsignacion = (f: Row) => ({
   id: f.id,
   applicationId: f.application_id,
+  opportunityId: f.opportunity_id ?? null,
   applicantName: f.full_name ?? null,
   opportunityTitle: f.opportunity_title ?? null,
+  subjectType: f.subject_type ?? null,
+  subjectId: f.subject_id ?? null,
   publisherOrganizationId: f.publisher_organization_id ?? null,
   startsOn: comoDia(f.starts_on),
   endsOn: comoDia(f.ends_on),
@@ -168,6 +171,7 @@ export class InternshipsController {
         desplazamiento,
         ...filtro,
       }),
+      // Mismo WHERE que la página (Oleada A / D13).
       total: await practicas.contarOportunidades(tx, ctx, filtro),
     }));
     // El total es EXACTO sin escritura concurrente y APROXIMADO con ella: en READ

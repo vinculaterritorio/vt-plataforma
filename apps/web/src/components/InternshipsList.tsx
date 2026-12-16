@@ -5,9 +5,18 @@
  * Descubrir una regla a base de errores es una forma mala de aprenderla, y en
  * M07 las reglas son sobre quién decide sobre quién.
  *
- * Oleada A: alta completa, pestaña de asignaciones, seguimiento/cierre (cerrar
- * sólo quien publicó — D7 en UI), ancla a desafío/proyecto, postulaciones al
- * expandir (no N peticiones al montar).
+ *  - Publicar y seleccionar sólo se ofrecen a quien publicó la oportunidad. La
+ *    institución que acompaña a la postulante la VE —eso es RF-009— y no elige
+ *    por la empresa; ofrecerle el botón enseñaría lo contrario.
+ *  - Una oportunidad con el plazo vencido se muestra cerrada y no ofrece
+ *    postular. Aceptar tarde crea una expectativa que nadie va a cumplir, y
+ *    ofrecerlo para luego rechazarlo es la peor de las dos opciones.
+ *  - D7 (dueño): «Cerrar» sólo a la organización que publicó. El API no se toca.
+ *  - D1/I-30: postulación cerrada; el vacío de Asignaciones lo dice con el
+ *    mismo mensaje del API.
+ *  - Oleada A: postulaciones se cargan al expandir (no N peticiones al montar).
+ *  - B1: pestaña Oferta universitaria (carreras/cupos), hostArea y carreras
+ *    dirigidas al crear, filtro por programId para universidad.
  */
 
 'use client';
@@ -15,7 +24,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, EmptyState, Input, Select, Textarea } from '@vt/ui';
+import { Button, EmptyState, Input, Select } from '@vt/ui';
 import { Briefcase } from 'lucide-react';
 import {
   listOpportunities,
@@ -24,10 +33,10 @@ import {
   listApplications,
   selectApplication,
   discardApplication,
-  listAssignments,
   createAssignment,
+  listAssignments,
   listCheckpoints,
-  createCheckpoint,
+  addCheckpoint,
   closeAssignment,
   listPrograms,
   createProgram,
@@ -39,7 +48,6 @@ import {
   listStudents,
   createStudent,
   withdrawStudent,
-  apply,
   type Opportunity,
   type Application,
   type Assignment,
@@ -50,8 +58,8 @@ import {
 } from '@/services/internships';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
-import { listChallenges, type Challenge } from '@/services/challenges';
-import { listProjects, type Project } from '@/services/projects';
+import { listChallenges } from '@/services/challenges';
+import { listProjects } from '@/services/projects';
 import { listMemberships, type AdminMembership } from '@/services/memberships';
 import {
   internshipKindLabel,
@@ -75,24 +83,29 @@ import { useAlertaALaVista } from '@/lib/useAlertaALaVista';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
+/** Mismo texto que `MENSAJE_POSTULACION_CERRADA` del API (I-30). */
+export const MENSAJE_POSTULACION_CERRADA =
+  'La postulación todavía no está disponible en la plataforma. Si te interesa esta ' +
+  'práctica, contacta directamente a la organización que la publica.';
+
 const plazoCerrado = (o: Opportunity): boolean =>
   o.applicationsCloseOn !== null &&
   o.applicationsCloseOn.slice(0, 10) < new Date().toISOString().slice(0, 10);
 
 type Pestana = 'oportunidades' | 'asignaciones' | 'oferta' | 'estudiantes';
+type AnclaOpcion = { value: string; label: string; subjectType: 'challenge' | 'project'; subjectId: string };
 
 export function InternshipsList({
   organizationId,
   anclaInicial,
 }: {
   organizationId: string;
-  anclaInicial?: { subjectType: 'challenge' | 'project'; subjectId: string };
+  /** Prefill desde ficha de desafío/proyecto (`?subjectType=&subjectId=`). */
+  anclaInicial?: { subjectType: 'challenge' | 'project'; subjectId: string } | null;
 }) {
   const { session } = useSession();
   const orgActiva = session ? workingOrganization(session) : null;
   const esUniversidad = orgActiva?.organizationKind === 'universidad';
-  const anclaTipoInicial = anclaInicial?.subjectType ?? '';
-  const anclaIdInicial = anclaInicial?.subjectId ?? '';
 
   const [pestana, setPestana] = useState<Pestana>('oportunidades');
   const [carreras, setCarreras] = useState<AcademicProgram[]>([]);
@@ -110,15 +123,20 @@ export function InternshipsList({
   const [nombreEstudiante, setNombreEstudiante] = useState('');
   const [carreraEstudiante, setCarreraEstudiante] = useState('');
   const [periodoEstudiante, setPeriodoEstudiante] = useState('2027-1');
-  const [postulando, setPostulando] = useState<string | null>(null);
-  const [inscripcionPostula, setInscripcionPostula] = useState('');
-  const [motivacionPostula, setMotivacionPostula] = useState('');
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
   const [totalOportunidades, setTotalOportunidades] = useState<number | null>(null);
-  const [postulaciones, setPostulaciones] = useState<Record<string, Application[] | null>>({});
+  /**
+   * Postulaciones por oportunidad. Sólo se cargan al expandir.
+   * `undefined` = no pedidas; `null` = fallo; array = leídas.
+   */
+  const [postulaciones, setPostulaciones] = useState<
+    Record<string, Application[] | null | undefined>
+  >({});
   const [expandidas, setExpandidas] = useState<Record<string, boolean>>({});
   const [asignaciones, setAsignaciones] = useState<Assignment[]>([]);
-  const [checkpoints, setCheckpoints] = useState<Record<string, Checkpoint[] | null>>({});
+  const [checkpoints, setCheckpoints] = useState<Record<string, Checkpoint[] | null | undefined>>(
+    {},
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const errorRef = useAlertaALaVista(error);
@@ -126,36 +144,38 @@ export function InternshipsList({
   const [tipo, setTipo] = useState('practica');
   const [descripcion, setDescripcion] = useState('');
   const [vacantes, setVacantes] = useState('1');
-  const [inicia, setInicia] = useState('');
-  const [termina, setTermina] = useState('');
-  const [anclaTipo, setAnclaTipo] = useState(anclaTipoInicial);
-  const [anclaId, setAnclaId] = useState(anclaIdInicial);
-  const [desafios, setDesafios] = useState<Challenge[]>([]);
-  const [proyectos, setProyectos] = useState<Project[]>([]);
+  const [inicio, setInicio] = useState('');
+  const [fin, setFin] = useState('');
+  const [ancla, setAncla] = useState(
+    anclaInicial ? `${anclaInicial.subjectType}:${anclaInicial.subjectId}` : '',
+  );
+  const [anclas, setAnclas] = useState<AnclaOpcion[]>([]);
   const [tutores, setTutores] = useState<AdminMembership[]>([]);
   const [publicando, setPublicando] = useState<string | null>(null);
   const [descartando, setDescartando] = useState<string | null>(null);
   const [motivo, setMotivo] = useState('');
   const [plazo, setPlazo] = useState('');
   const [asignando, setAsignando] = useState<string | null>(null);
-  const [inicioAsignacion, setInicioAsignacion] = useState('');
-  const [finAsignacion, setFinAsignacion] = useState('');
-  const [tutorId, setTutorId] = useState('');
+  const [inicioAsig, setInicioAsig] = useState('');
+  const [finAsig, setFinAsig] = useState('');
+  const [tutorAsig, setTutorAsig] = useState('');
   const [seguimientoDe, setSeguimientoDe] = useState<string | null>(null);
-  const [resumenSeg, setResumenSeg] = useState('');
-  const [fechaSeg, setFechaSeg] = useState('');
-  const [tipoSeg, setTipoSeg] = useState('seguimiento');
-  const [notaSeg, setNotaSeg] = useState('');
+  const [segFecha, setSegFecha] = useState('');
+  const [segTipo, setSegTipo] = useState('seguimiento');
+  const [segResumen, setSegResumen] = useState('');
+  const [segNota, setSegNota] = useState('');
   const [cerrando, setCerrando] = useState<string | null>(null);
-  const [notaCierre, setNotaCierre] = useState('');
-  const [estadoCierre, setEstadoCierre] = useState('completada');
+  const [cierreEstado, setCierreEstado] = useState<'completada' | 'interrumpida'>('completada');
+  const [cierreNota, setCierreNota] = useState('');
   const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
 
   const recargarOportunidades = useCallback(async () => {
-    const { oportunidades: lista, total } = await listOpportunities();
+    const { oportunidades: lista, total } = await listOpportunities(
+      filtroCarrera ? { programId: filtroCarrera } : undefined,
+    );
     setTotalOportunidades(total);
     setOportunidades(lista);
-  }, []);
+  }, [filtroCarrera]);
 
   const recargarAsignaciones = useCallback(async () => {
     setAsignaciones(await listAssignments());
@@ -164,18 +184,11 @@ export function InternshipsList({
   const cargar = useCallback(async () => {
     try {
       setLoading(true);
-      await recargarOportunidades();
-      const [chs, prjs, mems, progs] = await Promise.all([
-        listChallenges().catch(() => [] as Challenge[]),
-        listProjects()
-          .then((r) => r.proyectos)
-          .catch(() => [] as Project[]),
-        listMemberships().catch(() => [] as AdminMembership[]),
+      const [, , progs] = await Promise.all([
+        recargarOportunidades(),
+        recargarAsignaciones(),
         listPrograms().catch(() => [] as AcademicProgram[]),
       ]);
-      setDesafios(chs.filter((c) => c.ownedByActiveOrganization !== false));
-      setProyectos(prjs);
-      setTutores(mems.filter((m) => m.status === 'active'));
       setCarreras(progs);
       setError(null);
       setFallo(null);
@@ -184,35 +197,86 @@ export function InternshipsList({
     } finally {
       setLoading(false);
     }
-  }, [recargarOportunidades]);
+  }, [recargarOportunidades, recargarAsignaciones]);
 
   useEffect(() => {
     void cargar();
   }, [cargar]);
 
+  // Anclas elegibles (D13). Van aparte de los tutores: `listMemberships` es
+  // `membership.view` y el representante empresarial recibe 403 (#342). Si
+  // iban en el mismo Promise.all, un 403 de tutores dejaba el selector de
+  // ancla vacío aunque desafíos y proyectos sí respondieran (medido e2e
+  // 2026-12-15).
   useEffect(() => {
-    if (pestana === 'asignaciones') {
-      void recargarAsignaciones().catch((err) => {
-        setError(err instanceof Error ? err.message : 'No se pudieron cargar las asignaciones.');
-      });
-    }
-  }, [pestana, recargarAsignaciones]);
+    void (async () => {
+      try {
+        const [desafios, { proyectos }] = await Promise.all([
+          listChallenges(),
+          listProjects(),
+        ]);
+        const opciones: AnclaOpcion[] = [];
+        for (const d of desafios) {
+          if (d.ownedByActiveOrganization === false) continue;
+          opciones.push({
+            value: `challenge:${d.id}`,
+            label: `Desafío: ${d.title}`,
+            subjectType: 'challenge',
+            subjectId: d.id,
+          });
+        }
+        for (const p of proyectos) {
+          opciones.push({
+            value: `project:${p.id}`,
+            label: `Proyecto: ${p.title}`,
+            subjectType: 'project',
+            subjectId: p.id,
+          });
+        }
+        setAnclas(opciones);
+      } catch {
+        setAnclas([]);
+      }
+    })();
+  }, [organizationId]);
 
-  const accion = async (fn: () => Promise<unknown>) => {
+  // Tutores opcionales al registrar inicio. Quién publica (empresa) no lee
+  // `/admin/memberships`; sin lista el campo queda en «Sin tutor» y el API
+  // valida si alguien manda un id a mano.
+  useEffect(() => {
+    void (async () => {
+      try {
+        const membresias = await listMemberships();
+        setTutores(membresias.filter((m) => m.status === 'active'));
+      } catch {
+        setTutores([]);
+      }
+    })();
+  }, [organizationId]);
+
+  useEffect(() => {
+    if (anclaInicial) {
+      setAncla(`${anclaInicial.subjectType}:${anclaInicial.subjectId}`);
+    }
+  }, [anclaInicial]);
+
+  const accion = async (fn: () => Promise<unknown>, oportunidadARefrescar?: string) => {
     setError(null);
     try {
       await fn();
-      await recargarOportunidades();
-      if (pestana === 'asignaciones') await recargarAsignaciones();
+      await Promise.all([recargarOportunidades(), recargarAsignaciones()]);
+      // Tras seleccionar/descartar, la lista expandida tiene que releerse: si
+      // no, el botón «Registrar inicio» no aparece hasta colapsar y volver.
+      if (oportunidadARefrescar) {
+        await cargarPostulaciones(oportunidadARefrescar, true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
     }
   };
 
-  const expandir = async (oportunidadId: string) => {
-    const abierta = !expandidas[oportunidadId];
-    setExpandidas((prev) => ({ ...prev, [oportunidadId]: abierta }));
-    if (!abierta || postulaciones[oportunidadId] !== undefined) return;
+  const cargarPostulaciones = async (oportunidadId: string, forzar = false) => {
+    if (!forzar && postulaciones[oportunidadId] !== undefined) return;
     try {
       const lista = await listApplications(oportunidadId);
       setPostulaciones((prev) => ({ ...prev, [oportunidadId]: lista }));
@@ -221,7 +285,14 @@ export function InternshipsList({
     }
   };
 
-  const cargarCheckpoints = async (assignmentId: string) => {
+  const expandir = async (oportunidadId: string) => {
+    const abierta = !expandidas[oportunidadId];
+    setExpandidas((prev) => ({ ...prev, [oportunidadId]: abierta }));
+    if (abierta) await cargarPostulaciones(oportunidadId);
+  };
+
+  const cargarSeguimiento = async (assignmentId: string) => {
+    if (checkpoints[assignmentId] !== undefined) return;
     try {
       const lista = await listCheckpoints(assignmentId);
       setCheckpoints((prev) => ({ ...prev, [assignmentId]: lista }));
@@ -232,12 +303,29 @@ export function InternshipsList({
 
   if (loading) return <Cargando>Cargando oportunidades…</Cargando>;
 
-  const opcionesAncla =
-    anclaTipo === 'challenge'
-      ? desafios.map((c) => ({ value: c.id, label: c.title }))
-      : anclaTipo === 'project'
-        ? proyectos.map((p) => ({ value: p.id, label: p.title }))
-        : [];
+  // Prefill desde ficha: aunque el select aún no cargó, no se pierde el ancla.
+  const anclaElegida =
+    anclas.find((a) => a.value === ancla) ??
+    (anclaInicial && ancla === `${anclaInicial.subjectType}:${anclaInicial.subjectId}`
+      ? {
+          value: ancla,
+          label: '',
+          subjectType: anclaInicial.subjectType,
+          subjectId: anclaInicial.subjectId,
+        }
+      : undefined);
+
+  const etiquetaAncla = (tipo: string | null | undefined) =>
+    tipo === 'challenge' ? 'desafío' : tipo === 'project' ? 'proyecto' : tipo ?? '';
+
+  const etiquetaSeguimiento = (kind: string) =>
+    kind === 'seguimiento'
+      ? 'Seguimiento'
+      : kind === 'evaluacion_intermedia'
+        ? 'Evaluación intermedia'
+        : kind === 'evaluacion_final'
+          ? 'Evaluación final'
+          : kind;
 
   return (
     <div>
@@ -247,18 +335,18 @@ export function InternshipsList({
         </div>
       )}
 
-      <div role="tablist" aria-label="Secciones de prácticas" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+      <div role="tablist" aria-label="Secciones de prácticas y tesis" className={propio.acciones}>
         <Button
-          role="tab"
           variant={pestana === 'oportunidades' ? 'secondary' : 'tertiary'}
+          role="tab"
           aria-selected={pestana === 'oportunidades'}
           onClick={() => setPestana('oportunidades')}
         >
           Oportunidades
         </Button>
         <Button
-          role="tab"
           variant={pestana === 'oferta' ? 'secondary' : 'tertiary'}
+          role="tab"
           aria-selected={pestana === 'oferta'}
           onClick={() => {
             setPestana('oferta');
@@ -276,6 +364,7 @@ export function InternshipsList({
         </Button>
         {esUniversidad && (
           <Button
+            role="tab"
             variant={pestana === 'estudiantes' ? 'secondary' : 'tertiary'}
             aria-selected={pestana === 'estudiantes'}
             onClick={() => {
@@ -296,12 +385,12 @@ export function InternshipsList({
           </Button>
         )}
         <Button
-          role="tab"
           variant={pestana === 'asignaciones' ? 'secondary' : 'tertiary'}
+          role="tab"
           aria-selected={pestana === 'asignaciones'}
           onClick={() => setPestana('asignaciones')}
         >
-          Prácticas en curso
+          Asignaciones
         </Button>
       </div>
 
@@ -399,7 +488,8 @@ export function InternshipsList({
       )}
 
       {pestana === 'oferta' && (
-        <div>
+        <section aria-labelledby="oferta-titulo">
+          <h2 id="oferta-titulo">Oferta universitaria</h2>
           {esUniversidad ? (
             <BloqueAlta
               titulo="Declarar una carrera"
@@ -547,243 +637,272 @@ export function InternshipsList({
               </li>
             ))}
           </ul>
-        </div>
-      )}
-
-      {pestana === 'oportunidades' && esUniversidad && (
-        <div style={{ marginBottom: '1rem' }}>
-          <Select
-            id="filtro-dirigidas"
-            label="Dirigidas a una de mis carreras"
-            value={filtroCarrera}
-            onChange={(e) => {
-              const v = e.target.value;
-              setFiltroCarrera(v);
-              void listOpportunities(v ? { programId: v } : undefined)
-                .then(({ oportunidades: lista, total }) => {
-                  setOportunidades(lista);
-                  setTotalOportunidades(total);
-                })
-                .catch((err) => {
-                  setError(err instanceof Error ? err.message : 'No se pudo filtrar.');
-                });
-            }}
-            options={[
-              { value: '', label: 'Todas las oportunidades visibles' },
-              ...carreras
-                .filter((c) => c.organizationId === organizationId)
-                .map((c) => ({ value: c.id, label: c.name })),
-            ]}
-          />
-        </div>
+        </section>
       )}
 
       {pestana === 'oferta' || pestana === 'estudiantes' ? null : pestana === 'asignaciones' ? (
-        asignaciones.length === 0 ? (
-          <EmptyState
-            headingLevel={2}
-            icon={<Briefcase aria-hidden="true" focusable="false" />}
-            title="No hay prácticas en curso ni cerradas"
-            description="La postulación todavía no está disponible en la plataforma. Cuando haya postulaciones seleccionadas, aquí se registra el inicio, el seguimiento y el cierre."
-          />
-        ) : (
-          <ul className={propio.lista}>
-            {asignaciones.map((a) => {
-              const soyPublicador = a.publisherOrganizationId === organizationId;
-              const enCurso = a.status === 'en_curso';
-              const segs = checkpoints[a.id];
-              return (
-                <li key={a.id} className={propio.fila} data-testid={`asig-${a.id}`}>
-                  <span className={propio.texto}>
-                    <span className={propio.titulo}>
-                      {a.opportunityTitle ?? 'Práctica'} · {a.applicantName ?? 'Persona asignada'}
-                    </span>
-                    <span className={propio.meta}>
-                      Desde {fechaDeCalendario(a.startsOn)}
-                      {a.endsOn ? ` hasta ${fechaDeCalendario(a.endsOn)}` : ''}
-                    </span>
-                    {a.closingNote && (
-                      <span className={propio.fundamento}>Cierre: {a.closingNote}</span>
-                    )}
-                    {segs === null && (
-                      <span className={propio.fundamento} role="status">
-                        No se pudo leer el seguimiento.
+        <section aria-labelledby="asignaciones-titulo">
+          <h2 id="asignaciones-titulo">Asignaciones</h2>
+          {asignaciones.length === 0 ? (
+            <EmptyState
+              headingLevel={2}
+              icon={<Briefcase aria-hidden="true" focusable="false" />}
+              title="Todavía no hay prácticas en curso"
+              description={MENSAJE_POSTULACION_CERRADA}
+            />
+          ) : (
+            <ul className={propio.lista}>
+              {asignaciones.map((a) => {
+                const esPublicadora = a.publisherOrganizationId === organizationId;
+                const enCurso = a.status === 'en_curso';
+                const segs = checkpoints[a.id];
+                return (
+                  <li key={a.id} className={propio.fila} data-testid={`asig-${a.id}`}>
+                    <span className={propio.texto}>
+                      <span className={propio.titulo}>
+                        {a.opportunityTitle ?? 'Práctica'} · {a.applicantName ?? 'Participante'}
                       </span>
-                    )}
-                    {(segs ?? []).map((c) => (
-                      <span key={c.id} className={propio.fundamento}>
-                        {fechaDeCalendario(c.occurredOn)} · {c.kind}
-                        {c.score != null ? ` · nota ${c.score}` : ''}: {c.summary}
+                      <span className={propio.meta}>
+                        Desde {fechaDeCalendario(a.startsOn)}
+                        {a.endsOn ? ` · hasta ${fechaDeCalendario(a.endsOn)}` : ''}
+                        {a.closingNote ? ` — ${a.closingNote}` : ''}
                       </span>
-                    ))}
-                  </span>
-                  <span className={propio.acciones}>
-                    <Badge status={enCurso ? 'converted' : 'draft'}>{a.status}</Badge>
-                    {enCurso && (
+                      {segs === null && (
+                        <span className={propio.fundamento} role="status">
+                          No se pudo leer el seguimiento.
+                        </span>
+                      )}
+                      {Array.isArray(segs) &&
+                        segs.map((c) => (
+                          <span key={c.id} className={propio.fundamento}>
+                            {fechaDeCalendario(c.occurredOn)} · {etiquetaSeguimiento(c.kind)}
+                            {c.score != null ? ` · nota ${c.score}` : ''}: {c.summary}
+                          </span>
+                        ))}
+                      {enCurso && seguimientoDe === a.id && (
+                        <form
+                          className={propio.formulario}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO)) {
+                              setError(
+                                avisoDelMinimo('El resumen del seguimiento', MIN_RESUMEN_SEGUIMIENTO),
+                              );
+                              return;
+                            }
+                            void accion(async () => {
+                              await addCheckpoint(a.id, {
+                                occurredOn: segFecha,
+                                kind: segTipo,
+                                summary: segResumen.trim(),
+                                score: segNota ? Number(segNota) : undefined,
+                              });
+                              setSeguimientoDe(null);
+                              setSegFecha('');
+                              setSegResumen('');
+                              setSegNota('');
+                              setCheckpoints((prev) => ({ ...prev, [a.id]: undefined }));
+                              await cargarSeguimiento(a.id);
+                            });
+                          }}
+                        >
+                          <Input
+                            id={`seg-fecha-${a.id}`}
+                            required
+                            label="Fecha del seguimiento"
+                            type="date"
+                            size="compact"
+                            value={segFecha}
+                            onChange={(e) => setSegFecha(e.target.value)}
+                          />
+                          <Select
+                            id={`seg-tipo-${a.id}`}
+                            label="Tipo"
+                            value={segTipo}
+                            onChange={(e) => setSegTipo(e.target.value)}
+                            options={[
+                              { value: 'seguimiento', label: 'Seguimiento' },
+                              { value: 'evaluacion_intermedia', label: 'Evaluación intermedia' },
+                              { value: 'evaluacion_final', label: 'Evaluación final' },
+                            ]}
+                          />
+                          <Input
+                            id={`seg-resumen-${a.id}`}
+                            required
+                            label="Qué se observó"
+                            size="compact"
+                            value={segResumen}
+                            onChange={(e) => setSegResumen(e.target.value)}
+                            aria-describedby={
+                              esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO)
+                                ? `seg-resumen-${a.id}-min`
+                                : undefined
+                            }
+                          />
+                          {esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO) && (
+                            <NotaDelMinimo
+                              id={`seg-resumen-${a.id}-min`}
+                              minimo={MIN_RESUMEN_SEGUIMIENTO}
+                              para="registrar el seguimiento"
+                            />
+                          )}
+                          <Input
+                            id={`seg-nota-${a.id}`}
+                            label="Nota (1 a 7, opcional)"
+                            type="number"
+                            size="compact"
+                            value={segNota}
+                            onChange={(e) => setSegNota(e.target.value)}
+                          />
+                          <Button
+                            type="submit"
+                            variant="secondary"
+                            disabled={!segFecha || esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO)}
+                            aria-describedby={
+                              esCorto(segResumen, MIN_RESUMEN_SEGUIMIENTO)
+                                ? `seg-resumen-${a.id}-min`
+                                : undefined
+                            }
+                          >
+                            Guardar seguimiento
+                          </Button>
+                          <Button variant="tertiary" onClick={() => setSeguimientoDe(null)}>
+                            Cancelar
+                          </Button>
+                        </form>
+                      )}
+                      {enCurso && cerrando === a.id && esPublicadora && (
+                        <form
+                          className={propio.formulario}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA)) {
+                              setError(
+                                avisoDelMinimo('La nota de cierre', MIN_NOTA_CIERRE_PRACTICA),
+                              );
+                              return;
+                            }
+                            void accion(async () => {
+                              await closeAssignment(a.id, {
+                                status: cierreEstado,
+                                note: cierreNota.trim(),
+                              });
+                              setCerrando(null);
+                              setCierreNota('');
+                            });
+                          }}
+                        >
+                          <Select
+                            id={`cierre-estado-${a.id}`}
+                            label="Cómo terminó"
+                            value={cierreEstado}
+                            onChange={(e) =>
+                              setCierreEstado(e.target.value as 'completada' | 'interrumpida')
+                            }
+                            options={[
+                              { value: 'completada', label: 'Completada' },
+                              { value: 'interrumpida', label: 'Interrumpida' },
+                            ]}
+                          />
+                          <Input
+                            id={`cierre-nota-${a.id}`}
+                            required
+                            label="Nota de cierre"
+                            size="compact"
+                            value={cierreNota}
+                            onChange={(e) => setCierreNota(e.target.value)}
+                            aria-describedby={
+                              esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA)
+                                ? `cierre-nota-${a.id}-min`
+                                : undefined
+                            }
+                          />
+                          {esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA) && (
+                            <NotaDelMinimo
+                              id={`cierre-nota-${a.id}-min`}
+                              minimo={MIN_NOTA_CIERRE_PRACTICA}
+                              para="cerrar la práctica"
+                            />
+                          )}
+                          <Button
+                            type="submit"
+                            variant="secondary"
+                            disabled={esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA)}
+                            aria-describedby={
+                              esCorto(cierreNota, MIN_NOTA_CIERRE_PRACTICA)
+                                ? `cierre-nota-${a.id}-min`
+                                : undefined
+                            }
+                          >
+                            Cerrar práctica
+                          </Button>
+                          <Button variant="tertiary" onClick={() => setCerrando(null)}>
+                            Dejarla en curso
+                          </Button>
+                        </form>
+                      )}
+                    </span>
+                    <span className={propio.acciones}>
+                      <Badge status={enCurso ? 'converted' : 'draft'}>
+                        {a.status === 'en_curso'
+                          ? 'En curso'
+                          : a.status === 'completada'
+                            ? 'Completada'
+                            : 'Interrumpida'}
+                      </Badge>
                       <Button
                         variant="tertiary"
                         onClick={() => {
-                          setSeguimientoDe(a.id);
-                          setFechaSeg(new Date().toISOString().slice(0, 10));
-                          void cargarCheckpoints(a.id);
+                          void cargarSeguimiento(a.id);
                         }}
                       >
-                        Seguimiento
+                        Ver seguimiento
                       </Button>
-                    )}
-                    {enCurso && soyPublicador && (
-                      <Button variant="tertiary" onClick={() => setCerrando(a.id)}>
-                        Cerrar
-                      </Button>
-                    )}
-                    {!segs && (
-                      <Button variant="tertiary" onClick={() => void cargarCheckpoints(a.id)}>
-                        Ver historial
-                      </Button>
-                    )}
-                  </span>
-
-                  {seguimientoDe === a.id && (
-                    <form
-                      className={propio.formulario}
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (esCorto(resumenSeg, MIN_RESUMEN_SEGUIMIENTO)) {
-                          setError(avisoDelMinimo('El resumen del seguimiento', MIN_RESUMEN_SEGUIMIENTO));
-                          return;
-                        }
-                        void accion(async () => {
-                          await createCheckpoint(a.id, {
-                            occurredOn: fechaSeg,
-                            kind: tipoSeg,
-                            summary: resumenSeg.trim(),
-                            score: notaSeg ? Number(notaSeg) : undefined,
-                          });
-                          setSeguimientoDe(null);
-                          setResumenSeg('');
-                          setNotaSeg('');
-                          await cargarCheckpoints(a.id);
-                        });
-                      }}
-                    >
-                      <Input
-                        id={`seg-fecha-${a.id}`}
-                        required
-                        label="Fecha del seguimiento"
-                        type="date"
-                        size="compact"
-                        value={fechaSeg}
-                        onChange={(e) => setFechaSeg(e.target.value)}
-                      />
-                      <Select
-                        id={`seg-tipo-${a.id}`}
-                        label="Tipo"
-                        value={tipoSeg}
-                        onChange={(e) => setTipoSeg(e.target.value)}
-                        options={[
-                          { value: 'seguimiento', label: 'Seguimiento' },
-                          { value: 'evaluacion_intermedia', label: 'Evaluación intermedia' },
-                          { value: 'evaluacion_final', label: 'Evaluación final' },
-                        ]}
-                      />
-                      <Textarea
-                        id={`seg-resumen-${a.id}`}
-                        required
-                        label="Qué se observó"
-                        value={resumenSeg}
-                        onChange={(e) => setResumenSeg(e.target.value)}
-                      />
-                      {esCorto(resumenSeg, MIN_RESUMEN_SEGUIMIENTO) && (
-                        <NotaDelMinimo
-                          id={`seg-resumen-${a.id}-motivo`}
-                          minimo={MIN_RESUMEN_SEGUIMIENTO}
-                          para="registrar el seguimiento"
-                        />
+                      {enCurso && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setSeguimientoDe(a.id);
+                            void cargarSeguimiento(a.id);
+                          }}
+                        >
+                          Registrar seguimiento
+                        </Button>
                       )}
-                      <Input
-                        id={`seg-nota-${a.id}`}
-                        label="Nota 1–7 (opcional)"
-                        type="number"
-                        size="compact"
-                        min={1}
-                        max={7}
-                        value={notaSeg}
-                        onChange={(e) => setNotaSeg(e.target.value)}
-                      />
-                      <Button
-                        type="submit"
-                        variant="secondary"
-                        disabled={esCorto(resumenSeg, MIN_RESUMEN_SEGUIMIENTO) || !fechaSeg}
-                      >
-                        Guardar seguimiento
-                      </Button>
-                      <Button variant="tertiary" onClick={() => setSeguimientoDe(null)}>
-                        Cancelar
-                      </Button>
-                    </form>
-                  )}
-
-                  {cerrando === a.id && soyPublicador && (
-                    <form
-                      className={propio.formulario}
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (esCorto(notaCierre, MIN_NOTA_CIERRE_PRACTICA)) {
-                          setError(avisoDelMinimo('La nota de cierre', MIN_NOTA_CIERRE_PRACTICA));
-                          return;
-                        }
-                        void accion(async () => {
-                          await closeAssignment(a.id, {
-                            status: estadoCierre,
-                            note: notaCierre.trim(),
-                          });
-                          setCerrando(null);
-                          setNotaCierre('');
-                        });
-                      }}
-                    >
-                      <Select
-                        id={`cierre-estado-${a.id}`}
-                        label="Cómo terminó"
-                        value={estadoCierre}
-                        onChange={(e) => setEstadoCierre(e.target.value)}
-                        options={[
-                          { value: 'completada', label: 'Completada' },
-                          { value: 'interrumpida', label: 'Interrumpida' },
-                        ]}
-                      />
-                      <Textarea
-                        id={`cierre-nota-${a.id}`}
-                        required
-                        label="Nota de cierre"
-                        value={notaCierre}
-                        onChange={(e) => setNotaCierre(e.target.value)}
-                      />
-                      {esCorto(notaCierre, MIN_NOTA_CIERRE_PRACTICA) && (
-                        <NotaDelMinimo
-                          id={`cierre-nota-${a.id}-motivo`}
-                          minimo={MIN_NOTA_CIERRE_PRACTICA}
-                          para="cerrar la práctica"
-                        />
+                      {/* D7: sólo quien publicó. */}
+                      {enCurso && esPublicadora && (
+                        <Button variant="secondary" onClick={() => setCerrando(a.id)}>
+                          Cerrar
+                        </Button>
                       )}
-                      <Button
-                        type="submit"
-                        variant="secondary"
-                        disabled={esCorto(notaCierre, MIN_NOTA_CIERRE_PRACTICA)}
-                      >
-                        Cerrar práctica
-                      </Button>
-                      <Button variant="tertiary" onClick={() => setCerrando(null)}>
-                        Dejarla abierta
-                      </Button>
-                    </form>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )
-      ) : fallo ? (
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <>
+          {esUniversidad && (
+            <div style={{ marginBottom: '1rem' }}>
+              <Select
+                id="filtro-dirigidas"
+                label="Dirigidas a una de mis carreras"
+                value={filtroCarrera}
+                onChange={(e) => {
+                  setFiltroCarrera(e.target.value);
+                }}
+                options={[
+                  { value: '', label: 'Todas las oportunidades visibles' },
+                  ...carreras
+                    .filter((c) => c.organizationId === organizationId)
+                    .map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+            </div>
+          )}
+      {fallo ? (
         <FalloDeCarga
           que="No se pudieron cargar las oportunidades de práctica y tesis."
           detalle={fallo.detalle}
@@ -810,7 +929,13 @@ export function InternshipsList({
               const abierta = !!expandidas[o.id];
               const suyas = postulaciones[o.id];
               const noSePudieron = suyas === null;
-              const leidas = suyas ?? [];
+              const leidas = Array.isArray(suyas) ? suyas : [];
+              const anclaTexto =
+                o.subjectType && o.subjectId
+                  ? anclas.find(
+                      (a) => a.subjectType === o.subjectType && a.subjectId === o.subjectId,
+                    )?.label ?? `Anclada a ${etiquetaAncla(o.subjectType)}`
+                  : null;
 
               return (
                 <li key={o.id} className={propio.fila} data-testid={`op-${o.id}`}>
@@ -826,86 +951,19 @@ export function InternshipsList({
                           : ` · postulaciones hasta el ${fechaDeCalendario(o.applicationsCloseOn)}`
                         : ' · sin plazo definido'}
                       {o.vacancies > 1 ? ` · ${o.vacancies} vacantes` : ''}
-                      {o.subjectType && o.subjectId
-                        ? ` · anclada a ${o.subjectType === 'challenge' ? 'desafío' : 'proyecto'}`
-                        : ''}
+                      {anclaTexto ? ` · ${anclaTexto}` : ''}
                     </span>
                     {o.description && (
                       <span className={propio.fundamento}>{o.description}</span>
                     )}
 
-                    <Button variant="tertiary" onClick={() => void expandir(o.id)}>
+                    <Button
+                      variant="tertiary"
+                      aria-expanded={abierta}
+                      onClick={() => void expandir(o.id)}
+                    >
                       {abierta ? 'Ocultar postulaciones' : 'Ver postulaciones'}
                     </Button>
-
-                    {esUniversidad &&
-                      o.status === 'publicada' &&
-                      !cerrada &&
-                      !esMia && (
-                        <Button
-                          variant="secondary"
-                          onClick={() => {
-                            setPostulando(o.id);
-                            setInscripcionPostula('');
-                            setMotivacionPostula('');
-                            void listStudents({ status: 'disponible' })
-                              .then(setEstudiantes)
-                              .catch(() => undefined);
-                          }}
-                        >
-                          Postular estudiante
-                        </Button>
-                      )}
-
-                    {postulando === o.id && esUniversidad && (
-                      <form
-                        className={propio.formulario}
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          if (!inscripcionPostula) return;
-                          void accion(async () => {
-                            await apply(o.id, {
-                              enrollmentId: inscripcionPostula,
-                              motivation: motivacionPostula.trim() || undefined,
-                            });
-                            setPostulando(null);
-                            setInscripcionPostula('');
-                            setMotivacionPostula('');
-                            const lista = await listApplications(o.id);
-                            setPostulaciones((prev) => ({ ...prev, [o.id]: lista }));
-                            setExpandidas((prev) => ({ ...prev, [o.id]: true }));
-                          });
-                        }}
-                      >
-                        <Select
-                          id={`postula-est-${o.id}`}
-                          label="Estudiante inscrita (con consentimiento)"
-                          value={inscripcionPostula}
-                          onChange={(e) => setInscripcionPostula(e.target.value)}
-                          options={[
-                            { value: '', label: 'Elige una inscripción' },
-                            ...estudiantes
-                              .filter((s) => s.status === 'disponible')
-                              .map((s) => ({
-                                value: s.id,
-                                label: `${s.fullName ?? 'Estudiante'} · ${s.programName ?? ''} · ${s.period}`,
-                              })),
-                          ]}
-                        />
-                        <Textarea
-                          id={`postula-mot-${o.id}`}
-                          label="Motivación (opcional)"
-                          value={motivacionPostula}
-                          onChange={(e) => setMotivacionPostula(e.target.value)}
-                        />
-                        <Button type="submit" variant="secondary" disabled={!inscripcionPostula}>
-                          Enviar postulación
-                        </Button>
-                        <Button variant="tertiary" type="button" onClick={() => setPostulando(null)}>
-                          Cancelar
-                        </Button>
-                      </form>
-                    )}
 
                     {abierta && noSePudieron && (
                       <span className={propio.fundamento} role="status" data-testid={`post-fallo-${o.id}`}>
@@ -926,7 +984,9 @@ export function InternshipsList({
                             <>
                               <Button
                                 variant="tertiary"
-                                onClick={() => accion(() => selectApplication(p.id))}
+                                onClick={() =>
+                                  void accion(() => selectApplication(p.id), o.id)
+                                }
                               >
                                 Seleccionar
                               </Button>
@@ -943,12 +1003,12 @@ export function InternshipsList({
                           )}
                           {esMia && p.status === 'seleccionada' && (
                             <Button
-                              variant="tertiary"
+                              variant="secondary"
                               onClick={() => {
                                 setAsignando(p.id);
-                                setInicioAsignacion(new Date().toISOString().slice(0, 10));
-                                setFinAsignacion('');
-                                setTutorId('');
+                                setInicioAsig('');
+                                setFinAsig('');
+                                setTutorAsig('');
                               }}
                             >
                               Registrar inicio de práctica
@@ -972,8 +1032,7 @@ export function InternshipsList({
                                   await discardApplication(p.id, motivo.trim());
                                   setDescartando(null);
                                   setMotivo('');
-                                  const lista = await listApplications(o.id);
-                                  setPostulaciones((prev) => ({ ...prev, [o.id]: lista }));
+                                  await cargarPostulaciones(o.id, true);
                                 });
                               }}
                             >
@@ -1025,12 +1084,12 @@ export function InternshipsList({
                               className={propio.formulario}
                               onSubmit={(e) => {
                                 e.preventDefault();
-                                if (!inicioAsignacion) return;
+                                if (!inicioAsig) return;
                                 void accion(async () => {
                                   await createAssignment(p.id, {
-                                    startsOn: inicioAsignacion,
-                                    endsOn: finAsignacion || undefined,
-                                    tutorMembershipId: tutorId || undefined,
+                                    startsOn: inicioAsig,
+                                    endsOn: finAsig || undefined,
+                                    tutorMembershipId: tutorAsig || undefined,
                                   });
                                   setAsignando(null);
                                   setPestana('asignaciones');
@@ -1043,22 +1102,22 @@ export function InternshipsList({
                                 label="Fecha de inicio"
                                 type="date"
                                 size="compact"
-                                value={inicioAsignacion}
-                                onChange={(e) => setInicioAsignacion(e.target.value)}
+                                value={inicioAsig}
+                                onChange={(e) => setInicioAsig(e.target.value)}
                               />
                               <Input
                                 id={`asig-fin-${p.id}`}
                                 label="Fecha de término (opcional)"
                                 type="date"
                                 size="compact"
-                                value={finAsignacion}
-                                onChange={(e) => setFinAsignacion(e.target.value)}
+                                value={finAsig}
+                                onChange={(e) => setFinAsig(e.target.value)}
                               />
                               <Select
                                 id={`asig-tutor-${p.id}`}
-                                label="Tutor (opcional)"
-                                value={tutorId}
-                                onChange={(e) => setTutorId(e.target.value)}
+                                label="Tutor o tutora (opcional)"
+                                value={tutorAsig}
+                                onChange={(e) => setTutorAsig(e.target.value)}
                                 options={[
                                   { value: '', label: 'Sin tutor asignado' },
                                   ...tutores.map((m) => ({
@@ -1067,7 +1126,7 @@ export function InternshipsList({
                                   })),
                                 ]}
                               />
-                              <Button type="submit" variant="secondary" disabled={!inicioAsignacion}>
+                              <Button type="submit" variant="secondary" disabled={!inicioAsig}>
                                 Registrar inicio
                               </Button>
                               <Button variant="tertiary" onClick={() => setAsignando(null)}>
@@ -1122,25 +1181,32 @@ export function InternshipsList({
           </ul>
         </>
       )}
+        </>
+      )}
 
       {pestana === 'oportunidades' && (
         <BloqueAlta
           obligatorios
           titulo="Nueva oportunidad de práctica o tesis"
-          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío o proyecto propio."
+          descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila. Puedes anclarla a un desafío o proyecto de tu organización. El ancla a un proyecto donde sólo participas queda en el servicio (D13); hoy la RLS de proyecto no lo deja ver al colaborador."
           onSubmit={(e) => {
             e.preventDefault();
             void accion(async () => {
-              const n = Number(vacantes);
+              if (ancla && !anclaElegida) {
+                throw new Error(
+                  'El ancla aún no está lista. Espera a que cargue la lista o elige otra opción.',
+                );
+              }
+              const vac = Number(vacantes);
               const creada = await createOpportunity({
                 kind: tipo,
                 title: titulo.trim(),
                 description: descripcion.trim() || undefined,
-                vacancies: Number.isFinite(n) && n >= 1 ? n : 1,
-                startsOn: inicia || undefined,
-                endsOn: termina || undefined,
-                subjectType: anclaTipo || undefined,
-                subjectId: anclaId || undefined,
+                vacancies: Number.isFinite(vac) && vac >= 1 ? vac : 1,
+                startsOn: inicio || undefined,
+                endsOn: fin || undefined,
+                subjectType: anclaElegida?.subjectType,
+                subjectId: anclaElegida?.subjectId,
                 hostArea: areaEmpresa.trim() || undefined,
               });
               if (carrerasDirigidas.length > 0) {
@@ -1149,26 +1215,25 @@ export function InternshipsList({
               setTitulo('');
               setDescripcion('');
               setVacantes('1');
-              setInicia('');
-              setTermina('');
+              setInicio('');
+              setFin('');
               setAreaEmpresa('');
               setCarrerasDirigidas([]);
-              if (!anclaIdInicial) {
-                setAnclaTipo('');
-                setAnclaId('');
-              }
+              if (!anclaInicial) setAncla('');
             });
           }}
           nota={
             !titulo.trim() && (
-              <p id="op-crear-motivo">Escribe cómo se llama la oportunidad para poder guardarla.</p>
+              <p id="op-crear-motivo">
+                Escribe cómo se llama la oportunidad para poder guardarla.
+              </p>
             )
           }
           acciones={
             <Button
               type="submit"
               variant="primary"
-              disabled={!titulo.trim() || (!!anclaTipo && !anclaId)}
+              disabled={!titulo.trim()}
               aria-describedby={!titulo.trim() ? 'op-crear-motivo' : undefined}
             >
               Guardar oportunidad
@@ -1192,8 +1257,8 @@ export function InternshipsList({
               label: internshipKindLabel(k),
             }))}
           />
-          <Textarea
-            id="op-desc"
+          <Input
+            id="op-descripcion"
             label="Descripción"
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
@@ -1226,7 +1291,6 @@ export function InternshipsList({
             id="op-vacantes"
             label="Vacantes"
             type="number"
-            min={1}
             value={vacantes}
             onChange={(e) => setVacantes(e.target.value)}
           />
@@ -1234,42 +1298,26 @@ export function InternshipsList({
             id="op-inicio"
             label="Inicio previsto (opcional)"
             type="date"
-            value={inicia}
-            onChange={(e) => setInicia(e.target.value)}
+            value={inicio}
+            onChange={(e) => setInicio(e.target.value)}
           />
           <Input
             id="op-fin"
             label="Término previsto (opcional)"
             type="date"
-            value={termina}
-            onChange={(e) => setTermina(e.target.value)}
+            value={fin}
+            onChange={(e) => setFin(e.target.value)}
           />
           <Select
-            id="op-ancla-tipo"
+            id="op-ancla"
             label="Anclar a (opcional)"
-            value={anclaTipo}
-            onChange={(e) => {
-              setAnclaTipo(e.target.value);
-              setAnclaId('');
-            }}
+            value={ancla}
+            onChange={(e) => setAncla(e.target.value)}
             options={[
               { value: '', label: 'Sin ancla' },
-              { value: 'challenge', label: 'Desafío propio' },
-              { value: 'project', label: 'Proyecto propio' },
+              ...anclas.map((a) => ({ value: a.value, label: a.label })),
             ]}
           />
-          {anclaTipo && (
-            <Select
-              id="op-ancla-id"
-              label={anclaTipo === 'challenge' ? 'Desafío' : 'Proyecto'}
-              value={anclaId}
-              onChange={(e) => setAnclaId(e.target.value)}
-              options={[
-                { value: '', label: 'Elige uno…' },
-                ...opcionesAncla,
-              ]}
-            />
-          )}
         </BloqueAlta>
       )}
     </div>

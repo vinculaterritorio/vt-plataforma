@@ -66,7 +66,7 @@ import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
-import { InternshipsAsociadas } from '@/components/InternshipsAsociadas';
+import { SubjectInternships } from '@/components/SubjectInternships';
 import { challengeStatusLabel, quienVeElDesafio, visibilityLabel, conPunto } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
@@ -906,6 +906,24 @@ export default function ChallengeDetailPage() {
       </section>
       )}
 
+      {/* Oleada A / D13: prácticas ancladas. Las ve quien lee el desafío
+          (incluida la universidad colaboradora); crear sólo quien puede anclar
+          (organización dueña). */}
+      <section className={ficha.section} aria-labelledby="practicas-titulo">
+        <h2 id="practicas-titulo" className={ficha.sectionTitle}>
+          Prácticas y tesis asociadas
+        </h2>
+        <p className={ficha.caption}>
+          Oportunidades de práctica o tesis ancladas a este desafío. Crear una
+          desde aquí deja el ancla prellenada.
+        </p>
+        <SubjectInternships
+          subjectType="challenge"
+          subjectId={params.id}
+          puedeCrear={!ajeno}
+        />
+      </section>
+
       {/* Financiamiento y proyectos son de la organización dueña: a quien
           revisa desde otra —también a quien gestiona su matching— no se le
           muestran. */}
@@ -990,10 +1008,6 @@ export default function ChallengeDetailPage() {
             Formular proyecto desde este desafío
           </Button>
         </div>
-      </section>
-
-      <section className={ficha.section}>
-        <InternshipsAsociadas subjectType="challenge" subjectId={params.id} />
       </section>
       </>
       )}

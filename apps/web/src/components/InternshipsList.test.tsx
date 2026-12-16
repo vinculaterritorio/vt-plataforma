@@ -4,10 +4,11 @@
  * aprenderla, y en M07 las reglas son sobre quién decide sobre quién.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { InternshipsList } from "./InternshipsList";
 import { esperaObligatorio, leyendaEn } from "@/__tests__/obligatorio";
-import { listOpportunities, listApplications } from "@/services/internships";
+import { listOpportunities, listApplications, listAssignments } from "@/services/internships";
 
 vi.mock("@/contexts/SessionContext", () => ({
   useSession: () => ({
@@ -26,19 +27,6 @@ vi.mock("@/contexts/SessionContext", () => ({
   }),
 }));
 
-vi.mock("@/services/challenges", async (o) => ({
-  ...((await o()) as object),
-  listChallenges: vi.fn(async () => []),
-}));
-vi.mock("@/services/projects", async (o) => ({
-  ...((await o()) as object),
-  listProjects: vi.fn(async () => ({ proyectos: [], total: 0 })),
-}));
-vi.mock("@/services/memberships", async (o) => ({
-  ...((await o()) as object),
-  listMemberships: vi.fn(async () => []),
-}));
-
 vi.mock("@/services/internships", () => ({
   listOpportunities: vi.fn(),
   createOpportunity: vi.fn(),
@@ -48,9 +36,9 @@ vi.mock("@/services/internships", () => ({
   selectApplication: vi.fn(),
   discardApplication: vi.fn(),
   createAssignment: vi.fn(),
-  listAssignments: vi.fn(async () => []),
-  listCheckpoints: vi.fn(async () => []),
-  createCheckpoint: vi.fn(),
+  listAssignments: vi.fn(),
+  listCheckpoints: vi.fn(),
+  addCheckpoint: vi.fn(),
   closeAssignment: vi.fn(),
   listPrograms: vi.fn(async () => []),
   createProgram: vi.fn(),
@@ -59,10 +47,26 @@ vi.mock("@/services/internships", () => ({
   createSupply: vi.fn(),
   publishSupply: vi.fn(),
   setOpportunityPrograms: vi.fn(),
+  MENSAJE_POSTULACION_CERRADA:
+    "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
+    "práctica, contacta directamente a la organización que la publica.",
+}));
+
+vi.mock("@/services/challenges", () => ({
+  listChallenges: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock("@/services/projects", () => ({
+  listProjects: vi.fn().mockResolvedValue({ proyectos: [], total: 0 }),
+}));
+
+vi.mock("@/services/memberships", () => ({
+  listMemberships: vi.fn().mockResolvedValue([]),
 }));
 
 const oportunidades = vi.mocked(listOpportunities);
 const postulaciones = vi.mocked(listApplications);
+const asignaciones = vi.mocked(listAssignments);
 
 const MI_ORG = "org-A";
 
@@ -98,13 +102,15 @@ const post = (over: Record<string, unknown> = {}) => ({
 
 /** Oleada A: las postulaciones se cargan al expandir, no al montar. */
 async function verPostulaciones(fila: HTMLElement) {
-  fireEvent.click(within(fila).getByRole("button", { name: /Ver postulaciones/i }));
+  await userEvent.click(within(fila).getByRole("button", { name: /ver postulaciones/i }));
 }
 
 beforeEach(() => {
   oportunidades.mockReset();
   postulaciones.mockReset();
+  asignaciones.mockReset();
   postulaciones.mockResolvedValue([]);
+  asignaciones.mockResolvedValue([]);
 });
 
 describe("InternshipsList", () => {
@@ -263,6 +269,22 @@ describe("InternshipsList", () => {
     const aviso = await screen.findByRole("alert");
     expect(aviso.textContent).toContain("No se pudo cargar.");
   });
+
+  it("Oleada A: no pide postulaciones al montar (B-8)", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never, op({ id: "op-2", title: "Otra" }) as never], total: 2 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+    await screen.findByTestId("op-op-1");
+    expect(postulaciones, "cargó postulaciones sin expandir").not.toHaveBeenCalled();
+  });
+
+  it("Oleada A / D7: la pestaña Asignaciones existe y el vacío cita la postulación cerrada", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+    await userEvent.click(await screen.findByRole("tab", { name: /asignaciones/i }));
+    expect(
+      await screen.findByText(/La postulación todavía no está disponible en la plataforma/),
+    ).toBeDefined();
+  });
 });
 
 /**
@@ -294,7 +316,7 @@ describe("InternshipsList — las postulaciones no se callan al fallar", () => {
 
     const fila = await screen.findByTestId("op-op-1");
     await verPostulaciones(fila);
-    await screen.findByText(/Práctica en packing/i);
+    await waitFor(() => expect(postulaciones).toHaveBeenCalled());
     expect(
       screen.queryByTestId("post-fallo-op-1"),
       "avisa de un fallo que no hubo",

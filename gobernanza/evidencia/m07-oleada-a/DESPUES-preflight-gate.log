@@ -1,0 +1,11 @@
+
+> vinculaterritorio@ preflight /workspace
+> node scripts/preflight-entorno.mjs "--" "--gate"
+
+! arbol-al-dia: aviso: HEAD va 1 commit(s) detrás de origin/main (470e6e15), sin ficheros de reglas cambiados
+✓ base: vt_postgres healthy, select 1 → 1
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 0% (tope 85%)
+
+entorno (gate): LISTO

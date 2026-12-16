@@ -120,14 +120,15 @@ export const MIN_MOTIVO_DESCARTE_POSTULACION = 10;
 
 /**
  * internship.service.ts · `cerrarAsignacion`: cómo terminó la práctica. CHECK
- * de `0019_practicas_y_tesis.sql` (`closing_note >= 10`). Ninguna pantalla lo
- * envía todavía.
+ * de `0019_practicas_y_tesis.sql` (`closing_note >= 10`). Pantalla: InternshipsList
+ * (Oleada A), pestaña Asignaciones.
  */
 export const MIN_NOTA_CIERRE_PRACTICA = 10;
 
 /**
  * internship.service.ts · `registrarSeguimiento`. CHECK
- * `internship_checkpoint_resumen` (`>= 10`). Ninguna pantalla lo envía todavía.
+ * `internship_checkpoint_resumen` (`>= 10`). Pantalla: InternshipsList
+ * (Oleada A), pestaña Asignaciones.
  */
 export const MIN_RESUMEN_SEGUIMIENTO = 10;
 

@@ -9,6 +9,10 @@
  *    institución que acompaña a la postulante la ve, y seleccionar es de quien
  *    publicó. El API responde 404 a la otra; la pantalla no debe ofrecer el
  *    botón para que nadie descubra la regla a base de errores.
+ *
+ * Oleada A: asignación, seguimiento, cierre y ancla a desafío/proyecto.
+ * D7: la UI ofrece «Cerrar» sólo a quien publicó; el API no se toca.
+ * D1/I-30: `apply` sigue cerrado; ninguna pantalla lo llama.
  */
 
 import { apiClient } from "./api";
@@ -73,9 +77,11 @@ export interface Application {
 export interface Assignment {
   id: string;
   applicationId: string;
+  opportunityId: string | null;
   applicantName: string | null;
   opportunityTitle: string | null;
-  /** Organización que publicó la oportunidad: quien puede cerrar en la UI (D7). */
+  subjectType: string | null;
+  subjectId: string | null;
   publisherOrganizationId: string | null;
   startsOn: string;
   endsOn: string | null;
@@ -96,23 +102,25 @@ export interface Checkpoint {
  * via `conTope` —hasta hoy lo IGNORABA, asi que la pantalla creia estar acotando
  * y no lo estaba— y ademas dice CUANTOS hay.
  *
+ * Oleada A: filtro opcional por ancla (`subjectType`+`subjectId`).
+ *
  * `total` es `null` cuando la cabecera no llega: es «no lo se», y no es cero.
  */
-export async function listOpportunities(filtro?: {
+export async function listOpportunities(filtro: {
   subjectType?: string;
   subjectId?: string;
   programId?: string;
-}): Promise<{
+} = {}): Promise<{
   oportunidades: Opportunity[];
   total: number | null;
 }> {
   const qs = new URLSearchParams();
-  if (filtro?.subjectType) qs.set("subjectType", filtro.subjectType);
-  if (filtro?.subjectId) qs.set("subjectId", filtro.subjectId);
-  if (filtro?.programId) qs.set("programId", filtro.programId);
-  const base = qs.toString();
+  if (filtro.subjectType) qs.set("subjectType", filtro.subjectType);
+  if (filtro.subjectId) qs.set("subjectId", filtro.subjectId);
+  if (filtro.programId) qs.set("programId", filtro.programId);
+  const cola = qs.toString();
   const { datos, total } = await apiClient.getConTotal<Opportunity[]>(
-    `/internships/opportunities?${conTope(base)}`,
+    `/internships/opportunities?${conTope(cola)}`,
   );
   return { oportunidades: datos, total };
 }
@@ -301,7 +309,7 @@ export function listCheckpoints(assignmentId: string): Promise<Checkpoint[]> {
   return apiClient.get<Checkpoint[]>(`/internships/assignments/${assignmentId}/checkpoints`);
 }
 
-export function createCheckpoint(
+export function addCheckpoint(
   assignmentId: string,
   input: { occurredOn: string; kind: string; summary: string; score?: number },
 ): Promise<Checkpoint> {
@@ -313,7 +321,7 @@ export function createCheckpoint(
 
 export function closeAssignment(
   assignmentId: string,
-  input: { status: string; note: string },
+  input: { status: "completada" | "interrumpida"; note: string },
 ): Promise<Assignment> {
   return apiClient.post<Assignment>(
     `/internships/assignments/${assignmentId}/actions/close`,
