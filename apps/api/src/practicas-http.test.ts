@@ -215,6 +215,15 @@ describe("M07: prácticas por HTTP", () => {
           WHERE o.organization_id = $1)`,
       [ORG_AGRICOLA_LAS_VEGAS],
     );
+    // B3+: el informe cuelga de la asignación sin ON DELETE CASCADE.
+    await migrador.query(
+      `DELETE FROM internship_report WHERE assignment_id IN (
+         SELECT s.id FROM internship_assignment s
+           JOIN internship_application a ON a.id = s.application_id
+           JOIN internship_opportunity o ON o.id = a.opportunity_id
+          WHERE o.organization_id = $1)`,
+      [ORG_AGRICOLA_LAS_VEGAS],
+    );
     await migrador.query(
       `DELETE FROM internship_assignment WHERE application_id IN (
          SELECT a.id FROM internship_application a
