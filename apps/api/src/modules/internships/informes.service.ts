@@ -60,7 +60,8 @@ const validarSecciones = (sections: unknown): unknown[] => {
   if (!Array.isArray(sections) || sections.length < 1 || sections.length > 30) {
     validacion("La plantilla necesita entre 1 y 30 secciones.");
   }
-  for (const s of sections) {
+  const lista = sections as unknown[];
+  for (const s of lista) {
     if (!s || typeof s !== "object") {
       validacion("Cada sección es un objeto con código y título.");
     }
@@ -69,7 +70,7 @@ const validarSecciones = (sections: unknown): unknown[] => {
       validacion("Cada sección necesita código y título.");
     }
   }
-  return sections as unknown[];
+  return lista;
 };
 
 export const listarPlantillas = async (

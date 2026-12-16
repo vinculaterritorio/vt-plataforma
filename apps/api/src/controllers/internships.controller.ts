@@ -168,8 +168,8 @@ export class InternshipsController {
       const crear = () =>
         crearProyecto(tx, ctx, {
           title: v.title,
-          summary: v.summary,
-          challengeId: v.challengeId ?? undefined,
+          ...(v.summary !== undefined ? { summary: v.summary } : {}),
+          ...(v.challengeId ? { challengeId: v.challengeId } : {}),
         });
       // withTenantContext no limpia vt.alcance; se fija invitacion antes del
       // SELECT interno de crearProyecto cuando quien propone es la invitada.
@@ -657,7 +657,10 @@ export class InternshipsController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) =>
-      informes.listarPlantillas(tx, ctx, { status, audience }),
+      informes.listarPlantillas(tx, ctx, {
+        ...(status !== undefined ? { status } : {}),
+        ...(audience !== undefined ? { audience } : {}),
+      }),
     );
     return filas.map(comoPlantilla);
   }
@@ -781,13 +784,8 @@ export class InternshipsController {
       }
 
       const empezo = Date.now();
-      let asistente: { provider: string; model: string } | undefined;
-      let resultado: {
-        suggestions: { text?: string }[];
-        provider: string;
-        model: string;
-        usage?: unknown;
-      };
+      let asistente: ReturnType<typeof obtenerAsistentePara> | undefined;
+      let resultado: Awaited<ReturnType<ReturnType<typeof obtenerAsistentePara>["estructurar"]>>;
       try {
         asistente = obtenerAsistentePara(agente);
         resultado = await asistente.estructurar({

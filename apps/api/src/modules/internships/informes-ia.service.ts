@@ -110,8 +110,8 @@ export const prepararContextoBorrador = async (
       );
     }
 
-    const templateId = input.templateId;
-    if (!templateId || !ES_UUID.test(templateId)) {
+    const templateId = String(input.templateId ?? "");
+    if (!ES_UUID.test(templateId)) {
       validacion("Falta la plantilla vigente para el borrador.");
     }
     const plantilla = rows(

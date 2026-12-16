@@ -117,7 +117,7 @@ export const validarPropuestaColaborativa = async (
 
   return {
     title,
-    summary: input.summary,
+    ...(input.summary !== undefined ? { summary: input.summary } : {}),
     challengeId,
     partnerOrganizationId,
     partnerRole,
