@@ -3842,7 +3842,7 @@ paths:
     post:
       tags: [internships]
       operationId: draftInternshipReportWithAi
-      summary: "Borrador por sección con IA (D23: nunca nota ni firma; exige revisión humana)"
+      summary: "Propuesta de borrador por sección con IA (D23: no guarda hasta aceptar; nunca nota ni firma)"
       x-vt-policy: internship.reports.write
       requestBody:
         required: true
@@ -3854,16 +3854,19 @@ paths:
               properties:
                 templateId: {type: string, format: uuid}
                 periodLabel: {type: string, default: final}
+                aceptar: {type: boolean, default: false, description: Si true, persiste el borrador asistido; si false, sólo propone}
       responses:
         "200":
-          description: Borrador propuesto (aiAssisted=true, humanReviewed=false)
+          description: Propuesta (report=null) o borrador guardado si aceptar=true (aiAssisted=true, humanReviewed=false)
           content:
             application/json:
               schema:
                 type: object
-                required: [report, sections, provider, model, aviso]
+                required: [sections, provider, model, aviso]
                 properties:
-                  report: {$ref: "#/components/schemas/InternshipReport"}
+                  report:
+                    nullable: true
+                    allOf: [{$ref: "#/components/schemas/InternshipReport"}]
                   sections:
                     type: array
                     items:
@@ -3876,6 +3879,7 @@ paths:
                   provider: {type: string}
                   model: {type: string}
                   aviso: {type: string}
+                  propuesta: {type: boolean}
         "400": {description: Sin seguimientos o plantilla — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.reports.write"}
