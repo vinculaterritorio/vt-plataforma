@@ -2,7 +2,7 @@
 
 **Fecha:** 16-12-2026  
 **Rama:** `cursor/m07-ux-integracion-8dac`  
-**Hash publicado:** tip de la rama (se anota al cerrar la entrega)  
+**Hash publicado:** `4b0be1c1`  
 **Alcance:** a11y SegmentedFilter · prosa IA · marca e2e · fallos e2e compartidos · estándar en módulos · cobertura funciones. Sin merge / sin despliegue / sin migraciones (0138 intacta).
 
 ---
@@ -59,7 +59,8 @@ Sufijo `Date.now().toString(36)` + secuencia por proceso (evita colisión en el 
 | Badge transversal | MembershipsTable, CifrasDelTerritorio, admin → Badge local |
 | SegmentedFilter a11y | Anillo focus restaurado |
 
-**En curso (worker):** PageHeader en resto de `/admin/*` y fichas `[id]` de proyecto/desafío/organización.
+| Admin (hub, dashboard, users, memberships, orgs, seguridad, indicadores) | `PageHeader` |
+| Fichas proyecto / desafío / organización | `PageHeader` |
 
 ## 6. Cobertura e2e
 
