@@ -440,6 +440,31 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
     const diasM12 =
       casosM12 === 0 || m12?.dias == null ? null : Math.round(n(m12.dias) * 10) / 10;
 
+    // Prácticas (M07) — conteos del propio tenant. RLS ya filtró filas ajenas.
+    // Stock (en curso / borradores) no usa ventana mensual a propósito: el
+    // dueño pide ver pendientes operativos, no una tasa mensual firmada.
+    const pracRow = rows(
+      await t.query(
+        `SELECT
+           (SELECT count(*)::int FROM internship_opportunity
+             WHERE status = 'publicada'
+               AND created_at >= $1 AND created_at <= $2) AS publicadas_mes,
+           (SELECT count(*)::int FROM internship_assignment
+             WHERE status = 'en_curso') AS en_curso,
+           (SELECT count(*)::int FROM internship_report
+             WHERE status = 'borrador') AS informes_borrador,
+           (SELECT count(*)::int FROM internship_opportunity
+             WHERE status = 'publicada'
+               AND subject_type IN ('challenge', 'project')
+               AND subject_id IS NOT NULL) AS ancladas`,
+        [desde, hasta],
+      ),
+    )[0];
+    const pracPublicadas = n(pracRow?.publicadas_mes);
+    const pracEnCurso = n(pracRow?.en_curso);
+    const pracInformesBorrador = n(pracRow?.informes_borrador);
+    const pracAncladas = n(pracRow?.ancladas);
+
     // Agregación territorial con small-N (P-16, data/privacidad.md §3): k y la
     // regla de agrupación salen de common/small-n.ts.
     //
@@ -622,6 +647,65 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         nCelda: casosM12,
         bajoUmbral: casosM12 < k,
         predicado: "mediana en días de reviewed_at − último ChallengeSubmitted, desafíos admitidos en el mes",
+      },
+      // Prácticas (M07) — conteos del propio tenant bajo RLS. PROPUESTA: no
+      // están en data/metricas.md ni firmados (P-03). Códigos PRAC-* para no
+      // chocar con M-07 (uso de IA sobre necesidades). Sin desglose inter-org.
+      {
+        ...base,
+        id: "PRAC-01",
+        numerador: pracPublicadas,
+        denominador: null,
+        denominadorExplicito: "conteo",
+        exclusiones:
+          "Sólo oportunidades en estado publicada visibles al contexto (RLS). " +
+          "No incluye borradores. Ventana: creadas en el mes.",
+        fuente: "internship_opportunity",
+        nCelda: pracPublicadas,
+        bajoUmbral: pracPublicadas < k,
+        predicado:
+          "internship_opportunity.status=publicada y created_at en el mes (propuesta M07)",
+      },
+      {
+        ...base,
+        id: "PRAC-02",
+        numerador: pracEnCurso,
+        denominador: null,
+        denominadorExplicito: "conteo",
+        exclusiones: "Asignaciones en_curso visibles al contexto. Sin ventana mensual: stock actual.",
+        fuente: "internship_assignment",
+        nCelda: pracEnCurso,
+        bajoUmbral: pracEnCurso < k,
+        predicado: "internship_assignment.status=en_curso (stock; propuesta M07)",
+      },
+      {
+        ...base,
+        id: "PRAC-03",
+        numerador: pracInformesBorrador,
+        denominador: null,
+        denominadorExplicito: "conteo",
+        exclusiones:
+          "Informes en borrador del propio tenant (author_organization_id vía RLS). " +
+          "Un borrador ajeno firmado no cuenta aquí.",
+        fuente: "internship_report",
+        nCelda: pracInformesBorrador,
+        bajoUmbral: pracInformesBorrador < k,
+        predicado: "internship_report.status=borrador (stock; propuesta M07)",
+      },
+      {
+        ...base,
+        id: "PRAC-04",
+        numerador: pracAncladas,
+        denominador: null,
+        denominadorExplicito: "conteo",
+        exclusiones:
+          "Oportunidades publicadas con subject_type challenge|project. " +
+          "No cuenta proyectos nacidos de una práctica (eso pide esquema analytics / decisión).",
+        fuente: "internship_opportunity.subject_type",
+        nCelda: pracAncladas,
+        bajoUmbral: pracAncladas < k,
+        predicado:
+          "oportunidades publicadas ancladas a desafío o proyecto (puente VS-01; propuesta M07)",
       },
     ];
 

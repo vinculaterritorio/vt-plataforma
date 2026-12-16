@@ -104,6 +104,9 @@ describe("dónde lleva cada resultado", () => {
   it("con ficha lleva a la ficha; sin ficha, a la lista, y se nota", () => {
     expect(enlaceDe("need", "abc")).toBe("/needs/abc");
     expect(enlaceDe("agreement", "abc")).toBe("/agreements");
+    expect(enlaceDe("internship_opportunity", "abc")).toBe(
+      "/internships?oportunidad=abc",
+    );
   });
 
   it("un tipo que no existe no inventa una ruta", () => {

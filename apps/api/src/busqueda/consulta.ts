@@ -100,6 +100,11 @@ export const NOMBRE_DEL_TIPO: Record<string, string> = {
 export const enlaceDe = (tipo: string, id: string): string | null => {
   const d = RUTA_DEL_TIPO[tipo];
   if (!d) return null;
+  // La lista de prácticas no tiene ficha por id: el buscador aterriza en la
+  // fila con `?oportunidad=` para que la pantalla la expanda (M07 UX).
+  if (tipo === "internship_opportunity") {
+    return `${d.ruta}?oportunidad=${encodeURIComponent(id)}`;
+  }
   return d.ficha ? `${d.ruta}/${id}` : d.ruta;
 };
 

@@ -72,6 +72,10 @@ const TITLES: Record<string, string> = {
   "M-07": "Uso de la asistencia de IA (% de las necesidades creadas)",
   "M-08": "Disposición de sugerencias de IA (% de las emitidas)",
   "M-12": "Días (mediana) de espera de revisión de admisibilidad",
+  "PRAC-01": "Oportunidades de práctica publicadas (mes)",
+  "PRAC-02": "Prácticas en curso",
+  "PRAC-03": "Informes de práctica en borrador",
+  "PRAC-04": "Prácticas ancladas a un desafío o proyecto",
 };
 
 export function indicatorTitle(id: string): string {
@@ -88,6 +92,10 @@ export function indicatorExplanation(id: string): string {
     'M-07': 'Porcentaje de necesidades creadas este mes que recibieron asistencia de IA este mismo mes. Cada necesidad cuenta una vez; los intentos sin respuesta no cuentan.',
     'M-08': 'Porcentaje de sugerencias emitidas este mes con una decisión registrada: aplicada, aplicada con cambios o descartada. Cada sugerencia cuenta según su última decisión. Las emisiones anteriores al inicio del registro no se incluyen.',
     'M-12': 'Mediana de la espera desde el último envío a revisión hasta la admisión, para los desafíos admitidos este mes. Se excluyen los casos sin un envío registrado.',
+    'PRAC-01': 'Oportunidades de práctica o tesis publicadas este mes, visibles para tu organización. Propuesta (M07); no está firmada en el diccionario.',
+    'PRAC-02': 'Asignaciones de práctica en curso ahora. Es un stock, no una tasa del mes. Propuesta (M07).',
+    'PRAC-03': 'Informes de práctica aún en borrador (pendientes de firma). Stock del propio tenant. Propuesta (M07).',
+    'PRAC-04': 'Oportunidades publicadas ancladas a un desafío o a un proyecto (puente con VS-01). Propuesta (M07).',
   };
   return textos[id] ?? 'No hay una descripción de este cálculo. Consulta su definición antes de interpretar la cifra.';
 }

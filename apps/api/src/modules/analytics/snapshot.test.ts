@@ -262,6 +262,7 @@ describe("C-17 M-07: uso de la asistencia de IA (PROPUESTA, #315)", () => {
     const r = await snapshotOperacional(conM07({ creadas: 0, asistidas: 0, eventos: 0 }), ctx);
     expect(r.indicators.map((i) => i.id)).toEqual([
       "M-03", "M-04", "M-05", "M-06", "M-07", "M-08", "M-12",
+      "PRAC-01", "PRAC-02", "PRAC-03", "PRAC-04",
     ]);
     expect(r.umbralSmallN).toBe(5);
   });
