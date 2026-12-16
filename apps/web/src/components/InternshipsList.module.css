@@ -133,8 +133,9 @@
   text-underline-offset: 2px;
 }
 
-.enlaceAncla:hover {
-  color: var(--vt-sem-text-link-hover, var(--vt-sem-text-link));
+.enlaceAncla:hover,
+.enlaceAncla:focus-visible {
+  text-decoration-thickness: 2px;
 }
 
 .accionesCelda {
@@ -218,6 +219,18 @@
   font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
   line-height: 1.5;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  margin: 0 0 var(--vt-space-md);
+}
+
+.filtro {
+  margin: 0 0 var(--vt-space-md);
+  max-width: 28rem;
 }
 
 /* —— Editor de informe —— */

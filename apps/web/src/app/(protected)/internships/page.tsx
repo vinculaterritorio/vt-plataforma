@@ -41,6 +41,12 @@ function InternshipsPageInner() {
     return null;
   }, [search]);
 
+  const oportunidadDestacada = useMemo(() => {
+    const id = search.get('oportunidad');
+    if (id && /^[0-9a-f-]{36}$/i.test(id)) return id;
+    return null;
+  }, [search]);
+
   // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
   // poner `loading` en true con la sesión ya presente, y tapar entonces
   // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
@@ -71,9 +77,13 @@ function InternshipsPageInner() {
       <PageHeader
         organizacion={org.organizationName}
         titulo="Prácticas y tesis"
-        bajada="Las oportunidades del ecosistema, la oferta universitaria (carreras y cupos) y, si eres universidad, las estudiantes inscritas con consentimiento. Publicar exige un plazo. Postular es un acto de la universidad a nombre de su estudiante."
+        bajada="Publica y sigue oportunidades de práctica o tesis, revisa postulaciones y completa los informes. Si eres universidad, también administras carreras, cupos, estudiantes con consentimiento y las plantillas de evaluación."
       />
-      <InternshipsList organizationId={org.organizationId} anclaInicial={anclaInicial} />
+      <InternshipsList
+        organizationId={org.organizationId}
+        anclaInicial={anclaInicial}
+        oportunidadDestacada={oportunidadDestacada}
+      />
     </div>
   );
 }

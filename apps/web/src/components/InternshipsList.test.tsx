@@ -47,6 +47,23 @@ vi.mock("@/services/internships", () => ({
   createSupply: vi.fn(),
   publishSupply: vi.fn(),
   setOpportunityPrograms: vi.fn(),
+  listStudents: vi.fn(async () => []),
+  createStudent: vi.fn(),
+  withdrawStudent: vi.fn(),
+  listTemplates: vi.fn(async () => []),
+  listReports: vi.fn(async () => []),
+  receiveReport: vi.fn(),
+  proposeCollaborativeProject: vi.fn(),
+  listTemplateCriteria: vi.fn(async () => []),
+  updateTemplate: vi.fn(),
+  listReportScores: vi.fn(async () => []),
+  draftReportWithAi: vi.fn(),
+  createReport: vi.fn(),
+  updateReport: vi.fn(),
+  signReport: vi.fn(),
+  createTemplate: vi.fn(),
+  publishTemplate: vi.fn(),
+  newTemplateVersion: vi.fn(),
   MENSAJE_POSTULACION_CERRADA:
     "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
     "práctica, contacta directamente a la organización que la publica.",
@@ -54,6 +71,7 @@ vi.mock("@/services/internships", () => ({
 
 vi.mock("@/services/challenges", () => ({
   listChallenges: vi.fn().mockResolvedValue([]),
+  listInvitedChallenges: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("@/services/projects", () => ({

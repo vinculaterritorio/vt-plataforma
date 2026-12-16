@@ -376,7 +376,9 @@ export function InternshipReportEditor({
             >
               <Input
                 id={`informe-crit-${assignment.id}-${c.code}`}
-                label={`${c.label}${c.weight ? ` (peso ${c.weight})` : ''}`}
+                label={`${c.label}${c.weight ? ` (peso ${c.weight})` : ''}${
+                  c.descriptor ? ` — ${c.descriptor}` : ''
+                }`}
                 type="number"
                 size="compact"
                 step="0.1"
@@ -386,7 +388,6 @@ export function InternshipReportEditor({
                 onChange={(e) =>
                   setScores((prev) => ({ ...prev, [c.id]: e.target.value }))
                 }
-                helperText={c.descriptor ?? undefined}
               />
             </div>
           ))}
