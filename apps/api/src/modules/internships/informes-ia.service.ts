@@ -20,12 +20,47 @@ const noEncontrado = (q: string): never => {
   throw new DomainError(ErrorCodes.NOT_FOUND, `${q} no existe o no está disponible.`);
 };
 
-/** Quita posibles nombres propios gruesos y deja sólo el texto operativo. */
-export const sinIdentidades = (texto: string): string =>
-  texto
-    .replace(/\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)+/g, "[persona]")
-    .replace(/\b(UnACh|UBB|Agr[ií]cola|Universidad|Empresa)\b/gi, "[organización]")
+/**
+ * Quita posibles nombres propios gruesos y deja sólo el texto operativo.
+ * Sin cuantificadores anidados (security/detect-unsafe-regex).
+ */
+const esPalabraPropia = (t: string): boolean =>
+  /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,40}$/.test(t);
+
+export const sinIdentidades = (texto: string): string => {
+  const tokens = texto.split(/(\s+)/);
+  const out: string[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i] ?? "";
+    if (!esPalabraPropia(t)) {
+      out.push(t);
+      i += 1;
+      continue;
+    }
+    // Secuencia de 2+ palabras capitalizadas → [persona]
+    let j = i + 1;
+    let propias = 1;
+    while (j < tokens.length) {
+      const sep = tokens[j] ?? "";
+      const next = tokens[j + 1] ?? "";
+      if (!/^\s+$/.test(sep) || !esPalabraPropia(next)) break;
+      propias += 1;
+      j += 2;
+    }
+    if (propias >= 2) {
+      out.push("[persona]");
+      i = j;
+    } else {
+      out.push(t);
+      i += 1;
+    }
+  }
+  return out
+    .join("")
+    .replace(/\b(UnACh|UBB|Agricola|Agrícola|Universidad|Empresa)\b/gi, "[organización]")
     .trim();
+};
 
 /** Última descripción enviada al modelo (sólo suites: VT_ARNES_DE_PRUEBAS). */
 let ultimoContextoAlModelo: string | null = null;
