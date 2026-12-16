@@ -23,7 +23,7 @@ Tras **#473**, **D13 (0128)**, **B1 (0129–0130)** y **B2 (0131–0132)** en `m
 | `pnpm docs:check` | REVIEWABLE · **api_fuera_de_openapi=0** · Fallos duros 0 |
 | HTTP `practicas-informes-b3-http.test.ts` | **3/3 passed** (cobertura real, no smoke; medido en punta B5 `eed03bc3`) |
 | OpenAPI | paths templates/reports + schemas |
-| e2e navegador + capturas | pendiente de corrida en esta vuelta (worker e2e) |
+| e2e navegador + capturas | **2/2 passed** · capturas `b3-*` (medido `eb5e6795`) |
 | `pnpm gate` (punta B5) | pendiente de esta vuelta |
 
 ## Criterios B3

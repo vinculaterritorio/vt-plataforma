@@ -1,6 +1,6 @@
 # M07 — Recorrido funcional (Etapa 1 + B3/B4/B5)
 
-**Rama e2e:** `cursor/m07-oleada-b5-e2e-tmp-6511` (cherry-pick → B5)  
+**Rama:** `cursor/m07-oleada-b5-puente-6511` (`eb5e6795`)  
 **e2e:** `pnpm e2e apps/web/e2e/m07-recorrido-funcional.spec.ts` → **2/2 passed** (rebuild limpio)  
 **Capturas:** `capturas/*.png` (ciclo `01`–`14`, oleada `b3-*` / `b4-*` / `b5-*`)
 
@@ -30,4 +30,4 @@
 | PATCH desde page.evaluate (Cookie) | **corregido** | cabecera Cookie prohibida en browser → `api()` en Node |
 | await en setInformes (Next) | **corregido** | cherry-pick `a2b2587a` |
 
-D13 integrado · B3/B4/B5 HTTP en verde en B5 (`eed03bc3`).
+D13 integrado · B3/B4/B5 HTTP **9/9** (`eed03bc3`) · e2e **2/2** (`eb5e6795`) · `pnpm gate` en medición.

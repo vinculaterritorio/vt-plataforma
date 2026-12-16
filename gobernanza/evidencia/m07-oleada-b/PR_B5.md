@@ -21,7 +21,7 @@ Tras **#473**, **D13 (0128)**, **B1–B4** en `main`, entonces B5 (**0136**).
 | Suite SQL `m07-puente-invitada-aislamiento.sql` | **4 PASA, 0 FALLA** |
 | HTTP `practicas-puente-b5-http.test.ts` | **3/3 passed** (D24-a/b + matriz D25; medido en punta B5 `eed03bc3`) |
 | `pnpm docs:check` | **api_fuera_de_openapi=0** (medir al empujar) |
-| e2e navegador + capturas + recorrido ampliado | pendiente de corrida en esta vuelta (worker e2e) |
+| e2e navegador + capturas + recorrido ampliado | **2/2 passed** · capturas `b5-*` + ciclo 01–14 (medido `eb5e6795`) |
 | `pnpm gate` (punta B5) | pendiente de esta vuelta |
 
 ## Criterios B5

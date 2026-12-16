@@ -24,7 +24,7 @@ Tras **#473**, **D13 (0128)**, **B1–B3** en `main`, entonces B4 (**0135**).
 | HTTP `practicas-ia-b4-http.test.ts` | **3/3 passed** (mock + sin nombres + 503; medido en punta B5 `eed03bc3`) |
 | `pnpm docs:check` | **api_fuera_de_openapi=0** |
 | OpenAPI | path `draft-with-ai` + aviso HITL |
-| e2e navegador + capturas | pendiente de corrida en esta vuelta (worker e2e) |
+| e2e navegador + capturas | **2/2 passed** · capturas `b4-*` (medido `eb5e6795`) |
 | `pnpm gate` (punta B5) | pendiente de esta vuelta |
 
 ## Criterios B4 (D23)
