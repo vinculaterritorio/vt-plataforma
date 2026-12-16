@@ -1,6 +1,6 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "2026-12-15 · M07 Oleada A PR #473: D13 causa raíz (participa→201 bloqueado por RLS; servicio/semilla OK). HTTP 9/9, e2e M07 4/4. Sin migración/RLS/merge/despliegue. Checklist pendientes_arranque_2026_11_02 del dueño sigue vigente.",
+ "actualizado": "2026-12-16 · M07 orden completo en prod (L-262): #477–#480 cerradas; migraciones 0137–0141; API 76ccbebd. Membresía UnACh del dueño corregida a gestor_institucional (L-263). Fuera de alcance: paywall, NNA, rol estudiante genérico, ampliar D25.",
  "pendientes_arranque_2026_11_02": {
   "instruccion": "PRÓXIMA APERTURA (lunes 2026-11-02): lo PRIMERO es presentar al dueño este checklist completo y pedirle que decida por dónde empezar. Nada de esto se trabaja sin su luz verde; WIP=1. Todo está medido: cierres en gobernanza/LEDGER.md (L-249 a L-255) y actas del concilio del 15-10.",
   "cierres_rapidos": [
@@ -28,14 +28,14 @@
   ]
  },
  "previo_2026-10-30": "2026-10-30 noche (L-252 · PRODUCCIÓN ACTUALIZADA por orden expresa del dueño: migraciones 0099–0127 aplicadas (114/114, conteos intactos) y API desplegada c7381213; las 6 rutas rotas se sirven, 57/57; el 404 de /regional-observation/indicators es ahora 401 con sesión inválida. Respaldo en ~/.vinculaterritorio/respaldos/ sha256 25bad83d. Quedan 2 rojos ajenos: #335 sin '## Evidencia' y el chequeo Vercel del vigía)",
- "rama": "cursor/m07-oleada-a-a6f0",
- "sha": "fd7511e5",
- "pr": "https://github.com/vinculaterritorio/vt-plataforma/pull/473",
- "modulo_en_curso": "M07 Oleada A (Prácticas y tesis). Rama cursor/m07-oleada-a-a6f0. D7 UI-only, D13 ancla, D11 sin bandeja, D1 apply 403. Sin migraciones. WIP=1 esta pieza. NO mergear a main sin orden (despliegue Vercel).",
- "fase_actual": "Oleada A: D13 participa→201 requiere migración RLS (documentado L-257 / D13-CAUSA-RAIZ). HTTP 9/9, e2e M07 4/4. Gate con 2 rojos preexistentes (autor+audit). Siguiente: revisión humana del PR #473; NO mergear.",
- "wip": 1,
+ "rama": "main",
+ "sha": "76ccbebd",
+ "pr": null,
+ "modulo_en_curso": "M07 prácticas: oleada orden completo cerrada en prod (#477 políticas, #478 marco, #479 Modo C, #480 Modo A, horas/trayectoria). WIP libre.",
+ "fase_actual": "Producción en 76ccbebd; 128 migraciones (hasta 0141). Humo C/A y políticas medidos. Siguiente producto (fuera de alcance de la oleada): paywall empresas, NNA, o UX de marcos; o retomar checklist pendientes_arranque si el dueño lo pide.",
+ "wip": 0,
  "bounded_loop_max": 3,
- "estado_fase": "Producción ACTUALIZADA el 30-10 noche (L-252, orden expresa del dueño): migraciones 0099–0127 aplicadas como vt_migrator con ensayo previo en copia fiel (contenedor desechable con el grafo de roles de producción), corrección de una deriva de roles (REVOKE vt_app_runtime FROM vt_migrator, exigido por el chequeo de la 0113), API desplegada con commit horneado (c7381213, deployment 41e28ad7) y vigía verde en api=main y 57/57 rutas. Respaldo pre-migración conservado (~/.vinculaterritorio/respaldos/, sha256 25bad83d, 243 tablas). #467 medida con proveedor real y abierta (L-251); #469 espera verificación del dueño; #358 cerrada. Abiertas: #469, #467, #466, #464.",
+ "estado_fase": "2026-12-16: M07 orden completo en producción (L-262). API 76ccbebd; migraciones hasta 0141; issues #477–#480 y #481/#476 cerradas. Dueño con gestor_institucional activo en UnACh (L-263). Checklist pendientes_arranque_2026_11_02 sigue como referencia histórica (no bloquea M07).",
  "fuentes": [
   "gobernanza/LEDGER.md",
   "gobernanza/PLAN_SPRINTS_2026-10.md",
