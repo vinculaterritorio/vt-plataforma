@@ -184,7 +184,8 @@ test.describe("funciones · canal territorial", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // —— Admitir ——
-    const filaAdmitir = page.getByRole("row", { name: new RegExp(tituloAdmitir, "i") });
+    // hasText con string = subcadena (sin new RegExp dinámico; tipado Playwright).
+    const filaAdmitir = page.getByRole("row").filter({ hasText: tituloAdmitir });
     await expect(filaAdmitir).toBeVisible({ timeout: 15_000 });
     // La fila no es clicable: abre el título o el botón de la última celda.
     await filaAdmitir.getByRole("button").first().click();
@@ -196,7 +197,7 @@ test.describe("funciones · canal territorial", () => {
     expect(estadoEnBase(idAdmitir)).toBe("structured");
 
     // —— Archivar ——
-    const filaArchivar = page.getByRole("row", { name: new RegExp(tituloArchivar, "i") });
+    const filaArchivar = page.getByRole("row").filter({ hasText: tituloArchivar });
     await expect(filaArchivar).toBeVisible({ timeout: 15_000 });
     await filaArchivar.getByRole("button").first().click();
     await page.getByRole("button", { name: /^Archivar$/ }).click();
@@ -387,9 +388,8 @@ test.describe("funciones · admin con platform_admin", () => {
     await expect(dialogo).toBeVisible({ timeout: 10_000 });
     await expect(dialogo).not.toContainText(/\bM-0\d\b/);
     await dialogo.getByRole("button", { name: "Sí, firmar la fórmula" }).click();
-    await expect(page.getByRole("status")).toContainText(new RegExp(`Firmada:.*${nombre}`), {
-      timeout: 15_000,
-    });
+    await expect(page.getByRole("status")).toContainText("Firmada:", { timeout: 15_000 });
+    await expect(page.getByRole("status")).toContainText(nombre, { timeout: 15_000 });
     await expect(tarjeta).toContainText(/Firmada/i);
     expect(valor(`SELECT status FROM indicator_definition WHERE code = ${lit(code)}`)).toBe(
       "firmada",
