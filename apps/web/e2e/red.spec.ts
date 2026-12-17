@@ -238,7 +238,7 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
   });
 
   test("universidad no pide by-region (cero 403 en red)", async ({ page }) => {
-    const byRegion = [];
+    const byRegion: string[] = [];
     page.on("request", (r) => {
       if (/\/api\/v1\/network\/by-region(?:\?|$)/.test(r.url())) byRegion.push(r.url());
     });
