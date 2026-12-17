@@ -3,13 +3,16 @@
   "caminos": [
     {
       "id": "SIM-01",
-      "que": "Adaptador simulado de IA: devuelve sugerencias de texto fijo con la forma de las de un modelo",
+      "que": "Adaptador simulado de IA: devuelve sugerencias de texto fijo con la forma de las de un modelo (incluye prosa de borrador de informe M07)",
       "alcanzableEnProduccion": "no",
       "decision": "restringido",
-      "porQue": "Sólo lo instancia `ai.registry` y sólo si `adaptadorDePruebasPermitido()`: NODE_ENV=test (vitest) o VT_ARNES_DE_PRUEBAS=true (Playwright), y nunca con NODE_ENV=production (#292). Fuera de las suites, pedir el proveedor `mock` —por la variable o por la fila de `ai_agent`— es un error de configuración y la respuesta es 503 «asistencia no disponible», no texto fijo. `pnpm smoke:ia` falla si el catálogo resuelve el simulado. Retirado en #297: `modules/ai/index.ts` ya no lo reexporta. Lo que este control NO ve es la fila `provider = 'mock'` en la base; de eso responde el registro en ejecución.",
+      "porQue": "Sólo lo instancia `ai.registry` y sólo si `adaptadorDePruebasPermitido()`: NODE_ENV=test (vitest) o VT_ARNES_DE_PRUEBAS=true (Playwright), y nunca con NODE_ENV=production (#292). `borrador-informe-mock.ts` lo importa sólo el adaptador simulado: genera prosa de AI-06 en el arnés, no en producción. Fuera de las suites, pedir el proveedor `mock` —por la variable o por la fila de `ai_agent`— es un error de configuración y la respuesta es 503 «asistencia no disponible», no texto fijo. `pnpm smoke:ia` falla si el catálogo resuelve el simulado. Retirado en #297: `modules/ai/index.ts` ya no lo reexporta. Lo que este control NO ve es la fila `provider = 'mock'` en la base; de eso responde el registro en ejecución.",
       "ficheros": {
         "apps/api/src/modules/ai/mock.adapter.ts": {
-          "marcas": { "fichero-simulado": 1, "termino-simulado": 2 }
+          "marcas": { "fichero-simulado": 1, "importa-simulado": 1, "termino-simulado": 2 }
+        },
+        "apps/api/src/modules/ai/borrador-informe-mock.ts": {
+          "marcas": { "fichero-simulado": 1 }
         },
         "apps/api/src/modules/ai/ai.registry.ts": {
           "marcas": { "importa-simulado": 1, "termino-simulado": 5, "interruptor": 1 },

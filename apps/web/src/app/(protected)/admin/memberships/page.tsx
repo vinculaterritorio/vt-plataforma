@@ -34,6 +34,7 @@ import {
 import { MembershipsTable } from '@/components/memberships/MembershipsTable';
 import { AddMembershipModal } from '@/components/memberships/AddMembershipModal';
 import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal';
+import { PageHeader } from '@/components/PageHeader';
 import styles from '../page.module.css';
 import pageStyles from './page.module.css';
 import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
@@ -193,8 +194,7 @@ export default function AdminMembershipsPage() {
   if (!session) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Sesión requerida</h1>
-        <p className={styles.subtitle}>No se pudo iniciar sesión.</p>
+        <PageHeader titulo="Sesión requerida" bajada="No se pudo iniciar sesión." />
       </div>
     );
   }
@@ -202,11 +202,10 @@ export default function AdminMembershipsPage() {
   if (!org) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Administración de membresías</h1>
-        <p className={styles.subtitle}>
-          Elige un contexto con el botón «Elegir contexto» de la barra superior
-          para ver las membresías de esa organización.
-        </p>
+        <PageHeader
+          titulo="Administración de membresías"
+          bajada="Elige un contexto con el botón «Elegir contexto» de la barra superior para ver las membresías de esa organización."
+        />
       </div>
     );
   }
@@ -218,7 +217,6 @@ export default function AdminMembershipsPage() {
   if (!canView) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Acceso denegado</h1>
         {/*
          * Los roles se nombran en castellano con `getRoleLabel`, que es el único
          * mapa permitido (T-02).
@@ -227,12 +225,17 @@ export default function AdminMembershipsPage() {
          * membresías es de gestor institucional o gestor regional o…»— se leía
          * que un gestor administra, y desde L-196 no lo hace ninguno.
          */}
-        <p className={styles.subtitle}>
-          Ver las membresías es de{' '}
-          {ROLES_QUE_VEN_MEMBRESIAS.map(getRoleLabel).join(' o ')}; administrarlas,
-          sólo de la administración de la plataforma. Tu rol en{' '}
-          {org.organizationName} es {getRoleLabel(org.role || '')}.
-        </p>
+        <PageHeader
+          titulo="Acceso denegado"
+          bajada={
+            <>
+              Ver las membresías es de{' '}
+              {ROLES_QUE_VEN_MEMBRESIAS.map(getRoleLabel).join(' o ')}; administrarlas,
+              sólo de la administración de la plataforma. Tu rol en{' '}
+              {org.organizationName} es {getRoleLabel(org.role || '')}.
+            </>
+          }
+        />
         <OtroContextoLoPermite
           rolesQuePermiten={ROLES_QUE_VEN_MEMBRESIAS}
           accion="ver membresías"
@@ -243,11 +246,11 @@ export default function AdminMembershipsPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{org.organizationName} · Membresías</p>
-        <h1 className={styles.title}>Administración de membresías</h1>
-        <p className={pageStyles.subtitle}>
-          {canManage
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Administración de membresías"
+        bajada={
+          canManage
             ? `${
                 rolesQueSePuedenDar(org.organizationKind).length > 0
                   ? `Da el rol que corresponde a ${org.organizationName} (${rolesQueSePuedenDar(org.organizationKind)
@@ -255,9 +258,9 @@ export default function AdminMembershipsPage() {
                       .join(', ')})`
                   : 'Da membresías'
               } y revoca o reactiva membresías de ${conPunto(org.organizationName)} La tabla lista las activas y las revocadas; cada fila dice su estado. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. No puedes revocar la membresía con la que estás trabajando ahora.`
-            : `Las membresías de ${conPunto(org.organizationName)} las administra la plataforma. Para dar, cambiar o revocar una membresía, pídeselo a la administración de VinculaTerritorio. La tabla lista las personas que integran la organización y su estado actual en sólo lectura.`}
-        </p>
-      </div>
+            : `Las membresías de ${conPunto(org.organizationName)} las administra la plataforma. Para dar, cambiar o revocar una membresía, pídeselo a la administración de VinculaTerritorio. La tabla lista las personas que integran la organización y su estado actual en sólo lectura.`
+        }
+      />
 
       {/*
         * Un contenedor SIEMPRE presente, con `tabIndex={-1}`, al que se lleva

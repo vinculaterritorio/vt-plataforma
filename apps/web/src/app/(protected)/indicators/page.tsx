@@ -19,6 +19,8 @@ import {
 import { conPunto } from '@/services/labels';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { PageHeader } from '@/components/PageHeader';
+import { EmptyState } from '@vt/ui';
 import styles from '../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../needs/[id]/page.module.css';
@@ -67,26 +69,27 @@ export default function IndicatorsPage() {
   if (!org) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Cifras de operación</h1>
-        <p className={styles.subtitle}>
-          Elige un contexto. Los números son de esa organización, no del
-          ecosistema.
-        </p>
+        <PageHeader
+          titulo="Cifras de operación"
+          bajada="Elige un contexto. Los números son de esa organización, no del ecosistema."
+        />
       </div>
     );
   }
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Cifras de operación`}</p>
-        <h1 className={styles.title}>Cifras de operación</h1>
-        <p className={formStyles.caption}>
-          Cifras de la organización seleccionada, actualizadas al consultarlas.
-          {data?.propuesta ? ' Las fórmulas son propuestas pendientes de aprobación.' : ''}
-          {' '}Describen actividad; no permiten atribuir resultados a la plataforma.
-        </p>
-      </div>
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Cifras de operación"
+        bajada={
+          <>
+            Cifras de la organización seleccionada, actualizadas al consultarlas.
+            {data?.propuesta ? ' Las fórmulas son propuestas pendientes de aprobación.' : ''}
+            {' '}Describen actividad; no permiten atribuir resultados a la plataforma.
+          </>
+        }
+      />
 
       {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
       {loading ? (
@@ -98,12 +101,14 @@ export default function IndicatorsPage() {
           onReintentar={() => setIntento((n) => n + 1)}
         />
       ) : filas.length === 0 ? (
-        <p className={formStyles.caption}>
-          Todavía no hay cifras de operación para {conPunto(org.organizationName)}
-        </p>
+        <EmptyState
+          headingLevel={2}
+          title="Todavía no hay cifras de operación"
+          description={`No hay datos para ${conPunto(org.organizationName)}`}
+        />
       ) : (
         <div className={listStyles.list}>
-          <table className={listStyles.table}>
+          <table className={listStyles.table} aria-label="Cifras de operación">
             <thead>
               <tr>
                 <th scope="col">Indicador</th>
@@ -113,20 +118,13 @@ export default function IndicatorsPage() {
               </tr>
             </thead>
             <tbody>
-              {/* Se descarta la reescritura de celdas del remoto, que para las filas
-                  con `propuesta` pintaba '—' en "n de celda" y 'N/D (propuesta)' en
-                  "Valor". No es un riesgo, es rojo seguro: en snapshot.service.ts el
-                  objeto `base` lleva `propuesta: true as const` (linea 58) y se hace
-                  `...base` en los cinco indicadores (143,154,165,175,186), asi que
-                  TODAS las filas son propuesta. m10-indicadores.spec.ts:59 exige
-                  toHaveText(String(ind.nCelda)). Traia ademas color '#666' y
-                  opacity 0.6 en estilo inline, que ni check-contrast.mjs ni el axe
-                  de /indicators (tope: 0) saben mirar. */}
+              {/* Sin códigos internos (M-03…) en UI: sólo el título en castellano.
+                  m10-indicadores.spec.ts exige el nCelda visible. */}
               {filas.map((row) => (
                 <tr key={row.id}>
                   <td data-label="Indicador">
-                    {row.id} · {indicatorTitle(row.id)}
-                    {row.propuesta ? ' · Propuesta' : ''}
+                    {indicatorTitle(row.id)}
+                    {row.propuesta ? ' (propuesta)' : ''}
                   </td>
                   <td data-label="Valor">{formatIndicatorValue(row)}</td>
                   <td data-label="Casos considerados">{row.nCelda}</td>

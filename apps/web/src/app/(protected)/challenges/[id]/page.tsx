@@ -65,6 +65,7 @@ import { ChallengeMatching } from '@/components/ChallengeMatching';
 import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
+import { PageHeader } from '@/components/PageHeader';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { SubjectInternships } from '@/components/SubjectInternships';
 import { challengeStatusLabel, quienVeElDesafio, visibilityLabel, conPunto } from '@/services/labels';
@@ -619,7 +620,10 @@ export default function ChallengeDetailPage() {
         <p className={styles.breadcrumb}>
           <Link href="/challenges">Desafíos</Link>
         </p>
-        <h1 className={styles.title}>Desafío no disponible</h1>
+        <PageHeader
+          organizacion={org?.organizationName}
+          titulo="Desafío no disponible"
+        />
         <div className={styles.error} role="alert">
           {error ?? 'El desafío no existe o no está disponible.'}
         </div>
@@ -702,54 +706,66 @@ export default function ChallengeDetailPage() {
 
   return (
     <div className={styles.page}>
-      <p className={styles.breadcrumb}>
-        {ajeno ? `Presentado por ${presentadoPor}` : orgName} · Desafío{' '}
-        {challengeStatusLabel(row.status).toLowerCase()}
-      </p>
-      <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
-      {invitada ? (
-        /* 0089. Por qué se ve y qué se puede hacer: leer y responder, nada más. */
-        <p className={ficha.caption}>
-          <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} invitó a{' '}
-          {orgName} a colaborar en este desafío. Puedes leer su título, su objetivo
-          y su alcance, y responder la invitación. Las demás organizaciones
-          candidatas y el historial del desafío son de {conPunto(presentadoPor)}
-        </p>
-      ) : ajeno ? (
-        /* Quién lo ve y por qué, dicho en la ficha: lo lees porque te lo
-           enviaron a revisar, y sólo para eso. */
-        <p className={ficha.caption}>
-          {/* #352. Con el matching a su cargo, «sólo lectura» a secas
-              contradiría la herramienta de más abajo: lo que no se edita es
-              el contenido. */}
-          <strong>{gestionaMatching ? 'Contenido de sólo lectura.' : 'Sólo lectura.'}</strong> Lo ves porque {presentadoPor} lo envió a
-          la revisión de admisibilidad de {conPunto(orgName)}{' '}
-          {/* «Y decidir» sólo si hay algo que decidir y el servidor dijo que
-              quien mira puede (#350): a quien creó el desafío no se le promete
-              arriba lo que el ciclo le explica abajo que no es suyo. */}
-          {/* H6: y tampoco a quien lo lee ya decidido. `decide` exige las dos
-              cosas: que esté en revisión y el `true` explícito del servidor. */}
-          {decide
-            ? 'Puedes leerlo, con su necesidad de origen y sus documentos, y decidir su admisibilidad.'
-            : 'Puedes leerlo, con su necesidad de origen y sus documentos.'}
-          {/* #352. Lo dice el servidor (`matchingAccess`): no basta con ser
-              Secretaría Técnica, hace falta que el desafío esté publicado y
-              sea de su región registrada. El enlace lleva a la herramienta,
-              que a 390 px queda varias pantallas más abajo. */}
-          {gestionaMatching && (
+      <PageHeader
+        organizacion={ajeno ? `Presentado por ${presentadoPor}` : orgName}
+        titulo={row.title || 'Sin título'}
+        bajada={
+          invitada ? (
+            /* 0089. Por qué se ve y qué se puede hacer: leer y responder, nada más. */
             <>
-              {' '}Además, {orgName} gestiona su matching: busca capacidades,
-              decide la lista corta e invita, en{' '}
-              {/* H3 del CONTRA: el ancla mueve la vista, y el foco va al
-                  título de destino (sin suprimir su anillo), no se queda en
-                  <body>. */}
-              <a href="#matching-titulo" onClick={() => tituloDelMatching.current?.focus()}>
-                Quién puede ayudar
-              </a>.
+              <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} invitó a{' '}
+              {orgName} a colaborar en este desafío. Puedes leer su título, su objetivo
+              y su alcance, y responder la invitación. Las demás organizaciones
+              candidatas y el historial del desafío son de {conPunto(presentadoPor)}
             </>
-          )}
-        </p>
-      ) : (
+          ) : ajeno ? (
+            /* Quién lo ve y por qué, dicho en la ficha: lo lees porque te lo
+               enviaron a revisar, y sólo para eso. */
+            <>
+              {/* #352. Con el matching a su cargo, «sólo lectura» a secas
+                  contradiría la herramienta de más abajo: lo que no se edita es
+                  el contenido. */}
+              <strong>
+                {gestionaMatching ? 'Contenido de sólo lectura.' : 'Sólo lectura.'}
+              </strong>{' '}
+              Lo ves porque {presentadoPor} lo envió a la revisión de admisibilidad de{' '}
+              {conPunto(orgName)}{' '}
+              {/* «Y decidir» sólo si hay algo que decidir y el servidor dijo que
+                  quien mira puede (#350): a quien creó el desafío no se le promete
+                  arriba lo que el ciclo le explica abajo que no es suyo. */}
+              {/* H6: y tampoco a quien lo lee ya decidido. `decide` exige las dos
+                  cosas: que esté en revisión y el `true` explícito del servidor. */}
+              {decide
+                ? 'Puedes leerlo, con su necesidad de origen y sus documentos, y decidir su admisibilidad.'
+                : 'Puedes leerlo, con su necesidad de origen y sus documentos.'}
+              {/* #352. Lo dice el servidor (`matchingAccess`): no basta con ser
+                  Secretaría Técnica, hace falta que el desafío esté publicado y
+                  sea de su región registrada. El enlace lleva a la herramienta,
+                  que a 390 px queda varias pantallas más abajo. */}
+              {gestionaMatching && (
+                <>
+                  {' '}
+                  Además, {orgName} gestiona su matching: busca capacidades, decide
+                  la lista corta e invita, en{' '}
+                  {/* H3 del CONTRA: el ancla mueve la vista, y el foco va al
+                      título de destino (sin suprimir su anillo), no se queda en
+                      <body>. */}
+                  <a
+                    href="#matching-titulo"
+                    onClick={() => tituloDelMatching.current?.focus()}
+                  >
+                    Quién puede ayudar
+                  </a>
+                  .
+                </>
+              )}
+            </>
+          ) : (
+            <>Desafío {challengeStatusLabel(row.status).toLowerCase()}</>
+          )
+        }
+      />
+      {!invitada && !ajeno && (
         <>
           {/* Quién lo lee DE VERDAD, no el valor guardado: fuera de borrador
               también lo lee la Secretaría Técnica, antes y después de decidir.

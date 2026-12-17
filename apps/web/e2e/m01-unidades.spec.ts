@@ -81,10 +81,12 @@ test.describe.serial("M01 · la estructura de la organización", () => {
 
     await expect(page.getByRole("heading", { name: "Estructura" })).toBeVisible();
 
+    await page.getByRole("button", { name: /\+?\s*Nueva unidad/i }).click();
     await page.getByLabel("Nombre de la unidad").fill(FACULTAD);
     await page.getByRole("button", { name: "Crear unidad" }).click();
     await expect(arbol(page).getByText(FACULTAD)).toBeVisible();
 
+    await page.getByRole("button", { name: /\+?\s*Nueva unidad/i }).click();
     await page.getByLabel("Nombre de la unidad").fill(DEPTO);
     await page.getByLabel("Cuelga de").selectOption({ label: FACULTAD });
     await page.getByRole("button", { name: "Crear unidad" }).click();
@@ -147,7 +149,7 @@ test.describe.serial("M01 · la estructura de la organización", () => {
     await page.goto("/units");
 
     await expect(page.getByRole("heading", { name: "Estructura" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Crear unidad" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Nueva unidad|Crear unidad/i })).toHaveCount(0);
 
     // Esconder el botón es cortesía. El control es el guard, y se comprueba
     // saltándose la pantalla por completo.

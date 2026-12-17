@@ -12,7 +12,7 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 const ES_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const validacion = (m: string) => {
+const validacion = (m: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, m);
 };
 
@@ -185,7 +185,12 @@ export const exigirMarcoSiDirigida = async (
       [frameworkId],
     ),
   )[0];
-  if (!fila) validacion("Ese marco de prácticas no existe o no es visible.");
+  if (!fila) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "Ese marco de prácticas no existe o no es visible.",
+    );
+  }
   if (politicas.requireFrameworkForDirectedSlots && String(fila.status) !== "vigente") {
     throw new DomainError(ErrorCodes.VALIDATION_FAILED, MENSAJE_MARCO_REQUERIDO);
   }

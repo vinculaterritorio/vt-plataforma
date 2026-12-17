@@ -56,10 +56,13 @@ import { getRoleLabel } from '@/services/roles';
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
 import { getChallenge, type Challenge } from '@/services/challenges';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
+import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
 import { ProjectMeetings } from '@/components/ProjectMeetings';
 import { ProjectFunding } from '@/components/ProjectFunding';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
+import { PageHeader } from '@/components/PageHeader';
 import { avisoDelMinimo, esCorto } from '@/components/NotaDelMinimo';
 import {
   PROJECT_STATUSES,
@@ -151,6 +154,8 @@ const fechaSola = (ymd: string | null) => {
 export default function ProjectDetailPage() {
   const params = useParams() as { id: string };
   const id = params.id;
+  const { session } = useSession();
+  const org = workingOrganization(session);
 
   const [row, setRow] = useState<Project | null>(null);
   const [hitos, setHitos] = useState<Milestone[]>([]);
@@ -369,7 +374,10 @@ export default function ProjectDetailPage() {
         <p className={styles.breadcrumb}>
           <Link href="/projects">Proyectos</Link>
         </p>
-        <h1 className={styles.title}>Proyecto no encontrado</h1>
+        <PageHeader
+          organizacion={org?.organizationName}
+          titulo="Proyecto no encontrado"
+        />
         <div className={styles.error} role="alert">
           {error ?? 'No encontramos ese proyecto en tu organización activa.'}
         </div>
@@ -388,21 +396,28 @@ export default function ProjectDetailPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>
-          <Link href="/projects">Proyectos</Link> · {projectStatusLabel(row.status)}
-        </p>
-        <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
-        {row.summary && <p className={styles.text}>{row.summary}</p>}
-        {row.challengeId && (
-          <p className={styles.caption}>
-            Nace del desafío{' '}
-            <Link href={`/challenges/${row.challengeId}`}>
-              {desafio?.title ?? 'de origen'}
-            </Link>
-          </p>
-        )}
-      </div>
+      <p className={styles.breadcrumb}>
+        <Link href="/projects">Proyectos</Link>
+      </p>
+      <PageHeader
+        organizacion={org?.organizationName}
+        titulo={row.title || 'Sin título'}
+        bajada={
+          <>
+            {projectStatusLabel(row.status)}
+            {row.summary ? <> · {row.summary}</> : null}
+            {row.challengeId ? (
+              <>
+                {' '}
+                · Nace del desafío{' '}
+                <Link href={`/challenges/${row.challengeId}`}>
+                  {desafio?.title ?? 'de origen'}
+                </Link>
+              </>
+            ) : null}
+          </>
+        }
+      />
 
       {error && (
         <div className={styles.error} role="alert">

@@ -15,6 +15,7 @@ import type {
   EntradaDeEstructuracion,
   ResultadoDeEstructuracion,
 } from "./ai.port";
+import { sugerenciasBorradorInformeDesdePrompt } from "./borrador-informe-mock";
 import { deriveFromDocument } from "./structure.adapter";
 
 export class AsistenteMock implements AsistenteDeEstructuracion {
@@ -22,15 +23,20 @@ export class AsistenteMock implements AsistenteDeEstructuracion {
   readonly model = "fijo";
 
   async estructurar(entrada: EntradaDeEstructuracion): Promise<ResultadoDeEstructuracion> {
-    const suggestions = deriveFromDocument(
-      {
-        title: entrada.title,
-        description: entrada.description,
-        original_text: entrada.description,
-        territory: entrada.territory,
-      },
-      entrada.adjuntos?.length ?? 0,
-    );
+    // AI-06 (informe M07): el prompt trae «Secciones pedidas»; devolver prosa
+    // por sección, no el eco del prompt (deriveFromDocument tomaría la 1ª frase).
+    const deInforme = sugerenciasBorradorInformeDesdePrompt(entrada.description);
+    const suggestions =
+      deInforme ??
+      deriveFromDocument(
+        {
+          title: entrada.title,
+          description: entrada.description,
+          original_text: entrada.description,
+          territory: entrada.territory,
+        },
+        entrada.adjuntos?.length ?? 0,
+      );
     return {
       provider: this.provider,
       model: this.model,

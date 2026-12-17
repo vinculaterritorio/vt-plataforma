@@ -10,6 +10,7 @@
 import Link from 'next/link';
 import { useSession } from '@/contexts/SessionContext';
 import { AiUsagePanel } from '@/components/AiUsagePanel';
+import { PageHeader } from '@/components/PageHeader';
 import styles from '../needs/page.module.css';
 import formStyles from '../needs/[id]/page.module.css';
 import adminStyles from './page.module.css';
@@ -28,25 +29,20 @@ export default function PlatformAdminPage() {
   if (!session?.platformAdmin) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Plataforma</h1>
-        <p className={styles.subtitle}>
-          Esta pantalla es de quien administra la plataforma. Si necesitas ese
-          acceso, pídeselo a quien la administra.
-        </p>
+        <PageHeader
+          titulo="Plataforma"
+          bajada="Esta pantalla es de quien administra la plataforma. Si necesitas ese acceso, pídeselo a quien la administra."
+        />
       </div>
     );
   }
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Plataforma</h1>
-        <p className={formStyles.caption}>
-          Capacidad de operación del SaaS, no un cuarto rol territorial. Actuar
-          en una organización no inventa membresía. El alta de tenant no siembra
-          GORE, CORFO ni SERCOTEC. Guardar no publica.
-        </p>
-      </div>
+      <PageHeader
+        titulo="Plataforma"
+        bajada="Capacidad de operación del SaaS, no un cuarto rol territorial. Actuar en una organización no inventa membresía. El alta de tenant no siembra GORE, CORFO ni SERCOTEC. Guardar no publica."
+      />
 
       <p className={styles.subtitle}>
         <Link href="/admin/users">Ir al mantenedor de personas</Link>

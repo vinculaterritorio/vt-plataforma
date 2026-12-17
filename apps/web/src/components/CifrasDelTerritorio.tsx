@@ -37,13 +37,16 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { Eye, LogIn, MapPinned } from 'lucide-react';
-import { Badge, EmptyState, Skeleton, buttonLinkProps } from '@vt/ui';
+import { EmptyState, Skeleton, buttonLinkProps } from '@vt/ui';
+import { Badge } from './Badge';
 import {
   obtenerCifrasDelTerritorio,
   type TerritorialIndicatorCell,
   type TerritorialIndicators,
 } from '@/services/cifrasDelTerritorio';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
+import { useSession } from '@/contexts/SessionContext';
+import { puedePedirObservacionRegional } from '@/services/permiso-regional';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import styles from './CifrasDelTerritorio.module.css';
@@ -236,7 +239,7 @@ function Cuerpo({ datos }: { datos: TerritorialIndicators }) {
     <>
       <div className={styles.encabezado}>
         <p className={styles.rotulo}>
-          <Badge tone="warning">PROPUESTA</Badge>
+          <Badge status="warning">PROPUESTA</Badge>
           <span>{datos.aviso}</span>
         </p>
         <dl className={styles.ficha}>
@@ -320,11 +323,29 @@ function Esqueleto() {
 }
 
 export function CifrasDelTerritorio() {
+  const { session } = useSession();
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
   const claveDeContexto = useClaveDeContexto();
+  const pide = puedePedirObservacionRegional(session);
+
+  const haySesion = Boolean(session);
 
   const leer = useCallback(async () => {
     setEstado({ tipo: 'cargando' });
+    /*
+     * Sin candidato a regional.analytics.view no se llama: un 403 esperado
+     * no debe aparecer en la consola (#332, mismo patrón que RedContexto).
+     * Depender de booleanos estables (`pide`, `haySesion`), no del objeto
+     * `session` entero: una referencia nueva en cada render reentraría.
+     */
+    if (!pide) {
+      if (!haySesion) {
+        setEstado({ tipo: 'sin_sesion' });
+        return;
+      }
+      setEstado({ tipo: 'no_observa', mensaje: NO_OBSERVA_POR_DEFECTO });
+      return;
+    }
     try {
       setEstado({ tipo: 'listo', datos: await obtenerCifrasDelTerritorio() });
     } catch (err) {
@@ -339,7 +360,7 @@ export function CifrasDelTerritorio() {
         setEstado({ tipo: 'fallo', detalle: detalleDelFallo(err) });
       }
     }
-  }, []);
+  }, [pide, haySesion]);
 
   useEffect(() => {
     void leer();

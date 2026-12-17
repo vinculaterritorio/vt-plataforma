@@ -195,11 +195,16 @@ const apariciones = (page: Page) =>
 
 test.beforeAll(() => {
   persona = sembrarPersona(`${MARCA} Dos Roles`, { organizationId: UNACH, role: "gestor_institucional" });
-  gestora = { id: persona.membresia, role: "gestor_institucional", etiqueta: "Gestor institucional" };
+  // #469: el botón del diálogo nombra rol · tipo de organización.
+  gestora = {
+    id: persona.membresia,
+    role: "gestor_institucional",
+    etiqueta: "Gestor institucional · Universidad",
+  };
   representante = {
     id: segundaMembresiaAnteriorALaRegla(persona.identidad, UNACH, "representante_empresarial"),
     role: "representante_empresarial",
-    etiqueta: "Representante empresarial",
+    etiqueta: "Representante empresarial · Universidad",
   };
   quien = { identityId: persona.identidad, organizationId: UNACH, nombre: persona.nombre };
 

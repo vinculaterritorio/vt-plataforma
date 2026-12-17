@@ -50,18 +50,11 @@ import { GrafoVinculos } from './GrafoVinculos';
 import { CoropletaRegiones } from './CoropletaRegiones';
 import { crearCanon } from '@/lib/regionesChile';
 import { getRegiones, type RegionDelCatalogo } from '@/services/territorio';
+import { useSession } from '@/contexts/SessionContext';
+import { puedePedirObservacionRegional } from '@/services/permiso-regional';
 import styles from './RedContexto.module.css';
 import { Cargando } from './Cargando';
-
-/** Una cifra de cabecera: número grande y etiqueta corta. */
-function Cifra({ valor, etiqueta }: { valor: string; etiqueta: string }) {
-  return (
-    <li className={styles.cifra}>
-      <span className={styles.cifraValor}>{valor}</span>
-      <span className={styles.cifraEtq}>{etiqueta}</span>
-    </li>
-  );
-}
+import { ResumenCifras } from './ResumenCifras';
 
 /** Una tarjeta del pie: etiqueta, dato y una línea que lo explica. */
 function Lectura({
@@ -88,10 +81,11 @@ function Lectura({
 }
 
 export function RedContexto() {
+  const { session } = useSession();
   const [red, setRed] = useState<Red | null>(null);
   /**
    * `undefined` = todavía no llegó; `null` = la sesión no ve el agregado
-   * territorial (403 de permiso, #332), que no es un error.
+   * territorial (sin permiso o 403 residual, #332), que no es un error.
    */
   const [territorio, setTerritorio] = useState<TerritorioDeLaRed | null | undefined>(undefined);
   /** El conteo territorial falló (un 500, sin conexión): se dice en SU panel, no tumba la red. */
@@ -108,6 +102,8 @@ export function RedContexto() {
   // cualquiera de los dos. Vive aquí porque ninguno es dueño del otro.
   const [regionActiva, setRegionActiva] = useState<string | null>(null);
 
+  const pideTerritorio = puedePedirObservacionRegional(session);
+
   useEffect(() => {
     let vivo = true;
     (async () => {
@@ -123,10 +119,16 @@ export function RedContexto() {
       }
     })();
     /*
-     * El conteo territorial va APARTE (#332): es otra ruta, con otro permiso,
-     * y un fallo suyo —un 500, un corte— no puede dejar sin su red propia a
-     * quien sí la puede ver. Dentro del `Promise.all` de arriba lo hacía.
+     * El conteo territorial va APARTE (#332): es otra ruta, con otro permiso.
+     * Sin candidato a regional.analytics.view no se llama: un 403 esperado
+     * no debe aparecer en la consola del navegador.
      */
+    if (!pideTerritorio) {
+      setTerritorio(null);
+      return () => {
+        vivo = false;
+      };
+    }
     (async () => {
       try {
         const terr = await getTerritorioDeLaRed();
@@ -144,7 +146,7 @@ export function RedContexto() {
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [pideTerritorio]);
 
   /*
    * Las cifras, derivadas de lo mismo que se dibuja.
@@ -259,11 +261,14 @@ export function RedContexto() {
 
   return (
     <>
-      <ul className={styles.cifras} aria-label="Cifras de la red">
-        <Cifra valor={derivada(String(cifras.nOrgs))} etiqueta="ORGANIZACIONES VINCULADAS" />
-        <Cifra valor={String(cifras.nVinculos)} etiqueta="VÍNCULOS" />
-        <Cifra valor={derivada(String(cifras.regionesConRed))} etiqueta="REGIONES CON RED" />
-      </ul>
+      <ResumenCifras
+        etiqueta="Cifras de la red"
+        tarjetas={[
+          { valor: derivada(String(cifras.nOrgs)), rotulo: 'Organizaciones vinculadas' },
+          { valor: cifras.nVinculos, rotulo: 'Vínculos' },
+          { valor: derivada(String(cifras.regionesConRed)), rotulo: 'Regiones con red' },
+        ]}
+      />
 
       {recortada && (
         <p role="status" className={styles.avisoTope}>

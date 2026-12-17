@@ -238,7 +238,7 @@ describe('#280 · InternshipsList — descartar pide el mínimo del API', () => 
       },
     ]);
     const { container } = render(<InternshipsList organizationId={ORG} />);
-    fireEvent.click(await screen.findByRole('button', { name: /ver postulaciones/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /ver detalle/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
     await comprobarMinimo({
       campo: () => screen.getByLabelText(/Por qué se descarta/),

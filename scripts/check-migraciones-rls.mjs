@@ -43,6 +43,19 @@ import { fileURLToPath } from "node:url";
 /** Última migración anterior a la regla. */
 export const ULTIMA_ANTERIOR_A_LA_REGLA = 84;
 
+/**
+ * Migraciones posteriores a la 0084 que ya se aplicaron y sellaron en
+ * producción sin la línea `-- rls-no-aplica:` (editar el SQL rompería el
+ * recibo de `schema_migration` que exige `scripts/migrar.mjs`). Cada entrada
+ * lleva motivo técnico verificado; ninguna migración nueva se añade aquí.
+ */
+export const EXCEPCIONES_SELLADAS = new Map([
+  [
+    "0138_marco_de_practicas_univ_empresa.sql",
+    "framework_id nace NULL en columna nueva sobre internship_opportunity (sin filas no nulas que validar); ya aplicada y sellada en producción el 2026-12-16",
+  ],
+]);
+
 /** Quita comentarios SQL y los cuerpos de función: lo que queda corre AL MIGRAR. */
 export function loQueCorreAlMigrar(sql) {
   let s = sql.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ");
@@ -88,7 +101,7 @@ export function revisar(directorio) {
     const sql = readFileSync(join(directorio, nombre), "utf8");
     const motivos = exigeVerFilas(sql);
     if (motivos.length === 0 || llevaLaLinea(sql)) continue;
-    const porQue = excepcion(sql);
+    const porQue = excepcion(sql) ?? EXCEPCIONES_SELLADAS.get(nombre) ?? null;
     if (porQue) avisos.push(`${nombre}: ${motivos.join(", ")}; excepción escrita: ${porQue}`);
     else fallos.push(`${nombre}: ${motivos.join(", ")} y no lleva «SET LOCAL row_security = off» ni «-- rls-no-aplica: <motivo>»`);
   }

@@ -15,9 +15,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Input, RequiredLegend, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { canManageUnits } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
 import {
   listUnits,
   createUnit,
@@ -28,8 +29,11 @@ import {
 } from '@/services/units';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { PageHeader } from '@/components/PageHeader';
+import { BloqueAlta } from '@/components/BloqueAlta';
 import styles from '../needs/page.module.css';
 import formStyles from '../needs/[id]/page.module.css';
+import lista from '@/components/NeedsList.module.css';
 import propio from './page.module.css';
 
 function Rama({
@@ -86,6 +90,7 @@ function Rama({
 
 export default function UnitsPage() {
   const { session } = useSession();
+  const org = workingOrganization(session);
   // Solo el rol, como el guard: `unit.manage` exige MEMBERSHIP_ADMIN_ROLES y no
   // mira `platformAdmin`. Pasarlo aquí era ofrecer gestión que el API rechaza.
   const puedeGestionar = canManageUnits(session?.activeContext?.role);
@@ -93,6 +98,7 @@ export default function UnitsPage() {
   const [filas, setFilas] = useState<Unit[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [altaAbierta, setAltaAbierta] = useState(false);
   /**
    * La estructura no se pudo leer. Es una RAMA, no un aviso encima (#310):
    * antes se pintaban a la vez el error y «Esta organización todavía no tiene
@@ -127,6 +133,7 @@ export default function UnitsPage() {
       await createUnit({ name: nombre, parentId: padre || null });
       setNombre('');
       setPadre('');
+      setAltaAbierta(false);
       setError(null);
       await recargar();
     } catch (err) {
@@ -159,14 +166,11 @@ export default function UnitsPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Estructura</h1>
-        <p className={formStyles.caption}>
-          Las unidades de tu organización: facultad, departamento, laboratorio.
-          Admite cinco niveles. Una unidad no se mueve de sitio y no se borra: se
-          desactiva, y sólo cuando no cuelga nada activo de ella.
-        </p>
-      </div>
+      <PageHeader
+        organizacion={org?.organizationName}
+        titulo="Estructura"
+        bajada="Las unidades de tu organización: facultad, departamento, laboratorio. Admite cinco niveles. Una unidad no se mueve de sitio y no se borra: se desactiva, y sólo cuando no cuelga nada activo de ella."
+      />
 
       {error && (
         <p role="alert" className={formStyles.error}>
@@ -174,44 +178,7 @@ export default function UnitsPage() {
         </p>
       )}
 
-      {/* Sin la estructura leída no se ofrece crear: «Cuelga de» saldría sólo
-          con «es una raíz», como si no existiera ninguna unidad. */}
-      {puedeGestionar && !fallo && (
-        <form className={propio.formulario} onSubmit={crear}>
-          <RequiredLegend />
-          <div className={propio.campo}>
-            <Input
-              id="unidad-nombre"
-              label="Nombre de la unidad"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              required
-            />
-          </div>
-          <div className={propio.campo}>
-            <Select
-              id="unidad-padre"
-              label="Cuelga de"
-              value={padre}
-              onChange={(e) => setPadre(e.target.value)}
-              options={[
-                { value: '', label: '— es una raíz —' },
-                // La sangría del nombre es la única pista de jerarquía que cabe
-                // en un <select> nativo, que no admite anidamiento.
-                ...activas.map((u) => ({
-                  value: u.id,
-                  label: `${'· '.repeat(Math.max(0, u.depth - 1))}${u.name}`,
-                })),
-              ]}
-            />
-          </div>
-          <Button type="submit" disabled={ocupado === 'nueva' || !nombre.trim()}>
-            Crear unidad
-          </Button>
-        </form>
-      )}
-
-      {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
+      {/* Lista primero; alta plegada debajo (estándar). */}
       {cargando ? (
         <Cargando>Cargando la estructura…</Cargando>
       ) : fallo ? (
@@ -221,12 +188,15 @@ export default function UnitsPage() {
           onReintentar={() => void recargar()}
         />
       ) : arbol.length === 0 ? (
-        <p className={propio.vacio}>
-          Esta organización todavía no tiene unidades.
-          {puedeGestionar
-            ? ' Crea la primera con el formulario de arriba.'
-            : ' Quien gestiona la organización puede crearlas.'}
-        </p>
+        <EmptyState
+          headingLevel={2}
+          title="Esta organización todavía no tiene unidades"
+          description={
+            puedeGestionar
+              ? 'Crea la primera con «Nueva unidad».'
+              : 'Quien gestiona la organización puede crearlas.'
+          }
+        />
       ) : (
         <Rama
           raiz
@@ -235,6 +205,56 @@ export default function UnitsPage() {
           ocupado={ocupado}
           onDesactivar={desactivar}
         />
+      )}
+
+      {puedeGestionar && !fallo && (
+        <>
+          <div className={lista.toolbar}>
+            <Button
+              type="button"
+              variant="primary"
+              size="compact"
+              aria-expanded={altaAbierta}
+              onClick={() => setAltaAbierta((v) => !v)}
+            >
+              {altaAbierta ? 'Ocultar formulario' : '+ Nueva unidad'}
+            </Button>
+          </div>
+          {altaAbierta && (
+            <BloqueAlta
+              obligatorios
+              titulo="Nueva unidad"
+              descripcion="Cuelga de otra unidad activa o nace como raíz. No se mueve después."
+              onSubmit={crear}
+              acciones={
+                <Button type="submit" disabled={ocupado === 'nueva' || !nombre.trim()}>
+                  Crear unidad
+                </Button>
+              }
+            >
+              <Input
+                id="unidad-nombre"
+                label="Nombre de la unidad"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                required
+              />
+              <Select
+                id="unidad-padre"
+                label="Cuelga de"
+                value={padre}
+                onChange={(e) => setPadre(e.target.value)}
+                options={[
+                  { value: '', label: '— es una raíz —' },
+                  ...activas.map((u) => ({
+                    value: u.id,
+                    label: `${'· '.repeat(Math.max(0, u.depth - 1))}${u.name}`,
+                  })),
+                ]}
+              />
+            </BloqueAlta>
+          )}
+        </>
       )}
     </div>
   );

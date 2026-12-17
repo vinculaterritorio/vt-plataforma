@@ -47,6 +47,23 @@ vi.mock("@/services/internships", () => ({
   createSupply: vi.fn(),
   publishSupply: vi.fn(),
   setOpportunityPrograms: vi.fn(),
+  listStudents: vi.fn(async () => []),
+  createStudent: vi.fn(),
+  withdrawStudent: vi.fn(),
+  listTemplates: vi.fn(async () => []),
+  listReports: vi.fn(async () => []),
+  receiveReport: vi.fn(),
+  proposeCollaborativeProject: vi.fn(),
+  listTemplateCriteria: vi.fn(async () => []),
+  updateTemplate: vi.fn(),
+  listReportScores: vi.fn(async () => []),
+  draftReportWithAi: vi.fn(),
+  createReport: vi.fn(),
+  updateReport: vi.fn(),
+  signReport: vi.fn(),
+  createTemplate: vi.fn(),
+  publishTemplate: vi.fn(),
+  newTemplateVersion: vi.fn(),
   MENSAJE_POSTULACION_CERRADA:
     "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
     "práctica, contacta directamente a la organización que la publica.",
@@ -54,6 +71,7 @@ vi.mock("@/services/internships", () => ({
 
 vi.mock("@/services/challenges", () => ({
   listChallenges: vi.fn().mockResolvedValue([]),
+  listInvitedChallenges: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("@/services/projects", () => ({
@@ -102,7 +120,7 @@ const post = (over: Record<string, unknown> = {}) => ({
 
 /** Oleada A: las postulaciones se cargan al expandir, no al montar. */
 async function verPostulaciones(fila: HTMLElement) {
-  await userEvent.click(within(fila).getByRole("button", { name: /ver postulaciones/i }));
+  await userEvent.click(within(fila).getByRole("button", { name: /ver detalle/i }));
 }
 
 beforeEach(() => {
@@ -174,7 +192,7 @@ describe("InternshipsList", () => {
       ], total: 1 });
       render(<InternshipsList organizationId={MI_ORG} />);
       const fila = await screen.findByTestId("op-vieja");
-      expect(fila.textContent).toContain("cerró el 01-01-2020");
+      expect(fila.textContent).toMatch(/cerr[oó] 01-01-2020/i);
     } finally {
       if (antes === undefined) delete process.env.TZ;
       else process.env.TZ = antes;
@@ -280,7 +298,12 @@ describe("InternshipsList", () => {
   it("Oleada A / D7: la pestaña Asignaciones existe y el vacío cita la postulación cerrada", async () => {
     oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
     render(<InternshipsList organizationId={MI_ORG} />);
-    await userEvent.click(await screen.findByRole("tab", { name: /asignaciones/i }));
+    await userEvent.click(
+      within(await screen.findByRole("group", { name: /secciones de pr[áa]cticas/i })).getByRole(
+        "button",
+        { name: /asignaciones/i },
+      ),
+    );
     expect(
       await screen.findByText(/La postulación todavía no está disponible en la plataforma/),
     ).toBeDefined();
@@ -328,6 +351,11 @@ describe("#223 — obligatorio en el alta de oportunidad", () => {
   it("el nombre sí (internship.service «La oportunidad necesita un título»), con la leyenda", async () => {
     oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
     render(<InternshipsList organizationId={MI_ORG} />);
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: /\+?\s*nueva oportunidad de pr[áa]ctica o tesis/i,
+      }),
+    );
     const nombre = await screen.findByLabelText("Nombre de la oportunidad");
     esperaObligatorio(nombre);
     expect(leyendaEn(nombre.closest("section")!)).not.toBeNull();

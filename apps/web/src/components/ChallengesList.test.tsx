@@ -122,21 +122,19 @@ describe('lista de desafíos', () => {
 });
 
 describe('lista de desafíos — el vacío tiene salida (#224)', () => {
-  it('a quien puede convertir le ofrece un ENLACE real a las necesidades', async () => {
+  it('a quien puede convertir le indica la acción principal del encabezado', async () => {
     vi.mocked(listChallenges).mockResolvedValue([]);
     render(<ChallengesList canConvert />);
 
-    const salida = await screen.findByRole('link', { name: 'Elegir una necesidad para convertir' });
-    // Un enlace y no un botón que navega: se abre en otra pestaña y se marca.
-    expect(salida.tagName).toBe('A');
-    expect(salida.getAttribute('href')).toBe('/needs');
-    // Dentro del vacío, que es un `status` con encabezado de nivel 2 (la página
-    // pone el h1): un h3 suelto bajo el h1 salta un nivel.
-    const vacio = screen.getByRole('status');
-    expect(within(vacio).getByRole('heading', { level: 2 }).textContent).toBe(
-      'No hay desafíos en esta organización',
-    );
+    // La acción principal vive una sola vez en PageHeader (ESTANDAR_PRESENTACION);
+    // el vacío la señala sin duplicar el llamado.
+    const titulo = await screen.findByRole('heading', {
+      level: 2,
+      name: 'No hay desafíos en esta organización',
+    });
+    const vacio = titulo.closest('[role="status"]') as HTMLElement;
     expect(within(vacio).getByText(/Guardar no publica/)).toBeDefined();
+    expect(within(vacio).getByText(/Elegir una necesidad para convertir/)).toBeDefined();
   });
 
   it('a quien NO puede convertir no le ofrece el enlace, y le dice quién lo hace', async () => {
@@ -155,7 +153,7 @@ describe('lista de desafíos — el vacío tiene salida (#224)', () => {
   it('el vacío con salida no tiene violaciones de axe', async () => {
     vi.mocked(listChallenges).mockResolvedValue([]);
     const { container } = render(<ChallengesList canConvert />);
-    await screen.findByRole('link', { name: 'Elegir una necesidad para convertir' });
+    await screen.findByRole('status');
     expect(await axe(container)).toHaveNoViolations();
   });
 });

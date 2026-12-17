@@ -12,12 +12,20 @@
  *
  * La sesión se acuña con `entrarComo` (sin AUTH_DEV_LOGIN).
  */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar } from "./oraculo";
+import {
+  abrirAltaOportunidad,
+  abrirPracticas,
+  filaPorTexto,
+  marca as marcaLegible,
+  pestana,
+} from "./m07-helpers";
 
-const PREFIJO = "VTQA-M07A-";
-const marca = (que: string) => `${PREFIJO}${que}-${Date.now().toString(36)}`;
+/** Prefijo legible para limpiar por LIKE tras la corrida (sin códigos VTQA). */
+const PREFIJO = "Corrida M07A · ";
+const marca = (que: string) => `${PREFIJO}${marcaLegible(que)}`;
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,13 +47,6 @@ const ORG_AGRI = SEMILLA.rodrigo.organizationId;
 const ORG_UNACH = SEMILLA.maria.organizationId;
 const ID_RODRIGO = SEMILLA.rodrigo.identityId;
 const ID_MARIA = SEMILLA.maria.identityId;
-
-async function abrirPracticas(page: Page) {
-  await page.goto("/internships", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: /pr[áa]cticas y tesis/i })).toBeVisible({
-    timeout: 15_000,
-  });
-}
 
 function limpiarPorPrefijo() {
   consultar(`
@@ -85,11 +86,12 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await abrirPracticas(page);
 
     const titulo = marca("alta");
+    await abrirAltaOportunidad(page);
     await page.getByRole("textbox", { name: "Nombre de la oportunidad" }).fill(titulo);
     await page.getByLabel("Descripción").fill("Empaque y cadena de frío en temporada.");
     await page.getByLabel("Vacantes").fill("2");
     await page.getByRole("button", { name: "Guardar oportunidad" }).click();
-    const fila = page.getByRole("listitem").filter({ hasText: titulo });
+    const fila = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(fila).toBeVisible();
     await expect(fila).toContainText("Borrador");
 
@@ -101,7 +103,7 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await fila.getByRole("button", { name: /publicar con ese plazo/i }).click();
     await expect(fila.getByText(/publicada|plazo/i).first()).toBeVisible();
 
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
+    await pestana(page, /asignaciones/i);
     // El vacío de Asignaciones (D1): título propio, no la bajada de página que
     // también menciona «postulación todavía no está disponible».
     await expect(
@@ -114,11 +116,11 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await context.clearCookies();
     await entrarComo(context, "maria");
     await abrirPracticas(page);
-    const filaU = page.getByRole("listitem").filter({ hasText: titulo });
+    const filaU = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
     await expect(filaU).toBeVisible();
-    await filaU.getByRole("button", { name: /ver postulaciones/i }).click();
+    await filaU.getByRole("button", { name: /ver detalle/i }).click();
     await expect(filaU.getByRole("button", { name: /seleccionar/i })).toHaveCount(0);
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
+    await pestana(page, /asignaciones/i);
     await expect(page.getByRole("button", { name: /^cerrar$/i })).toHaveCount(0);
 
     expect(fallidas, `hubo respuestas ≥400: ${fallidas.join("; ")}`).toEqual([]);
@@ -174,9 +176,9 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
 
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
-    const fila = page.getByRole("listitem").filter({ hasText: titulo });
+    const fila = filaPorTexto(page, titulo);
     await expect(fila).toBeVisible();
-    await fila.getByRole("button", { name: /ver postulaciones/i }).click();
+    await fila.getByRole("button", { name: /ver detalle/i }).click();
     await expect(fila.getByRole("button", { name: /seleccionar/i })).toBeVisible({
       timeout: 15_000,
     });
@@ -186,19 +188,20 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await fila.getByLabel("Fecha de inicio").fill(hoy);
     await fila.getByRole("button", { name: /registrar inicio$/i }).click();
 
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
-    const asig = page.getByRole("listitem").filter({ hasText: titulo });
+    await pestana(page, /asignaciones/i);
+    const asig = filaPorTexto(page, titulo);
     await expect(asig).toBeVisible();
-    await expect(asig.getByRole("button", { name: /^cerrar$/i })).toBeVisible();
+    await asig.getByRole("button", { name: /ver detalle/i }).click();
+    await expect(asig.getByRole("button", { name: /cerrar práctica/i })).toBeVisible();
 
     // Universidad registra seguimiento; no ve Cerrar (D7).
     await context.clearCookies();
     await entrarComo(context, "maria");
     await abrirPracticas(page);
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
-    const asigU = page.getByRole("listitem").filter({ hasText: titulo });
+    await pestana(page, /asignaciones/i);
+    const asigU = filaPorTexto(page, titulo);
     await expect(asigU).toBeVisible();
-    await expect(asigU.getByRole("button", { name: /^cerrar$/i })).toHaveCount(0);
+    await expect(asigU.getByRole("button", { name: /cerrar práctica/i })).toHaveCount(0);
     await asigU.getByRole("button", { name: /registrar seguimiento/i }).click();
     await asigU.getByLabel("Fecha del seguimiento").fill(hoy);
     await asigU.getByLabel("Qué se observó").fill("Buen avance en packing y cadena de frío.");
@@ -208,9 +211,10 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
-    await page.getByRole("tab", { name: /asignaciones/i }).click();
-    const asigE = page.getByRole("listitem").filter({ hasText: titulo });
-    await asigE.getByRole("button", { name: /^cerrar$/i }).click();
+    await pestana(page, /asignaciones/i);
+    const asigE = filaPorTexto(page, titulo);
+    await asigE.getByRole("button", { name: /ver detalle/i }).click();
+    await asigE.getByRole("button", { name: /cerrar práctica/i }).click();
     await asigE.getByLabel("Nota de cierre").fill("Completó las horas y entregó el informe.");
     await asigE.getByRole("button", { name: /cerrar práctica/i }).click();
     await expect(asigE.getByText(/completada/i)).toBeVisible();
@@ -232,10 +236,11 @@ test.describe("M07 Oleada A · ciclo dos partes", () => {
 
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
+    await abrirAltaOportunidad(page);
 
-    const selectAncla = page.getByLabel(/anclar a/i);
+    const selectAncla = page.getByLabel(/vincular a un desaf[ií]o o proyecto/i);
     await expect(selectAncla).toBeVisible();
-    // Espera a que carguen las anclas (montaje async).
+    // Espera a que carguen los vínculos (montaje async).
     await expect
       .poll(async () => selectAncla.locator("option").count(), { timeout: 15_000 })
       .toBeGreaterThan(1);

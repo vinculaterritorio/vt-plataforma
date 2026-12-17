@@ -163,7 +163,7 @@ test.describe("#321 · una respuesta lenta del contexto anterior", () => {
     const listadoNuevo = page.waitForResponse(
       (r) => esListado(r.url()) && r.request().method() === "GET" && r.status() === 200,
     );
-    await elegirPorLaBarra(page, "Secretaría Técnica Ñuble, Gestor regional");
+    await elegirPorLaBarra(page, "Secretaría Técnica Ñuble, Gestor regional · Operador");
     await expect(chip(page)).toContainText("Secretaría Técnica Ñuble");
     expect(await (await listadoNuevo).text(), "la Secretaría recibió la necesidad de la universidad").not.toContain(
       FRAMBUESA,
@@ -197,7 +197,7 @@ test.describe("#321 · una respuesta lenta del contexto anterior", () => {
     const busquedaNueva = page.waitForResponse(
       (r) => new URL(r.url()).pathname === "/api/v1/search" && r.status() === 200,
     );
-    await elegirPorLaBarra(page, "Secretaría Técnica Ñuble, Gestor regional");
+    await elegirPorLaBarra(page, "Secretaría Técnica Ñuble, Gestor regional · Operador");
     await expect(chip(page)).toContainText("Secretaría Técnica Ñuble");
 
     // Vuelve al campo: lo escrito sigue, lo encontrado no.
@@ -227,12 +227,15 @@ test.describe("#321 · doble cambio rápido A→B→A", () => {
       if (esActivar(r.url())) activaciones.push(r.status());
     });
 
-    await elegirPorLaBarra(page, "Secretaría Técnica Ñuble, Gestor regional");
+    await elegirPorLaBarra(page, "Secretaría Técnica Ñuble, Gestor regional · Operador");
     await expect.poll(() => red.retenidas.length, { timeout: 15_000 }).toBeGreaterThan(0);
     expect(red.retenidas.every((r) => !r.cuerpo.includes(FRAMBUESA))).toBe(true);
     red.dejarPasar();
     // De vuelta, sin esperar a que la pantalla de la Secretaría termine de cargar.
-    await elegirPorLaBarra(page, "Universidad Adventista de Chile, Gestor institucional");
+    await elegirPorLaBarra(
+      page,
+      "Universidad Adventista de Chile, Gestor institucional · Universidad",
+    );
 
     await expect(page.getByText(FRAMBUESA).first()).toBeVisible();
     // Llega el listado VACÍO de la Secretaría, con la universidad en pantalla.

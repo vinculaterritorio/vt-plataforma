@@ -115,6 +115,7 @@ test("la base se construye desde el árbol: borrar, crear, migrar en orden, reci
   for (const n of [...nombres].reverse()) writeFileSync(join(raiz, "db/migrations", n), `-- ${n}\n`);
   writeFileSync(join(raiz, "db/migrations/SELLOS.txt"), nombres.map((n, i) => `${"a".repeat(39)}${i % 10} ${n}`).join("\n"));
   writeFileSync(join(raiz, "db/seed-dev.sql"), "-- semilla\n");
+  writeFileSync(join(raiz, "db/seeds/gobierno-regional-dev.sql"), "-- gore\n");
   writeFileSync(join(raiz, "db/seeds/indicadores-propuestos.sql"), "-- indicadores\n");
 
   const llamadas = [];

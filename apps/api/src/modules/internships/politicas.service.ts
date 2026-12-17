@@ -17,13 +17,23 @@ export type InternshipPolicy = {
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 
+const instanteIso = (v: unknown): string | null => {
+  if (v == null || v === "") return null;
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "string") {
+    const t = Date.parse(v);
+    return Number.isNaN(t) ? null : new Date(t).toISOString();
+  }
+  return null;
+};
+
 const comoPolitica = (f: Row): InternshipPolicy => ({
   allowUniversityApply: Boolean(f.allow_university_apply),
   allowCompanyRegister: Boolean(f.allow_company_register),
   allowStudentApply: Boolean(f.allow_student_apply),
   openMarketWithoutFramework: Boolean(f.open_market_without_framework),
   requireFrameworkForDirectedSlots: Boolean(f.require_framework_for_directed_slots),
-  updatedAt: f.updated_at ? String(f.updated_at) : null,
+  updatedAt: instanteIso(f.updated_at),
 });
 
 /** Lectura: flags del producto (cualquier tx del runtime). */

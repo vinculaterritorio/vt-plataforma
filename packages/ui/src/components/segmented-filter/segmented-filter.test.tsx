@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { describe, it, expect, vi } from "vitest";
@@ -58,9 +58,16 @@ describe("SegmentedFilter", () => {
     await usuario.keyboard("{Enter}");
     expect(onChange).toHaveBeenLastCalledWith("draft");
     expect(screen.getByRole("button", { name: "Borrador" })).toHaveAttribute("aria-pressed", "true");
+    // Tras Enter el foco permanece en el segmento activado (no salta al inicio).
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Borrador" })).toHaveFocus();
+    });
     await usuario.tab();
     await usuario.keyboard(" ");
     expect(onChange).toHaveBeenLastCalledWith("structured");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Estructurada" })).toHaveFocus();
+    });
   });
 
   it("el segmento «todas» quita el filtro con null", async () => {

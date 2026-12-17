@@ -1,5 +1,7 @@
 # Design System VS-01 — Claude Design + pantallas
 
+**Estándar de presentación (pantallas de trabajo):** [`ESTANDAR_PRESENTACION.md`](./ESTANDAR_PRESENTACION.md). Un solo patrón para toda la plataforma (PageHeader, SegmentedFilter, tabla de `NeedsList.module.css`, Badge, EmptyState, BloqueAlta, ResumenCifras). Referencia canónica: Necesidades.
+
 Los previews `01..10-*.html` son **átomos** (Entrega 1). No son la GUI de producto.
 
 | Archivo | Qué es |

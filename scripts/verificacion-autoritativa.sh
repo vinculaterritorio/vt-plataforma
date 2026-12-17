@@ -200,7 +200,9 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # 84 desde Oleada B B2 (0131): student_enrollment.
 # El canal territorial había dejado 79 el 22-10-2026.
 # 88 desde Oleada B B3 (0133–0134): plantillas, criterios, informes y puntajes.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-88}"
+# 16-12-2026 · 88 → 89: migración 0137 (#477) añade internship_policy (FORCE RLS).
+# 16-12-2026 · 89 → 90: migración 0138 (#478) añade internship_framework (FORCE RLS).
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-90}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-3}"
 
 fallos=0
@@ -387,6 +389,8 @@ preparar_bases_de_suites() {
   # …031/032/033 que usan las pruebas, y sembrar con él deja la suite en rojo por
   # una razón que no tiene nada que ver con el código.
   en "$BASE" -q -f - < db/seed-dev.sql || return 1
+  # GORE + regional_observation (#332/#355): como superusuario (sello del disparador).
+  como_super "$BASE" -v ON_ERROR_STOP=1 -q -f - < db/seeds/gobierno-regional-dev.sql || return 1
 
   # Y el catálogo de indicadores, que vive aparte y NADIE aplicaba.
   #

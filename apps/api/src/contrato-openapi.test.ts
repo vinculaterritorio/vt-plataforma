@@ -301,6 +301,10 @@ import { AppModule } from "./app.module";
  *         · `GET /canal-territorial/candidatas`     — la cola a fusionar (T024);
  *         · `POST /canal-territorial/candidatas/:id` — resolver una fila (T024).
  *         MEDIDO: el fallo dijo 8, contadas de la propia lista.
+ *   8  · 16-12-2026 (M07 UX): se DECLARAN en OpenAPI
+ *         `GET /admin/practicas/politicas` y `PATCH /admin/practicas/politicas`
+ *         (#477 ya las servía). Distancia vuelve a 8 (canal territorial).
+ *         La UI de /admin/practicas sigue fuera de alcance de esta rama.
  */
 const DISTANCIA_MAXIMA = 8;
 

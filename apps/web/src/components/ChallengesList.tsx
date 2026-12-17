@@ -30,7 +30,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
-import { EmptyState, buttonLinkProps } from '@vt/ui';
+import { EmptyState } from '@vt/ui';
 import { EnlaceAccion } from './EnlaceAccion';
 import { ListaCortada } from './ListaCortada';
 import {
@@ -368,13 +368,7 @@ export function ChallengesList({
             ? undefined
             : `Convierte necesidades en desafíos quien tiene rol de ${QUIEN_CONVIERTE} en esta organización.`
         }
-      >
-        {canConvert ? (
-          <Link href="/needs" {...buttonLinkProps()}>
-            Elegir una necesidad para convertir
-          </Link>
-        ) : null}
-      </EmptyState>
+      />
       {/* Con las dos listas vacías ya lo dijo el vacío de arriba. */}
       {seccionDeInvitados(false)}
       </>

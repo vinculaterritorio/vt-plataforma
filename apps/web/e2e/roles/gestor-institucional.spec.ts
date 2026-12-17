@@ -129,7 +129,7 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
     await expect(dialogo.getByText(/No tienes organizaciones asignadas/)).toHaveCount(0);
     await expect(
       dialogo.getByRole("button", {
-        name: "Secretaría Técnica Ñuble, Gestor regional",
+        name: "Secretaría Técnica Ñuble, Gestor regional · Operador",
         exact: true,
       }),
     ).toBeVisible({ timeout: 15_000 });
@@ -211,7 +211,10 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
 
     await page.getByRole("button", { name: /^Contexto activo:/ }).click();
     await page
-      .getByRole("button", { name: "Secretaría Técnica Ñuble, Gestor regional", exact: true })
+      .getByRole("button", {
+        name: "Secretaría Técnica Ñuble, Gestor regional · Operador",
+        exact: true,
+      })
       .click();
     expect((await activacion).status(), "activar el contexto no respondió bien").toBeLessThan(300);
     expect(
@@ -262,7 +265,7 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("dialog")).toBeVisible();
     const deVuelta = page.getByRole("button", {
-      name: "Universidad Adventista de Chile, Gestor institucional",
+      name: "Universidad Adventista de Chile, Gestor institucional · Universidad",
       exact: true,
     });
     await expect(deVuelta).toBeVisible();

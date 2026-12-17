@@ -194,7 +194,7 @@ describe("CapabilitiesSearch", () => {
     render(<CapabilitiesSearch />);
     await screen.findByTestId("cap-c-1");
 
-    fireEvent.click(screen.getByLabelText(/Sólo las de mi institución/i));
+    fireEvent.click(screen.getByRole('button', { name: /Sólo mi institución/i }));
     await waitFor(() =>
       expect(buscar).toHaveBeenLastCalledWith(
         expect.objectContaining({ onlyMine: true }),
@@ -397,8 +397,8 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: [cap() as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-1');
-      expect(screen.getByLabelText('Sólo las de mi institución')).toBeDefined();
-      expect(screen.queryByLabelText(/mi organización/i)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Sólo mi institución' })).toBeDefined();
+      expect(screen.queryByRole('button', { name: /mi organización/i })).toBeNull();
     });
 
     it('el vacío con filtros dice «las de tu institución»', async () => {
@@ -1300,7 +1300,7 @@ describe("CapabilitiesSearch", () => {
     it('recorre las filas en orden: Editar, Pedir revisión, Validar o Quitar, y la visibilidad', async () => {
       const { user } = await montar();
       // Se parte del último filtro: lo siguiente es la tabla.
-      screen.getByLabelText(/Sólo las de mi institución/i).focus();
+      screen.getByRole('button', { name: /Sólo mi institución/i }).focus();
 
       const recorrido: string[] = [];
       for (let i = 0; i < 10; i += 1) {

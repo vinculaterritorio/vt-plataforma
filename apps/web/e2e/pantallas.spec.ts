@@ -229,7 +229,9 @@ test.describe("las pantallas se abren de verdad", () => {
  */
 test.describe("elegir contexto pregunta sólo cuando hay algo que elegir", () => {
   test("con una sola membresía no pregunta y sigue al trabajo", async ({ page, context }) => {
-    await entrarComo(context, "carla", { conContexto: false });
+    // Rodrigo tiene una sola membresía (Agrícola Las Vegas). Carla tiene dos
+    // (UBB + Corporación Territorial) y se queda en /contexto: no mide este caso.
+    await entrarComo(context, "rodrigo", { conContexto: false });
 
     await page.goto("/contexto", { waitUntil: "networkidle" });
 

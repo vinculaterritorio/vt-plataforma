@@ -16,11 +16,9 @@ import Link from 'next/link';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { useEffect, useState } from 'react';
-import { Input, Select } from '@vt/ui';
+import { Input, EmptyState, SegmentedFilter } from '@vt/ui';
 import { listProjects, type Project } from '@/services/projects';
 import { PROJECT_STATUSES, projectStatusLabel } from '@/services/labels';
-import { EmptyState } from '@vt/ui';
-import { ListFilters } from './ListFilters';
 import { Badge } from './Badge';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
@@ -48,6 +46,7 @@ export function ProjectsList() {
   const [totalProyectos, setTotalProyectos] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Cadena vacía = sin filtro (mismo contrato API que antes con Select «Todos»). */
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
   const { filas: ordenadas, orden, alternar } = useOrden(rows, COLUMNAS_DE_PROYECTOS, {
@@ -89,19 +88,16 @@ export function ProjectsList() {
   const filtrando = status !== '' || q !== '';
 
   const filtros = (
-    <ListFilters etiqueta="Filtros de proyectos">
-      <Select
-        id="filtro-estado"
-        label="Estado"
-        size="compact"
-        value={status}
-        onChange={(e) => setStatus(e.target.value)}
-        options={[
-          // «Todos» vale cadena vacía y el servicio no la manda: el API responde
-          // 400 a un estado que no existe, y "" no existe.
-          { value: '', label: 'Todos' },
-          ...PROJECT_STATUSES.map((s) => ({ value: s, label: projectStatusLabel(s) })),
-        ]}
+    <div className={styles.filtros}>
+      <SegmentedFilter
+        label="Filtrar por estado"
+        allLabel="Todos"
+        options={PROJECT_STATUSES.map((s) => ({
+          value: s,
+          label: projectStatusLabel(s),
+        }))}
+        value={status === '' ? null : (status as (typeof PROJECT_STATUSES)[number])}
+        onChange={(v) => setStatus(v ?? '')}
       />
       <Input
         id="filtro-texto"
@@ -111,7 +107,7 @@ export function ProjectsList() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-    </ListFilters>
+    </div>
   );
 
   let cuerpo: React.ReactNode;

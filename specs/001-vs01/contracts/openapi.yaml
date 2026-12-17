@@ -1094,7 +1094,7 @@ paths:
                       type: object
                       required: [id, numerador, propuesta, nCelda, estado, ventana, frescura, exclusiones, fuente, ambito, grano, predicado]
                       properties:
-                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-07, M-08, M-12]}
+                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-07, M-08, M-12, PRAC-01, PRAC-02, PRAC-03, PRAC-04]}
                         numerador: {type: number}
                         denominador: {type: number, nullable: true}
                         valor:
@@ -3286,6 +3286,9 @@ paths:
                   description: "Ancla opcional (D13 / D24-a). Desafío propio, o con invitación de colaboración vigente (invitada: sólo kind tesis|memoria); o proyecto propio o donde participa (project_organization, 0128). Lo ajeno y lo inexistente responden el mismo 400."
                 hostArea: {type: string, description: "Área de la empresa donde se hace la práctica (B1 · D18)", minLength: 2, maxLength: 120}
                 unitId: {type: string, format: uuid, description: "Unidad propia opcional (B1)"}
+                frameworkId: {type: string, format: uuid, description: "Marco dirigido (#478); omitir = mercado abierto"}
+                hoursRequired: {type: integer, minimum: 1, maximum: 3000}
+                durationWeeks: {type: integer, minimum: 1, maximum: 104}
       responses:
         "201":
           description: Oportunidad en 'borrador'; audita InternshipOpportunityCreated
@@ -3368,13 +3371,102 @@ paths:
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/frameworks:
+    get:
+      tags: [internships]
+      operationId: listInternshipFrameworks
+      summary: Marcos de prácticas univ↔empresa visibles (#478)
+      x-vt-policy: internship.view
+      responses:
+        "200":
+          description: Lista de marcos
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipFramework"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [internships]
+      operationId: createInternshipFramework
+      summary: Registrar marco univ↔empresa (#478)
+      x-vt-policy: internship.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                universityOrganizationId: {type: string, format: uuid}
+                companyOrganizationId: {type: string, format: uuid}
+                agreementId: {type: string, format: uuid, nullable: true}
+                notes: {type: string, nullable: true}
+                status: {type: string, enum: [borrador, vigente, terminado]}
+      responses:
+        "201":
+          description: Marco creado
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipFramework"}}}
+        "400": {description: Validación — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/frameworks/{id}/actions/terminate:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: terminateInternshipFramework
+      summary: Terminar un marco de prácticas (#478)
+      x-vt-policy: internship.manage
+      responses:
+        "200":
+          description: Marco en estado terminado
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipFramework"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
+        "404": {description: Marco inexistente o no visible — VT_NOT_FOUND, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/opportunities/{id}/actions/register-taken-student:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: registerTakenInternshipStudent
+      summary: "Canal C (#479): la empresa registra un alumno ya tomado → selección + asignación"
+      description: "Sólo empresa dueña de la oportunidad. Respeta allow_company_register. No inventa matrícula universitaria."
+      x-vt-policy: internship.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, startsOn]
+              properties:
+                fullName: {type: string, minLength: 2}
+                startsOn: {type: string, format: date}
+                endsOn: {type: string, format: date, nullable: true}
+                universityOrganizationId: {type: string, format: uuid, nullable: true}
+      responses:
+        "201":
+          description: Asignación creada
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipAssignment"}}}
+        "400":
+          description: "Validación — VT_VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
+        "404":
+          description: "Oportunidad inexistente o ajena — VT_NOT_FOUND"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Conflicto (cerrada, marco, etc.) — VT_CONFLICT"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /internships/opportunities/{id}/applications:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
       tags: [internships]
       operationId: applyToInternshipOpportunity
       summary: "La universidad postula con enrollmentId (D14 A). Empresa y demás: 403"
-      description: "B2 · D14 (firma 15-12-2026): postula la universidad a nombre de su estudiante inscrita con consentimiento. Cuerpo `{ enrollmentId, motivation? }`. Un `applicantPersonId` es 400 (#364). Organizaciones que no son universidad reciben 403 con el mensaje de postulación institucional. La base (0132) exige inscripción disponible con consentimiento."
+      description: "B2 · D14 (firma 15-12-2026): postula la universidad a nombre de su estudiante inscrita con consentimiento. Cuerpo `{ enrollmentId, motivation? }`. Un `applicantPersonId` es 400 (#364). Organizaciones que no son universidad reciben 403 con el mensaje de postulación institucional. La base (0132) exige inscripción disponible con consentimiento. #480: `channel=student` postula la persona de la sesión si allow_student_apply."
       x-vt-policy: internship.apply
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -3842,7 +3934,7 @@ paths:
     post:
       tags: [internships]
       operationId: draftInternshipReportWithAi
-      summary: "Borrador por sección con IA (D23: nunca nota ni firma; exige revisión humana)"
+      summary: "Propuesta de borrador por sección con IA (D23: no guarda hasta aceptar; nunca nota ni firma)"
       x-vt-policy: internship.reports.write
       requestBody:
         required: true
@@ -3854,16 +3946,22 @@ paths:
               properties:
                 templateId: {type: string, format: uuid}
                 periodLabel: {type: string, default: final}
+                aceptar:
+                  type: boolean
+                  default: false
+                  description: Si true, persiste el borrador asistido; si false, solo propone
       responses:
         "200":
-          description: Borrador propuesto (aiAssisted=true, humanReviewed=false)
+          description: Propuesta (report=null) o borrador guardado si aceptar=true (aiAssisted=true, humanReviewed=false)
           content:
             application/json:
               schema:
                 type: object
-                required: [report, sections, provider, model, aviso]
+                required: [sections, provider, model, aviso]
                 properties:
-                  report: {$ref: "#/components/schemas/InternshipReport"}
+                  report:
+                    nullable: true
+                    allOf: [{$ref: "#/components/schemas/InternshipReport"}]
                   sections:
                     type: array
                     items:
@@ -3876,6 +3974,7 @@ paths:
                   provider: {type: string}
                   model: {type: string}
                   aviso: {type: string}
+                  propuesta: {type: boolean}
         "400": {description: Sin seguimientos o plantilla — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.reports.write"}
@@ -7012,6 +7111,52 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/practicas/politicas:
+    get:
+      tags: [admin]
+      operationId: getInternshipPolicies
+      summary: Interruptores de canal de prácticas y tesis (universidad, empresa, estudiante, mercado)
+      description: "Fila única `internship_policy` (#477, migración 0137). Sólo `platform.admin`. La pantalla /admin/practicas consume esta lectura; el módulo M07 de tenant no la edita."
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Políticas vigentes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternshipPolicy"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    patch:
+      tags: [admin]
+      operationId: patchInternshipPolicies
+      summary: Actualiza uno o más interruptores de prácticas y tesis
+      description: "Parche parcial. Sólo `platform.admin`. No forma parte del flujo de tenant de /internships."
+      x-vt-policy: platform.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                allowUniversityApply: {type: boolean}
+                allowCompanyRegister: {type: boolean}
+                allowStudentApply: {type: boolean}
+                openMarketWithoutFramework: {type: boolean}
+                requireFrameworkForDirectedSlots: {type: boolean}
+      responses:
+        "200":
+          description: Políticas tras el parche
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternshipPolicy"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/audit:
     get:
       tags: [admin]
@@ -8324,6 +8469,21 @@ components:
         callOfficialUrl: {type: string, nullable: true}
         callVerifiedOn: {type: string, format: date, nullable: true}
       description: Los campos call*/instrumentName sólo vienen poblados en el listado; al crear o cambiar estado salen null
+    InternshipPolicy:
+      type: object
+      required:
+        - allowUniversityApply
+        - allowCompanyRegister
+        - allowStudentApply
+        - openMarketWithoutFramework
+        - requireFrameworkForDirectedSlots
+      properties:
+        allowUniversityApply: {type: boolean, description: "Canal universidad puede postular (#477)"}
+        allowCompanyRegister: {type: boolean}
+        allowStudentApply: {type: boolean}
+        openMarketWithoutFramework: {type: boolean}
+        requireFrameworkForDirectedSlots: {type: boolean}
+        updatedAt: {type: string, format: date-time, nullable: true}
     InternshipOpportunity:
       type: object
       required: [id, organizationId, kind, title, vacancies, status]
@@ -8354,7 +8514,34 @@ components:
         subjectId: {type: string, format: uuid, nullable: true}
         hostArea: {type: string, description: "Área de la empresa (B1 · D18)", nullable: true}
         unitId: {type: string, format: uuid, nullable: true}
+        frameworkId:
+          type: string
+          format: uuid
+          nullable: true
+          description: "Marco univ↔empresa del cupo dirigido (#478). Null = mercado abierto."
+        hoursRequired:
+          type: integer
+          nullable: true
+          description: "Horas exigidas de la práctica (empresa o univ)."
+        durationWeeks:
+          type: integer
+          nullable: true
+          description: "Duración estimada en semanas."
         status: {type: string, enum: [borrador, publicada, cerrada]}
+    InternshipFramework:
+      type: object
+      required: [id, universityOrganizationId, companyOrganizationId, status, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        universityOrganizationId: {type: string, format: uuid}
+        companyOrganizationId: {type: string, format: uuid}
+        universityName: {type: string, nullable: true}
+        companyName: {type: string, nullable: true}
+        agreementId: {type: string, format: uuid, nullable: true}
+        status: {type: string, enum: [borrador, vigente, terminado]}
+        notes: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
     AcademicProgram:
       type: object
       required: [id, organizationId, name, level, status]
@@ -8399,6 +8586,9 @@ components:
         period: {type: string}
         status: {type: string, enum: [disponible, en_practica, finalizada, retirada]}
         consentRecordedAt: {type: string, format: date-time, nullable: true}
+        cohortYear: {type: integer, nullable: true, description: "Año de cohorte (filtro y ficha)"}
+        programYear: {type: integer, nullable: true, description: "Año de carrera"}
+        expectedGraduationYear: {type: integer, nullable: true, description: "Año esperado de egreso"}
     InternshipApplication:
       type: object
       required: [id, opportunityId, status, createdAt]

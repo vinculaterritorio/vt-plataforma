@@ -9,3 +9,18 @@
 .page {
   width: 100%;
 }
+
+.enlaceOperativo {
+  margin: var(--vt-space-md) 0 var(--vt-space-xl);
+}
+
+.enlacePracticas {
+  color: var(--vt-sem-text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  font-size: var(--vt-type-body);
+}
+
+.enlacePracticas:hover {
+  color: var(--vt-sem-text-primary);
+}

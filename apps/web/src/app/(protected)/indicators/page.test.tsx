@@ -19,7 +19,7 @@ describe('#344 · cifras para quien opera', () => {
     expect(tabla.textContent).not.toMatch(/need\.created_at|EXISTS|challenge\.need_id/);
     expect(screen.queryByText(/P-03|#283|data\/metricas/)).toBeNull();
     expect(within(tabla).getByText('2 de 5')).toBeDefined();
-    expect(within(tabla).getAllByText(/Propuesta/)).toHaveLength(2);
+    expect(within(tabla).getAllByText(/propuesta/i)).toHaveLength(2);
     expect(screen.getByText(/pendientes de aprobación/)).toBeDefined();
   });
 });

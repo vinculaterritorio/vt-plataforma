@@ -554,7 +554,7 @@ test.describe("#342 · mantener el catálogo de financiamiento", () => {
   test("desde la Secretaría Técnica (operador) se ofrece «Mantener el catálogo»", async ({ page, context }) => {
     await entrarComo(context, "mariaRegional");
     await page.goto("/funding", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: "Convocatorias" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Financiamiento" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Mantener el catálogo" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: /Añadir fuente/i })).toBeVisible();
     // El alta de verdad, con su fila en la base, la recorre m13-financiamiento.
@@ -566,7 +566,7 @@ test.describe("#342 · mantener el catálogo de financiamiento", () => {
   }) => {
     await entrarComo(context, sesionDelEstado);
     await page.goto("/funding", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: "Convocatorias" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Financiamiento" })).toBeVisible();
 
     // Es gestora regional de verdad, y en ese contexto: la sesión lo dice.
     const sesion = (await (await page.request.get("/api/v1/session")).json()) as {
@@ -597,7 +597,7 @@ test.describe("#342 · mantener el catálogo de financiamiento", () => {
   test("y una gestora institucional tampoco: el catálogo no es de las universidades", async ({ page, context }) => {
     await entrarComo(context, "maria");
     await page.goto("/funding", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: "Convocatorias" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Financiamiento" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Mantener el catálogo" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Añadir fuente/i })).toHaveCount(0);
   });

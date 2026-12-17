@@ -48,7 +48,6 @@ import {
   trainingResultLabel,
 } from '@/services/labels';
 import { Badge } from './Badge';
-import { ListFilters } from './ListFilters';
 import { BloqueAlta } from './BloqueAlta';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
@@ -84,6 +83,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
   /** Lo que se escribe, y lo que se ha pedido de verdad: no son lo mismo. */
   const [busqueda, setBusqueda] = useState('');
   const [consulta, setConsulta] = useState('');
+  const [altaAbierta, setAltaAbierta] = useState(false);
 
   const recargar = useCallback(async () => {
     // RF-004: `q` vacío es «tráelas todas», no «busca la cadena vacía».
@@ -147,29 +147,21 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
         </div>
       )}
 
-      {/* RF-004. Se busca al pulsar y no a cada tecla: cada búsqueda es una
-          consulta de texto completo sobre la tabla entera. */}
-      <ListFilters
-        etiqueta="Filtros de la oferta formativa"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setConsulta(busqueda.trim());
-        }}
-        acciones={
-          <Button type="submit" variant="secondary">
-            Buscar
-          </Button>
-        }
-      >
+      {/* RF-004. Búsqueda en vivo, mismo patrón que Organizaciones / Financiamiento. */}
+      <div className={styles.filtros}>
         <Input
           id="offer-buscar"
           label="Buscar en la oferta"
           type="search"
           size="compact"
           value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
+          onChange={(e) => {
+            const v = e.target.value;
+            setBusqueda(v);
+            setConsulta(v.trim());
+          }}
         />
-      </ListFilters>
+      </div>
 
       {fallo ? (
         <FalloDeCarga
@@ -189,7 +181,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           description={
             consulta
               ? `Nada en la oferta menciona «${consulta}». Vacía el campo para ver todo lo que hay.`
-              : 'Una oferta nace en borrador y sólo la ven las demás instituciones cuando se publica. Se crea en el bloque de abajo.'
+              : 'Una oferta nace en borrador y sólo la ven las demás instituciones cuando se publica. Usa «+ Nueva oferta» para registrarla.'
           }
         />
       ) : (
@@ -381,6 +373,18 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
         </>
       )}
 
+      <div className={styles.toolbar}>
+        <Button
+          type="button"
+          variant="primary"
+          size="compact"
+          aria-expanded={altaAbierta}
+          onClick={() => setAltaAbierta((v) => !v)}
+        >
+          {altaAbierta ? 'Ocultar formulario' : '+ Nueva oferta'}
+        </Button>
+      </div>
+      {altaAbierta && (
       <BloqueAlta
         obligatorios
         titulo="Nueva oferta formativa"
@@ -396,6 +400,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           void accion(async () => {
             await createOffer({ title: titulo.trim(), modality: modalidad });
             setTitulo('');
+            setAltaAbierta(false);
           });
         }}
         nota={
@@ -437,6 +442,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           }))}
         />
       </BloqueAlta>
+      )}
     </div>
   );
 }

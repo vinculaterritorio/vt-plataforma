@@ -57,6 +57,8 @@
 # 16-12-2026 · 84 -> 88 (Oleada B B3, 0133/0134): internship_report_template,
 # internship_rubric_criterion, internship_report e internship_report_score,
 # todas 1|1 (FORCE RLS).
+# 16-12-2026 · 88 -> 89 (0137, #477): internship_policy 1|1 (FORCE RLS).
+# Fila única de interruptores de canal; lectura runtime, escritura platform_admin.
 
 academic_program|1|1
 agreement|1|1
@@ -66,9 +68,9 @@ ai_agent|0|0
 ai_interaction|1|1
 ai_suggestion|1|1
 audit_event|1|1
+authentication_identity|0|0
 auth_event|0|0
 auth_transaction|0|0
-authentication_identity|0|0
 canal_carga|1|1
 canal_carga_fila|1|1
 canal_validador|0|0
@@ -96,9 +98,11 @@ indicator_measurement|1|1
 internship_application|1|1
 internship_assignment|1|1
 internship_checkpoint|1|1
+internship_framework|1|1
 internship_opportunity|1|1
 internship_opportunity_area|1|1
 internship_opportunity_program|1|1
+internship_policy|1|1
 internship_report|1|1
 internship_report_score|1|1
 internship_report_template|1|1

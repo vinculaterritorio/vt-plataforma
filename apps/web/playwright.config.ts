@@ -119,7 +119,18 @@ export default defineConfig({
     // región —la semilla no declara ninguna— y las retira. Escrito el 13-10 y
     // NO EJECUTADO: quien lo escribió tenía prohibido correr la suite.
     "**/needs-ajena-en-su-region.spec.ts",
+    // Cobertura de funciones: procesos, cifras territoriales, canal, admin.
+    "**/plataforma-funciones.spec.ts",
   ],
+  /**
+   * Specs presentes en e2e/ y fuera de testMatch (no se incorporan):
+   * - oauth-*: requieren Google real; la suite entra con sesion.ts (orden dueño).
+   * - release-real / build-validation: humo de despliegue, no del producto local.
+   * - needs-list / needs-flow / context-switch: supersedidos por m03-*,
+   *   contexto-y-fichas y pantallas (mismos flujos con acuñarSid).
+   * - tanda-1-atoms / ui-ux-visual: previews de design system, no flujos de rol.
+   * - admin-dashboard: cubierto en parte por roles/platform-admin y modulo-a.
+   */
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   /**
@@ -141,10 +152,13 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        // Edge existe en la máquina del dueño y no en un runner de Ubuntu. Sin
-        // esta condición, todo el trabajo de CI se cae al arrancar el navegador
-        // con un error que no habla de la aplicación.
-        ...(process.env.CI ? {} : { channel: "msedge" }),
+        // Edge en la máquina del dueño (Windows); Chrome/Chromium en Linux/CI.
+        // Sin canal usable, Playwright arranca Chromium embebido (CI=1 o sin Edge).
+        ...(process.env.CI
+          ? {}
+          : process.env.VT_E2E_CHANNEL
+            ? { channel: process.env.VT_E2E_CHANNEL }
+            : {}),
       },
     },
   ],

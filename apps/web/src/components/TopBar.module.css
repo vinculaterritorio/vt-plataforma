@@ -161,7 +161,10 @@
   .topBar {
     flex-wrap: wrap;
     gap: var(--vt-space-sm);
-    row-gap: var(--vt-space-sm);
+    row-gap: var(--vt-space-xs);
+    /* Misma densidad que Needs a 390: menos aire vertical en la cabecera. */
+    padding: var(--vt-space-sm) var(--vt-space-md);
+    min-height: 0;
   }
 
   .chip {

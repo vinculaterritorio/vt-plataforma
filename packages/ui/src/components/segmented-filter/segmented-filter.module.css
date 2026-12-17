@@ -1,11 +1,19 @@
 /* Promovido desde apps/web NeedsList (#126). El redondeo es de la caja, no de cada segmento. */
 .grupo {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: stretch;
+  max-width: 100%;
   border: var(--vt-border-hair) solid var(--vt-sem-border-control);
   border-radius: var(--vt-radius-sm);
-  overflow: hidden;
+  /*
+   * overflow-x: auto (no hidden): con muchas pestañas (Prácticas a 390 px)
+   * el scroll lateral tiene que mostrar el rótulo entero; hidden lo cortaba.
+   * El anillo de foco es inset, así que el scroll no lo recorta.
+   */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   background: var(--vt-sem-bg-surface);
 }
 
@@ -13,18 +21,54 @@
   border-left: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
 }
 
-/* Inactivo en secundario: lo que destaca es la opción que manda, no las otras. */
-.segmento {
+/*
+ * Tres clases (.grupo .segmento.segmento) ganan a .button.variant-*:
+ * si no, el fondo del activo lo pisa la variante y se lee como texto
+ * subrayado en vez de segmento (mismo aspecto que Necesidades).
+ * Sin media query que separe cajas en móvil: Necesidades en 390 px es un
+ * grupo unido; cajas sueltas era un cambio compartido que la rompía.
+ */
+.grupo .segmento.segmento {
+  flex: 0 0 auto;
+  white-space: nowrap;
   border-radius: 0;
   border-color: transparent;
+  background: var(--vt-sem-bg-surface);
   color: var(--vt-sem-text-secondary);
   font-weight: 500;
+  /* Sin sombra de variante; el anillo de foco lo pinta :focus-visible abajo
+   * (esta regla es más específica que .vt-focus-inset:focus-visible). */
+  box-shadow: none;
 }
 
-/* La barra inferior sostiene el estado cuando el color no basta. */
-.segmento[aria-pressed="true"] {
+.grupo .segmento.segmento[aria-pressed="true"] {
   background: var(--vt-sem-int-selected-bg);
   color: var(--vt-sem-text-link);
   font-weight: 600;
   box-shadow: inset 0 calc(-1 * var(--vt-border-thick)) 0 var(--vt-sem-int-selected-border);
+}
+
+/*
+ * Anillo INSET: `.grupo` tiene overflow:hidden y recorta cualquier sombra
+ * hacia afuera (la de .vt-focus-inset). Un outline con offset negativo
+ * también quedaría a medias; la sombra hacia adentro se ve entera.
+ */
+.grupo .segmento.segmento:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--vt-ring-width) var(--vt-sem-focus-ring);
+}
+
+.grupo .segmento.segmento[aria-pressed="true"]:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 calc(-1 * var(--vt-border-thick)) 0 var(--vt-sem-int-selected-border),
+    inset 0 0 0 var(--vt-ring-width) var(--vt-sem-focus-ring);
+}
+
+.grupo .segmento.segmento:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.grupo .segmento.segmento[aria-pressed="true"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--vt-sem-int-selected-bg);
 }

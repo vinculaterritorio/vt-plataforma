@@ -37,7 +37,6 @@ import { MIN_RAZON_ACTIVO } from '@vt/contracts';
 import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import { knowledgeKindLabel, knowledgeStatusLabel, provenanceLabel } from '@/services/labels';
 import { Badge } from './Badge';
-import { ListFilters } from './ListFilters';
 import { BloqueAlta } from './BloqueAlta';
 import { AssetLessons } from './AssetLessons';
 import styles from './NeedsList.module.css';
@@ -70,6 +69,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
   const [motivoRetiro, setMotivoRetiro] = useState('');
   /** El activo cuyas lecciones están desplegadas (#314 G3). Uno a la vez. */
   const [conLecciones, setConLecciones] = useState<string | null>(null);
+  const [altaAbierta, setAltaAbierta] = useState(false);
 
   const cargar = useCallback(async (topic?: string) => {
     const { activos: lista, total } = await listAssets(topic ? { topic } : {});
@@ -111,23 +111,6 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
     }
   };
 
-  /**
-   * Buscar NO pasa por `accion`. `accion` es para lo que cambia algo y despues
-   * recarga; usarla aqui disparaba DOS peticiones por clic —la primera sin el
-   * filtro— y ademas tapaba el error: saboteando el boton para que ignorara el
-   * tema, el test seguia en verde porque la recarga de `accion` volvia a pedir
-   * con el tema correcto. Un control con dos caminos correctos no se puede
-   * probar por ninguno.
-   */
-  const buscar = async () => {
-    setError(null);
-    try {
-      await cargar(tema || undefined);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo buscar.');
-    }
-  };
-
   if (loading) return <Cargando>Cargando activos…</Cargando>;
 
   /*
@@ -144,26 +127,22 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
         </div>
       )}
 
-      <ListFilters
-        etiqueta="Filtros del repositorio"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void buscar();
-        }}
-        acciones={
-          <Button type="submit" variant="secondary">
-            Buscar
-          </Button>
-        }
-      >
+      <div className={styles.filtros}>
         <Input
           id="k-tema"
-          label="Tema"
+          label="Buscar por tema"
+          type="search"
           size="compact"
           value={tema}
-          onChange={(e) => setTema(e.target.value)}
+          onChange={(e) => {
+            const v = e.target.value;
+            setTema(v);
+            void cargar(v.trim() || undefined).catch(() => {
+              /* el fallo de lista se pinta en la rama de abajo al reintentar */
+            });
+          }}
         />
-      </ListFilters>
+      </div>
 
       {fallo ? (
         <FalloDeCarga
@@ -379,6 +358,18 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
         </>
       )}
 
+      <div className={styles.toolbar}>
+        <Button
+          type="button"
+          variant="primary"
+          size="compact"
+          aria-expanded={altaAbierta}
+          onClick={() => setAltaAbierta((v) => !v)}
+        >
+          {altaAbierta ? 'Ocultar formulario' : '+ Nuevo activo de conocimiento'}
+        </Button>
+      </div>
+      {altaAbierta && (
       <BloqueAlta
         obligatorios
         titulo="Nuevo activo de conocimiento"
@@ -396,6 +387,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
           void accion(async () => {
             await createAsset({ kind: tipo, title: titulo.trim() });
             setTitulo('');
+            setAltaAbierta(false);
           });
         }}
         nota={
@@ -437,6 +429,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
           )}
         />
       </BloqueAlta>
+      )}
     </div>
   );
 }

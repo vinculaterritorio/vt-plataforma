@@ -461,6 +461,14 @@ export const INVENTARIO_COLGADAS: readonly EntradaColgada[] = [
       "`columnas` duplicaría ese contacto y se llevaría filas que nunca " +
       "fueron una necesidad.",
   },
+  {
+    tabla: "internship_framework",
+    sirve: false,
+    motivo:
+      "Marco bilateral univ↔empresa (#478): no cuelga de un solo organization_id " +
+      "(tiene universidad y empresa). Qué lado se lleva el marco al portar aún no " +
+      "está decidido; no se exporta en silencio.",
+  },
 ];
 
 /**

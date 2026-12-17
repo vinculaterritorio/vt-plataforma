@@ -1,6 +1,12 @@
 /**
- * NeedsList — table + card view (responsive)
- * No literal colors; saves ≠ publishes; RLS enforced
+ * Hoja compartida de listas de trabajo (estándar de presentación).
+ * Referencia: specs/001-vs01-ui/design/ESTANDAR_PRESENTACION.md
+ *
+ * La importan Necesidades, Proyectos, Desafíos, Convenios, Procesos observados
+ * y Prácticas y tesis. Cambios visuales de tabla/filtros van AQUÍ, no en CSS
+ * propio de cada módulo.
+ *
+ * No literal colors; saves ≠ publishes; RLS enforced.
  */
 
 .list {
@@ -40,6 +46,10 @@
 
 /* Acción de la lista llena: el mismo botón del estado vacío, sobre la tabla. */
 .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-md);
   margin: 0 0 var(--vt-space-lg);
 }
 
@@ -127,6 +137,19 @@
   transition: color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
+/* Misma afordancia cuando el título es un botón (cola que abre ficha en sitio). */
+button.titleLink {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
 .titleLink:hover {
   color: var(--vt-sem-text-link);
   text-decoration: underline;
@@ -142,6 +165,12 @@
   font-family: var(--vt-font-mono);
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-tertiary);
+  /*
+   * La fecha es un átomo corto (DD-MM-AAAA): no partir «31-01-» / «2027».
+   * No es nowrap de la fila entera; en móvil la celda es bloque a ancho completo
+   * y el texto cabe sin forzar scroll horizontal.
+   */
+  white-space: nowrap;
 }
 
 .visibility {
@@ -320,6 +349,79 @@
   margin-bottom: var(--vt-space-md);
 }
 
+/* Aviso de corte / filtro como enlace textual (p. ej. «Viendo sólo abiertas»).
+ * Altura ≥ control táctil: WCAG 2.5.8 (e2e accesibilidad a 390). */
+.enlaceFiltro {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0 var(--vt-space-xs);
+  margin: 0;
+  min-height: var(--vt-density-control);
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.enlaceFiltro:hover {
+  color: var(--vt-sem-int-active);
+}
+.enlaceFiltro:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/*
+ * Contenedor de las pestañas de Prácticas: el SegmentedFilter ya hace
+ * scroll horizontal con rótulos enteros; aquí sólo se evita que el padre
+ * comprima el grupo.
+ */
+.filtrosUnaFila {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.filtrosUnaFila > * {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+@media (max-width: 767px) {
+  .filtrosUnaFila :global(button) {
+    font-size: var(--vt-type-caption);
+    padding-inline: var(--vt-space-sm);
+    min-height: var(--vt-density-control);
+  }
+}
+
+/* Lista de controles sin viñeta (p. ej. políticas admin). */
+.listaPlana {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+}
+.filaPolitica {
+  margin: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /*
  * CABECERAS ORDENABLES EN MÓVIL (#225).
  *
@@ -379,6 +481,18 @@
  */
 .organizacion {
   color: var(--vt-sem-text-secondary);
+  /* Parte en espacios, no dentro de «Ltda.»; el NBSP del nombre cierra el sufijo. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+
+/* Escritorio: la columna es estrecha; ahoraap evita «Ltda.» solo. En móvil la
+   celda es bloque a ancho completo y el nombre cabe sin nowrap. */
+@media (min-width: 768px) {
+  .organizacion {
+    white-space: nowrap;
+  }
 }
 
 .propiedad {

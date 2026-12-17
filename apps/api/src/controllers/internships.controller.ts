@@ -15,7 +15,9 @@ import {
   Body,
   Param,
   Req,
-  HttpCode,  Res,  Query,
+  HttpCode,
+  Res,
+  Query,
   Injectable,
   UseGuards,
   type CanActivate,
@@ -143,14 +145,19 @@ const comoAsignacion = (f: Row) => ({
 });
 
 /**
- * B2 · D14: postular queda abierto SÓLO para universidades. Cualquier otro
- * tipo de organización recibe el mismo 403 de I-30. La universidad pasa y el
- * servicio exige enrollmentId (nunca applicantPersonId, #364).
+ * B2 · D14: postular institucional queda abierto SÓLO para universidades.
+ * Cualquier otro tipo recibe el mismo 403 de I-30 ANTES de validar el id
+ * (no debe filtrar existencia). #480: `channel=student` deja pasar; el
+ * servicio decide con allow_student_apply.
  */
 @Injectable()
 export class PostulacionCerrada implements CanActivate {
   canActivate(context: import("@nestjs/common").ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest<{ context?: { organizationKind?: string } }>();
+    const req = context.switchToHttp().getRequest<{
+      body?: { channel?: string };
+      context?: { organizationKind?: string };
+    }>();
+    if (String(req.body?.channel ?? "").trim() === "student") return true;
     if (req.context?.organizationKind === "universidad") return true;
     throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, practicas.MENSAJE_POSTULACION_CERRADA);
   }
@@ -482,6 +489,7 @@ export class InternshipsController {
   @Post("opportunities/:id/applications")
   @HttpCode(201)
   @RequirePolicy("internship.apply")
+  @UseGuards(PostulacionCerrada)
   async postular(
     @Param("id", IdDeRuta) id: string,
     @Body() body: practicas.PostulacionInput & { channel?: string },
@@ -495,12 +503,6 @@ export class InternshipsController {
         practicas.postularComoEstudiante(tx, ctx, id, body ?? {}),
       );
     } else {
-      if (ctx.organizationKind !== "universidad") {
-        throw new DomainError(
-          ErrorCodes.AUTH_FORBIDDEN,
-          practicas.MENSAJE_POSTULACION_CERRADA,
-        );
-      }
       await enTransaccion((tx) => practicas.registrarPostulacion(tx, ctx, id, body ?? {}));
     }
     const filas = await enTransaccion((tx) => practicas.listarPostulaciones(tx, ctx, id));
@@ -838,17 +840,22 @@ export class InternshipsController {
     );
   }
 
-  /** B4 · D23: borrador por sección con IA (nunca nota ni firma). */
+  /**
+   * B4 · D23: propone borrador por sección con IA (nunca nota ni firma).
+   * Por defecto NO guarda: la propuesta vuelve a pantalla. Con `aceptar: true`
+   * persiste en el borrador (o crea uno) y exige revisión humana antes de firmar.
+   */
   @Post("assignments/:id/reports/actions/draft-with-ai")
   @HttpCode(200)
   @RequirePolicy("internship.reports.write")
   async borradorConIa(
     @Param("id", IdDeRuta) id: string,
-    @Body() body: { templateId?: string; periodLabel?: string },
+    @Body() body: { templateId?: string; periodLabel?: string; aceptar?: boolean },
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
+    const aceptar = body?.aceptar === true;
     const out = await enTransaccion(async (tx) => {
       const ctxBorrador = await informesIa.prepararContextoBorrador(
         tx,
@@ -911,19 +918,13 @@ export class InternshipsController {
         throw e;
       }
 
-      const drafts: informesIa.BorradorPorSeccion[] = ctxBorrador.secciones.map(
-        (s, i) => {
-          const sug = resultado.suggestions[i];
-          const draft = sug
-            ? informesIa.sinIdentidades(String(sug.text ?? ""))
-            : `Borrador pendiente de revisión humana para «${s.title}».`;
-          return {
-            code: s.code,
-            title: s.title,
-            draft: draft || `Borrador de «${s.title}».`,
-          };
-        },
-      );
+      const drafts: informesIa.BorradorPorSeccion[] =
+        informesIa.mapearSugerenciasABorradores(
+          ctxBorrador.secciones,
+          resultado.suggestions,
+          ctxBorrador.resumenSeguimientos,
+          ctxBorrador.nombres,
+        );
       const content: Record<string, string> = {};
       for (const d of drafts) content[d.code] = d.draft;
 
@@ -951,7 +952,20 @@ export class InternshipsController {
       });
       const aiInteractionId = interaccion[0] ? String(interaccion[0].id) : null;
 
-      return informesIa.persistirBorradorAsistido(tx, ctx, {
+      if (!aceptar) {
+        return {
+          report: null as Record<string, unknown> | null,
+          sections: drafts,
+          provider: resultado.provider,
+          model: resultado.model,
+          content,
+          aiInteractionId,
+          templateId: ctxBorrador.templateId,
+          periodLabel: ctxBorrador.periodLabel,
+        };
+      }
+
+      const persistido = await informesIa.persistirBorradorAsistido(tx, ctx, {
         assignmentId: ctxBorrador.assignmentId,
         templateId: ctxBorrador.templateId,
         periodLabel: ctxBorrador.periodLabel,
@@ -961,14 +975,23 @@ export class InternshipsController {
         provider: resultado.provider,
         model: resultado.model,
       });
+      return {
+        ...persistido,
+        content,
+        aiInteractionId,
+        templateId: ctxBorrador.templateId,
+        periodLabel: ctxBorrador.periodLabel,
+      };
     });
     return {
-      report: comoInforme(out.report),
+      report: out.report ? comoInforme(out.report) : null,
       sections: out.sections,
       provider: out.provider,
       model: out.model,
-      aviso:
-        "Esto es un borrador propuesto por IA. Revísalo y edítalo antes de firmar. La IA no pone nota ni firma.",
+      propuesta: !aceptar,
+      aviso: aceptar
+        ? "Borrador con asistencia de IA guardado. Revísalo y edítalo antes de firmar. La IA no pone nota ni firma."
+        : "Esto es una propuesta de IA. Acéptala o descártala; no se guarda hasta que la aceptes. La IA no pone nota ni firma.",
     };
   }
 

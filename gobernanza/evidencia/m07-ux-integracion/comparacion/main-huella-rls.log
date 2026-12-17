@@ -1,0 +1,4 @@
+la huella RLS del esquema cambió frente a db/huella-rls.txt:
+> internship_framework|1|1
+> internship_policy|1|1
+Si el cambio es legítimo, regenera la huella EN EL MISMO COMMIT y di por qué (una tabla nueva de inquilino necesita FORCE RLS).

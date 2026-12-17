@@ -125,6 +125,7 @@ describe('#223 — indicador de obligatorio, formulario por formulario', () => {
   it('/units: el nombre sí, «cuelga de» no (vacío = raíz)', async () => {
     conRol('gestor_institucional');
     render(<UnitsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /\+ Nueva unidad/i }));
     const nombre = await screen.findByLabelText('Nombre de la unidad');
     esperaObligatorio(nombre);
     esperaOpcional(screen.getByLabelText('Cuelga de'));

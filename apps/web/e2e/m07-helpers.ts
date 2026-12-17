@@ -6,7 +6,45 @@ import { acunarSid, SEMILLA } from "./sesion";
 import { URL_API } from "./entorno";
 import { consultar, lit, valor } from "./oraculo";
 
-export const marca = (que: string) => `VTQA-REC-${que}-${Date.now().toString(36)}`;
+/**
+ * Nombre legible para pantallas + sufijo único (antes era VTQA-…).
+ * El e2e sigue pudiendo localizar por el texto completo.
+ */
+const ETIQUETAS: Record<string, string> = {
+  carrera: "Ingeniería en Alimentos",
+  est: "Camila Soto",
+  opp: "Práctica en control de calidad",
+  "tesis-b5": "Tesis anclada a desafío",
+  "proy-b5": "Proyecto colaborativo territorial",
+  "tpl-b3": "Informe final de práctica",
+  "opp-contra-b5": "Práctica de contraparte",
+  "opp-b2": "Práctica en gestión de inventario",
+  "est-b2": "Diego Núñez",
+  "carrera-b2": "Agronomía",
+};
+
+/** Contador por proceso: evita colisión cuando dos specs llaman en el mismo segundo. */
+let _marcaSeq = 0;
+
+export const marca = (que: string) => {
+  const clave = que.replace(/-b\d+$/, (m) => m); // conserva -b2 etc. si está en mapa
+  const base =
+    ETIQUETAS[que] ??
+    ETIQUETAS[clave] ??
+    (que.startsWith("carrera")
+      ? "Carrera de prueba"
+      : que.startsWith("est")
+        ? "Estudiante de prueba"
+        : que.startsWith("opp")
+          ? "Oportunidad de práctica"
+          : que.startsWith("tpl")
+            ? "Plantilla de informe"
+            : que.replace(/-/g, " "));
+  // Sufijo único: ms + secuencia (hora sola colisionaba entre specs en paralelo).
+  _marcaSeq += 1;
+  const uniq = `${Date.now().toString(36)}-${_marcaSeq.toString(36)}`;
+  return `${base} (${uniq})`;
+};
 
 export async function abrirPracticas(page: Page) {
   await page.goto("/internships", { waitUntil: "networkidle" });
@@ -15,11 +53,38 @@ export async function abrirPracticas(page: Page) {
   ).toBeVisible({ timeout: 20_000 });
 }
 
+/** Abre el BloqueAlta plegado de nueva oportunidad (mismo patrón que Estudiantes). */
+export async function abrirAltaOportunidad(page: Page) {
+  const btn = page.getByRole("button", {
+    name: /\+?\s*nueva oportunidad de pr[áa]ctica o tesis/i,
+  });
+  if (await btn.isVisible().catch(() => false)) {
+    await btn.click();
+  }
+  await expect(page.getByLabel(/nombre de la oportunidad/i)).toBeVisible({
+    timeout: 10_000,
+  });
+}
+
 export async function pestana(page: Page, nombre: RegExp | string) {
+  // Mismo control que Necesidades: SegmentedFilter (role=group + aria-pressed).
   await page
-    .getByRole("tablist", { name: /secciones de pr[áa]cticas/i })
-    .getByRole("tab", { name: nombre })
+    .getByRole("group", { name: /secciones de pr[áa]cticas/i })
+    .getByRole("button", { name: nombre })
     .click();
+}
+
+/**
+ * Fila de oportunidad/asignación/plantilla.
+ * Las asignaciones usan <tbody data-testid="asig-…"> que envuelve la fila y el
+ * detalle expandido, así getByLabel/getByRole ven seguimiento y Cerrar.
+ */
+export function filaPorTexto(page: Page, texto: string | RegExp) {
+  // hasText con string hace coincidencia de subcadena (case-sensitive en
+  // Playwright); con RegExp, la que pase el llamador. Sin new RegExp(var).
+  return page
+    .locator('[data-testid^="op-"], [data-testid^="asig-"], [data-testid^="tpl-"]')
+    .filter({ hasText: texto });
 }
 
 export async function elegirOpcion(page: Page, selector: string, texto: string) {

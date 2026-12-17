@@ -25,6 +25,17 @@ vi.mock('@/services/procesos', () => ({
   obtenerProcesoObservado: vi.fn(),
 }));
 
+const sesionMock = vi.fn(() => ({
+  session: {
+    platformAdmin: false,
+    activeContext: { organizationKind: 'estado', organizationName: 'GORE' },
+  },
+  loading: false,
+}));
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => sesionMock(),
+}));
+
 const lista = vi.mocked(listarProcesosObservados);
 const uno = vi.mocked(obtenerProcesoObservado);
 
@@ -45,6 +56,13 @@ const errorConStatus = (status: number, message: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   lista.mockResolvedValue([]);
+  sesionMock.mockImplementation(() => ({
+    session: {
+      platformAdmin: false,
+      activeContext: { organizationKind: 'estado', organizationName: 'GORE' },
+    },
+    loading: false,
+  }));
 });
 
 describe('ProcesosObservadosList', () => {
@@ -165,5 +183,20 @@ describe('ProcesosObservadosList', () => {
     expect(await within(detalle).findByText('Ñuble')).not.toBeNull();
     // La fila del listado sigue ahí.
     expect(screen.getByRole('button', { name: 'Frío en poscosecha' })).not.toBeNull();
+  });
+
+  it('universidad sin permiso regional: no pide la lista (evita 403 en consola)', async () => {
+    sesionMock.mockImplementation(() => ({
+      session: {
+        platformAdmin: false,
+        activeContext: { organizationKind: 'universidad', organizationName: 'UnACh' },
+      },
+      loading: false,
+    }));
+    render(<ProcesosObservadosList />);
+    expect(
+      await screen.findByText(/gobierno regional que observa su región/i),
+    ).not.toBeNull();
+    expect(lista).not.toHaveBeenCalled();
   });
 });

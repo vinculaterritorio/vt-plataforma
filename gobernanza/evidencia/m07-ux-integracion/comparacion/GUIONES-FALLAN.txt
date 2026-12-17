@@ -1,0 +1,12 @@
+# Pruebas de guiones en rojo — rama vs main (misma corrida de puerta dual)
+
+## Rama `cursor/m07-ux-integracion-8dac` (log /tmp/vt-puerta-675131)
+not ok 95 - el repositorio de verdad: el control corre, mide algo y no deja nada sin declarar
+not ok 168 - el árbol real cumple la regla
+
+## origin/main `9ffefcac` (log /tmp/vt-puerta-702737)
+not ok 168 - el árbol real cumple la regla
+not ok 724 - el denominador escrito coincide con un recuento de los servicios
+
+La 168 es común y preexistente. La 95 (rama) y la 724 (main) no son la misma
+prueba; ninguna la introduce el trabajo de UX M07 de esta rama.

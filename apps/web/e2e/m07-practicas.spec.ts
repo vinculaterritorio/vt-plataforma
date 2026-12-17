@@ -21,22 +21,14 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo } from "./sesion";
-
-/** Prefijo reconocible: los datos quedan en la base entre corridas. */
-const marca = (que: string) => `VTQA-M07-${que}-${Date.now().toString(36)}`;
-
-async function abrirPracticas(page: Page) {
-  await page.goto("/internships", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: /pr[áa]cticas y tesis/i })).toBeVisible({
-    timeout: 15_000,
-  });
-}
+import { abrirAltaOportunidad, abrirPracticas, marca } from "./m07-helpers";
 
 /** Crea una oportunidad y devuelve su fila en la lista. */
 async function crearOportunidad(page: Page, titulo: string) {
+  await abrirAltaOportunidad(page);
   await page.getByRole("textbox", { name: "Nombre de la oportunidad" }).fill(titulo);
   await page.getByRole("button", { name: "Guardar oportunidad" }).click();
-  const fila = page.getByRole("listitem").filter({ hasText: titulo });
+  const fila = page.locator('[data-testid^="op-"], [data-testid^="asig-"]').filter({ hasText: titulo });
   await expect(fila, "la oportunidad no apareció en la lista").toBeVisible();
   return fila;
 }
@@ -46,11 +38,11 @@ test.describe("M07 · publicar exige un plazo, y la pantalla no lo esconde", () 
     await entrarComo(context, "carla");
     await abrirPracticas(page);
 
-    const titulo = marca("borrador");
+    const titulo = marca("opp");
     const fila = await crearOportunidad(page, titulo);
 
     await expect(fila).toContainText("Borrador");
-    await expect(fila, "nació con un plazo que nadie puso").toContainText(/sin plazo definido/i);
+    await expect(fila, "nació con un plazo que nadie puso").toContainText(/—/i);
   });
 
   test("pulsar «Publicar» pide el plazo en vez de mandar una petición que fallaría", async ({
@@ -67,7 +59,7 @@ test.describe("M07 · publicar exige un plazo, y la pantalla no lo esconde", () 
     });
 
     await abrirPracticas(page);
-    const fila = await crearOportunidad(page, marca("plazo"));
+    const fila = await crearOportunidad(page, marca("opp"));
 
     await fila.getByRole("button", { name: "Publicar" }).click();
 
@@ -88,7 +80,7 @@ test.describe("M07 · publicar exige un plazo, y la pantalla no lo esconde", () 
   }) => {
     await entrarComo(context, "carla");
     await abrirPracticas(page);
-    const fila = await crearOportunidad(page, marca("publicada"));
+    const fila = await crearOportunidad(page, marca("opp"));
 
     await fila.getByRole("button", { name: "Publicar" }).click();
     await fila.getByRole("textbox", { name: /hasta cu[áa]ndo/i }).fill("2026-12-31");

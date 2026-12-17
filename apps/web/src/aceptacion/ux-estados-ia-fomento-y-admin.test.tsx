@@ -235,6 +235,7 @@ describe('VT-UX-VIS-001 · guardar y publicar son actos distintos y se ven disti
     formacion.listOffers.mockResolvedValue({ ofertas: [], total: 0 });
     render(<TrainingOffers organizationId="org-A" />);
 
+    fireEvent.click(await screen.findByRole('button', { name: /\+ Nueva oferta/i }));
     expect(
       await screen.findByText(/Nace en borrador: sólo la ve tu institución/),
       'el alta no explica que guardar no publica',
@@ -310,10 +311,10 @@ describe('VT-UX-FUND-001 · fuente, vigencia y carácter no vinculante visibles'
     // sirve para decidir.
     expect(fila.getByText(/Capital Semilla · CORFO \(estado\)/)).toBeDefined();
     // Vigencia: cuándo abre y cuándo cierra.
-    expect(fila.getByText(/Abre el .+cierra el/)).toBeDefined();
+    expect(fila.getByText(/Abre .+cierra /)).toBeDefined();
     // Fuente comprobable: la página oficial y cuándo se miró.
     expect(fila.getByRole('link', { name: 'Bases oficiales' })).toBeDefined();
-    expect(fila.getByText(/comprobadas el/)).toBeDefined();
+    expect(fila.getByText(/04-09-2026/)).toBeDefined();
   });
 
   it('VT-UX-FUND-001 · las pre-evaluaciones declaran su carácter no vinculante en la cabecera y en cada fila', async () => {

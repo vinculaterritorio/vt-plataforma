@@ -68,6 +68,20 @@
   margin-bottom: var(--vt-space-lg);
 }
 
+/* Portabilidad y bloques informativos: superficie neutra (no verde de éxito). */
+.panelNeutro {
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  color: var(--vt-sem-text-primary);
+  border-radius: var(--vt-radius-md);
+  font-size: var(--vt-type-body);
+  margin-bottom: var(--vt-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+}
+
 /* ─ Tabla ──────────────────────────────────────────── */
 
 .tableContainer {

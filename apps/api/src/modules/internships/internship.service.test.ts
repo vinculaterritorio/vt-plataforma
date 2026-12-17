@@ -169,18 +169,30 @@ const inscritaDisponible = {
   status: "disponible",
   consent_recorded_at: "2026-12-01T00:00:00Z",
 };
+/** #477: leerPoliticas exige la fila; canal universidad encendido por defecto. */
+const POLITICA_ABIERTA = {
+  allow_university_apply: true,
+  allow_company_register: true,
+  allow_student_apply: false,
+  open_market_without_framework: true,
+  require_framework_for_directed_slots: true,
+  updated_at: null,
+};
+
 const paraPostular = (
   op: Record<string, unknown> = publicadaAbierta,
   inscrita: unknown[] = [inscritaDisponible],
 ) =>
   base((sql) =>
-    /FROM student_enrollment/.test(sql)
-      ? inscrita
-      : /FROM internship_opportunity/.test(sql)
-        ? [op]
-        : /FROM internship_application/.test(sql)
-          ? []
-          : null,
+    /FROM internship_policy/.test(sql)
+      ? [POLITICA_ABIERTA]
+      : /FROM student_enrollment/.test(sql)
+        ? inscrita
+        : /FROM internship_opportunity/.test(sql)
+          ? [op]
+          : /FROM internship_application/.test(sql)
+            ? []
+            : null,
   );
 
 describe("postular (RF-005, B2 · D14): universidad con enrollmentId", () => {

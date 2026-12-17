@@ -1,0 +1,84 @@
+/**
+ * Cifras compactas del estándar de presentación.
+ * Sólo tokens semánticos. Compartido por cualquier pantalla de trabajo.
+ */
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: var(--vt-space-sm);
+  margin: 0 0 var(--vt-space-xs);
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-sm);
+}
+
+.valor {
+  font-size: var(--vt-type-h2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--vt-sem-text-primary);
+  line-height: 1.2;
+}
+
+.rotulo {
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+  line-height: 1.35;
+}
+
+.aviso {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-tertiary);
+}
+
+/*
+ * Móvil: rejilla 2 columnas baja (no empuja la lista fuera del primer viewport).
+ * ESTANDAR_PRESENTACION.md §cifras — el resumen no debe ocupar la 1.ª pantalla.
+ */
+@media (max-width: 640px) {
+  /* Una sola franja: la lista debe verse en el primer viewport. */
+  .rejilla {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--vt-space-xs);
+    margin-bottom: var(--vt-space-xs);
+    overflow-x: auto;
+  }
+
+  .tarjeta {
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    min-width: 3.25rem;
+    max-width: none;
+    padding: var(--vt-space-hair) var(--vt-space-xs);
+  }
+
+  .valor {
+    font-size: var(--vt-type-ui);
+    line-height: 1.1;
+  }
+
+  .rotulo {
+    font-size: var(--vt-type-micro);
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .aviso {
+    display: none;
+  }
+}

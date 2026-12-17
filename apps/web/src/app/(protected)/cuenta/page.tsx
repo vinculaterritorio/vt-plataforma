@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@vt/ui';
 import { EnlaceAccion } from '@/components/EnlaceAccion';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { getAuthStatus, logout, type EstadoDeAcceso } from '@/services/session';
 import { canManageMemberships, getRoleLabel } from '@/services/roles';
@@ -124,11 +125,10 @@ export default function CuentaPage() {
   if (!session) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Cuenta y sesión</h1>
-        <p className={styles.caption}>
-          No hay una sesión que mostrar. Vuelve a entrar desde la pantalla de
-          acceso.
-        </p>
+        <PageHeader
+          titulo="Cuenta y sesión"
+          bajada="No hay una sesión que mostrar. Vuelve a entrar desde la pantalla de acceso."
+        />
       </div>
     );
   }
@@ -145,13 +145,11 @@ export default function CuentaPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Cuenta y sesión</h1>
-        <p className={styles.caption}>
-          Esta pantalla no guarda nada: es lo que el servidor ya sabe de tu
-          sesión. Cerrar sesión es lo único que actúa desde aquí.
-        </p>
-      </div>
+      <PageHeader
+        organizacion={ctx?.organizationName}
+        titulo="Cuenta y sesión"
+        bajada="Esta pantalla no guarda nada: es lo que el servidor ya sabe de tu sesión. Cerrar sesión es lo único que actúa desde aquí."
+      />
 
       <div className={styles.bloques}>
         <section className={styles.bloque} aria-labelledby="cuenta-quien">

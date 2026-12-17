@@ -121,6 +121,8 @@ export function construirBase({ base, clave, raiz = RAIZ, psql, registrar = () =
 
   // db/seed-dev.sql, NO otro: es el que trae las identidades …031/032/033 de las pruebas.
   psql("vt_migrator", base, ["-q", "-v", "ON_ERROR_STOP=1", "-f", "-"], readFileSync(join(raiz, "db", "seed-dev.sql")));
+  // GORE + regional_observation (#332/#355): superusuario por el sello del disparador.
+  psql(SUPERUSUARIO, base, ["-q", "-v", "ON_ERROR_STOP=1", "-f", "-"], readFileSync(join(raiz, "db", "seeds", "gobierno-regional-dev.sql")));
   psql(SUPERUSUARIO, base, ["-q", "-v", "ON_ERROR_STOP=1", "-f", "-"], readFileSync(join(raiz, "db", "seeds", "indicadores-propuestos.sql")));
   const tablas = psql(SUPERUSUARIO, base, ["-qAtc", "SELECT count(*) FROM pg_tables WHERE schemaname='public'"]).trim();
   const recibos = psql(SUPERUSUARIO, base, ["-qAtc", "SELECT count(*) FROM schema_migration"]).trim();

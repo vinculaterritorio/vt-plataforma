@@ -1,0 +1,310 @@
+/**
+ * Prácticas y tesis — sólo lo que no está en el estándar compartido.
+ * Tabla, filtros y cifras: NeedsList.module.css + ResumenCifras.
+ * Aquí: listas de sección (oferta/asignaciones), editores de informe/plantilla.
+ * Sólo tokens semánticos. Cero hex, cero --vt-p-*.
+ */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+  padding-bottom: var(--vt-space-3xl, 3rem);
+}
+
+.filaDestacada {
+  outline: var(--vt-border-thick) solid var(--vt-sem-border-strong);
+  outline-offset: -2px;
+  background: var(--vt-sem-bg-sunken);
+}
+
+/* Título y línea secundaria apilados (evita «títuloDescripción» pegados). */
+.celdaTitulo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+.tituloFila {
+  display: block;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+
+.accionesCelda {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--vt-space-sm);
+  align-items: center;
+}
+
+.enlaceAccion {
+  appearance: none;
+  background: none;
+  border: 0;
+  /* WCAG 2.5.8: sin padding el caption mide ~20 px de alto y el e2e en 390 lo
+   * marca (aparece cuando la lista ya tiene oportunidades). */
+  padding: var(--vt-space-xs) 0;
+  margin: 0;
+  min-height: 24px;
+  font: inherit;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-link);
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.enlaceAccion:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+  border-radius: var(--vt-radius-xs);
+}
+
+.detalleExpandido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  padding: var(--vt-space-sm) 0;
+}
+
+/* —— Listas de sección (oferta, estudiantes, asignaciones, plantillas) —— */
+.lista {
+  list-style: none;
+  margin: 0 0 var(--vt-space-lg);
+  padding: 0;
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-md) 0;
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.fila:last-child {
+  border-bottom: none;
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+.titulo {
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.meta {
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.fundamento {
+  display: block;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+
+.acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  min-width: 260px;
+  width: 100%;
+}
+
+.bajada {
+  margin: 0 0 var(--vt-space-md);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+  line-height: 1.5;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  margin: 0 0 var(--vt-space-md);
+}
+
+.filtro {
+  margin: 0 0 var(--vt-space-md);
+  max-width: 28rem;
+}
+
+/* —— Editor de informe —— */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  width: 100%;
+}
+
+.editorLectura {
+  gap: var(--vt-space-sm);
+}
+
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+.seccionTitulo {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+/* Misma columna que el resto del formulario (campo a ancho completo). */
+.criterios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.propuestaIa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-ai-surface);
+  border: var(--vt-border-thick) dashed var(--vt-sem-ai-border);
+  border-radius: var(--vt-radius-md);
+}
+
+.propuestaIaRotulo {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vt-sem-ai-text);
+}
+
+.propuestaIaTexto {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  line-height: 1.55;
+  color: var(--vt-sem-text-primary);
+  white-space: pre-wrap;
+  /* break-word (no anywhere): evita partir «Ltda.» solo en 390 px. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: var(--vt-space-xs);
+}
+
+.propuestaIaSeccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  padding-block: var(--vt-space-sm);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.propuestaIaSeccion:last-of-type {
+  border-bottom: none;
+}
+
+.editorAcciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  align-items: center;
+}
+
+.revisado {
+  margin: var(--vt-space-sm) 0;
+}
+
+.contenidoLeido {
+  margin: 0;
+  padding: var(--vt-space-sm);
+  background: var(--vt-sem-bg-sunken);
+  border-radius: var(--vt-radius-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--vt-type-body);
+  color: var(--vt-sem-text-primary);
+}
+
+/* —— Editor de plantilla —— */
+.plantillaEditor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  margin-bottom: var(--vt-space-lg);
+}
+
+.listaDinamica {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.filaDinamica {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  align-items: flex-end;
+}
+
+.filaDinamica > *:first-child {
+  flex: 1 1 120px;
+}
+
+.filaDinamica > *:nth-child(2) {
+  flex: 2 1 180px;
+}
+
+@media (max-width: 640px) {
+  .fila {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filaDinamica {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -42,7 +42,24 @@ export function SegmentedFilter<T extends string>({
       size={size}
       aria-pressed={activo}
       className={`${styles.segmento} vt-focus-inset`}
-      onClick={elegir}
+      onClick={(e) => {
+        const grupo = e.currentTarget.closest('[role="group"]');
+        elegir();
+        /*
+         * Tras cambiar el filtro el árbol padre suele rematar (lista/skeleton)
+         * y el foco cae a <body>, que Chrome desplaza al inicio. Enter/Espacio
+         * disparan este mismo click. Se recupera el segmento activo sin scroll,
+         * tras el commit de React (doble rAF: layout + paint).
+         */
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const vivo = grupo?.querySelector(
+              'button[aria-pressed="true"]',
+            ) as HTMLButtonElement | null;
+            vivo?.focus({ preventScroll: true });
+          });
+        });
+      }}
     >
       {texto}
     </Button>

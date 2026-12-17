@@ -7,11 +7,12 @@
 'use client';
 
 import type { MouseEvent } from 'react';
-import { Badge, Button } from '@vt/ui';
+import { Button } from '@vt/ui';
 import type { AdminMembership } from '@/services/memberships';
 import { getRoleLabel } from '@/services/roles';
 import styles from './MembershipsTable.module.css';
 import { Cargando } from '../Cargando';
+import { Badge } from '../Badge';
 
 /*
  * Aquí NO hay `onRefresh`. Llegaba de origin/main declarada en la interfaz y
@@ -41,16 +42,19 @@ interface MembershipsTableProps {
   ownMembershipId?: string | null;
 }
 
-const statusBadgeTone = (status: string): 'success' | 'warning' | 'danger' => {
+/** Mapeo al Badge local (mismo que Necesidades): converted/draft/archived. */
+const statusBadgeStatus = (
+  status: string,
+): 'converted' | 'draft' | 'archived' | 'warning' => {
   switch (status) {
     case 'active':
-      return 'success';
+      return 'converted';
     case 'suspended':
       return 'warning';
     case 'revoked':
-      return 'danger';
+      return 'archived';
     default:
-      return 'success';
+      return 'draft';
   }
 };
 
@@ -127,7 +131,7 @@ export function MembershipsTable({
                 {getRoleLabel(m.role)}
               </td>
               <td data-label="Estado" className={styles.status}>
-                <Badge tone={statusBadgeTone(m.status)}>
+                <Badge status={statusBadgeStatus(m.status)}>
                   {statusLabel(m.status)}
                 </Badge>
               </td>

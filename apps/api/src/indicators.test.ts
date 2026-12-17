@@ -86,7 +86,19 @@ describe("C-17: GET /indicators/snapshot", () => {
     const ids = body.indicators.map((i) => i.id);
     // M-07 entra en #315. Hasta entonces esta prueba exigía que NO estuviera
     // («no hay evento de emisión IA»), y el evento existía desde antes.
-    expect(ids).toEqual(["M-03", "M-04", "M-05", "M-06", "M-07", "M-08", "M-12"]);
+    expect(ids).toEqual([
+      "M-03",
+      "M-04",
+      "M-05",
+      "M-06",
+      "M-07",
+      "M-08",
+      "M-12",
+      "PRAC-01",
+      "PRAC-02",
+      "PRAC-03",
+      "PRAC-04",
+    ]);
     expect(ids).not.toContain("M-14");
     const m07 = body.indicators.find((i) => i.id === "M-07")!;
     const m03 = body.indicators.find((i) => i.id === "M-03")!;

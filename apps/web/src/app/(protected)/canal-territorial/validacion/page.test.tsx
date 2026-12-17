@@ -154,19 +154,19 @@ describe('/canal-territorial/validacion · la cola', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Validación del canal territorial' })).not.toBeNull();
     expect(pedirCola).toHaveBeenCalledWith('draft');
 
-    const fila = screen.getByRole('button', { name: /Pérdidas de agua/ });
+    const fila = screen.getByRole('button', { name: /Pérdidas de agua/ }).closest('tr')!;
     // Ficha mínima: sector (nombre del catálogo), comuna y fecha.
     expect(fila.textContent).toContain('Medioambiente');
     expect(fila.textContent).toContain('Chillán');
     expect(fila.textContent).toContain('20-10-2026');
     // El deseo del gestor, como nota — con su advertencia (FR-003).
-    expect(fila.textContent).toContain('Deseo del gestor: pública — no es la visibilidad vigente');
+    expect(fila.textContent).toContain('pública — no es la visibilidad vigente');
     // La cola no pinta ninguna «visibilidad vigente»: el deseo no gobierna.
     expect(fila.textContent).not.toContain('Visibilidad vigente');
     // El contacto jamás viaja en listados (FR-001, SC-005).
     expect(screen.queryByText(/contacto@mchillan/)).toBeNull();
     // La fila sin deseo no inventa una nota.
-    expect(screen.getByRole('button', { name: /Escuela rural/ }).textContent).not.toContain('Deseo del gestor');
+    expect(screen.getByRole('button', { name: /Escuela rural/ }).closest('tr')!.textContent).not.toContain('Deseo del gestor');
     // El recuento sale del total del servidor.
     expect(screen.getByText('2 borradores')).not.toBeNull();
     expect(await axe(container)).toHaveNoViolations();

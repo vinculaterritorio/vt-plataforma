@@ -81,6 +81,7 @@ export const RUTA_DEL_TIPO: Record<string, { ruta: string; ficha: boolean }> = {
   capability: { ruta: "/capabilities", ficha: false },
   knowledge_asset: { ruta: "/knowledge", ficha: false },
   training_offer: { ruta: "/training", ficha: false },
+  // Sin ruta `/internships/:id`; el aterrizaje profundo va por query (ver enlaceDe).
   internship_opportunity: { ruta: "/internships", ficha: false },
 };
 
@@ -100,6 +101,11 @@ export const NOMBRE_DEL_TIPO: Record<string, string> = {
 export const enlaceDe = (tipo: string, id: string): string | null => {
   const d = RUTA_DEL_TIPO[tipo];
   if (!d) return null;
+  // Práctica: no hay ficha `/internships/:id`. El resultado SIEMPRE lleva a la
+  // oportunidad concreta (`?oportunidad=`), nunca a `/internships` genérico.
+  if (tipo === "internship_opportunity") {
+    return `${d.ruta}?oportunidad=${encodeURIComponent(id)}`;
+  }
   return d.ficha ? `${d.ruta}/${id}` : d.ruta;
 };
 

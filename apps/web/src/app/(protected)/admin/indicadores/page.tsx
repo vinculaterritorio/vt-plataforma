@@ -46,7 +46,9 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CircleCheck, CircleDashed } from 'lucide-react';
-import { Alert, Badge, Button } from '@vt/ui';
+import { Alert, Button } from '@vt/ui';
+import { Badge } from '@/components/Badge';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import {
@@ -104,14 +106,18 @@ export default function FirmaDeIndicadoresPage() {
     // qué hacer y sin pedir nada al servidor.
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>{TITULO}</h1>
-        <p className={styles.subtitle}>
-          No tienes permiso para firmar indicadores. Firmar una fórmula es de quien
-          administra la plataforma, porque queda acordada para todo el ecosistema.
-          Si necesitas ese acceso, pídeselo a quien la administra. El catálogo y el
-          estado de cada fórmula se pueden consultar en{' '}
-          <Link href="/indicators">Cifras de operación</Link>.
-        </p>
+        <PageHeader
+          titulo={TITULO}
+          bajada={
+            <>
+              No tienes permiso para firmar indicadores. Firmar una fórmula es de quien
+              administra la plataforma, porque queda acordada para todo el ecosistema.
+              Si necesitas ese acceso, pídeselo a quien la administra. El catálogo y el
+              estado de cada fórmula se pueden consultar en{' '}
+              <Link href="/indicators">Cifras de operación</Link>.
+            </>
+          }
+        />
       </div>
     );
   }
@@ -120,12 +126,10 @@ export default function FirmaDeIndicadoresPage() {
   if (!org) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>{TITULO}</h1>
-        <p className={styles.subtitle}>
-          Para ver el catálogo de indicadores necesitas un contexto de trabajo: el
-          servidor sólo entrega la lista dentro de una organización. Firmar no
-          depende de ella; la firma lleva tu identidad, no la de la organización.
-        </p>
+        <PageHeader
+          titulo={TITULO}
+          bajada="Para ver el catálogo de indicadores necesitas un contexto de trabajo: el servidor sólo entrega la lista dentro de una organización. Firmar no depende de ella; la firma lleva tu identidad, no la de la organización."
+        />
         <p className={styles.subtitle}>
           <Link href="/contexto">Elegir contexto</Link>
         </p>
@@ -137,6 +141,7 @@ export default function FirmaDeIndicadoresPage() {
     <CatalogoParaFirmar
       firmante={session.displayName}
       organizacionId={org.organizationId}
+      organizacionNombre={org.organizationName}
     />
   );
 }
@@ -144,9 +149,11 @@ export default function FirmaDeIndicadoresPage() {
 function CatalogoParaFirmar({
   firmante,
   organizacionId,
+  organizacionNombre,
 }: {
   firmante: string;
   organizacionId: string;
+  organizacionNombre?: string;
 }) {
   const [defs, setDefs] = useState<IndicatorDefinition[] | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -218,7 +225,7 @@ function CatalogoParaFirmar({
 
   if (cargando && !defs) {
     return (
-      <Marco>
+      <Marco organizacion={organizacionNombre}>
         <Cargando>Cargando el catálogo de indicadores…</Cargando>
       </Marco>
     );
@@ -226,7 +233,7 @@ function CatalogoParaFirmar({
 
   if (fallo && !defs) {
     return (
-      <Marco>
+      <Marco organizacion={organizacionNombre}>
         <FalloDeCarga
           que="No se pudo cargar el catálogo de indicadores."
           detalle={fallo.detalle}
@@ -243,7 +250,7 @@ function CatalogoParaFirmar({
   const retiradas = lista.filter((d) => d.status === 'retirada').length;
 
   return (
-    <Marco>
+    <Marco organizacion={organizacionNombre}>
       <div ref={avisoRef} tabIndex={-1} className={propio.aviso}>
         {aviso && (
           <Alert
@@ -297,10 +304,16 @@ function CatalogoParaFirmar({
         </>
       )}
 
-      {abierta && (
+      {/*
+       * El diálogo queda montado y sólo cambia `open`. Montarlo al abrir
+       * (`{abierta && …}`) bajo StrictMode de `next dev` (el arnés e2e)
+       * dispara el `close` del desmontaje y cancela la firma al instante.
+       * Misma forma que el otorgar de `/memberships`.
+       */}
+      {lista.length > 0 && (
         <ConfirmarFirmaDeIndicador
-          open
-          definicion={abierta}
+          open={abierta !== null}
+          definicion={abierta ?? lista[0]!}
           firmante={firmante}
           firmando={firmando}
           onConfirmar={() => void confirmar()}
@@ -312,19 +325,20 @@ function CatalogoParaFirmar({
 }
 
 /** Cabecera común: qué es esta pantalla, quién ve el resultado. */
-function Marco({ children }: { children: ReactNode }) {
+function Marco({
+  organizacion,
+  children,
+}: {
+  organizacion?: string;
+  children: ReactNode;
+}) {
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>{TITULO}</h1>
-        <p className={formStyles.caption}>
-          Firmar fija la fórmula de un indicador para todo el ecosistema: sólo quien
-          administra la plataforma lo hace, y la firma lleva su identidad, no la de una
-          organización. Quién lo ve: el estado «firmada» y su fecha aparecen en el
-          catálogo de indicadores de todas las organizaciones; el nombre de quien firmó
-          no se muestra ahí.
-        </p>
-      </div>
+      <PageHeader
+        organizacion={organizacion}
+        titulo={TITULO}
+        bajada="Firmar fija la fórmula de un indicador para todo el ecosistema: sólo quien administra la plataforma lo hace, y la firma lleva su identidad, no la de una organización. Quién lo ve: el estado «firmada» y su fecha aparecen en el catálogo de indicadores de todas las organizaciones; el nombre de quien firmó no se muestra ahí."
+      />
       {children}
     </div>
   );
@@ -346,14 +360,14 @@ function Tarjeta({
   return (
     <li className={propio.tarjeta} data-testid={`firma-${def.code}`}>
       <div className={propio.cabecera}>
-        <span className={propio.codigo}>{def.code}</span>
-        {def.status === 'propuesta' && <Badge tone="warning">Propuesta, sin firmar</Badge>}
+        {/* El código técnico (M-01…) no se muestra: es jerga interna. data-testid lo conserva para las pruebas. */}
+        {def.status === 'propuesta' && <Badge status="warning">Propuesta, sin firmar</Badge>}
         {def.status === 'firmada' && (
-          <Badge tone="success">
+          <Badge status="converted">
             {fecha(def.signedAt) ? `Firmada el ${fecha(def.signedAt)}` : 'Firmada'}
           </Badge>
         )}
-        {def.status === 'retirada' && <Badge tone="neutral">Retirada</Badge>}
+        {def.status === 'retirada' && <Badge status="archived">Retirada</Badge>}
       </div>
 
       <h2 id={tituloId} className={propio.nombre}>

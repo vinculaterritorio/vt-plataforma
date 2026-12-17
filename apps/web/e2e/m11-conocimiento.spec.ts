@@ -50,6 +50,13 @@ async function abrirConocimiento(page: Page) {
 }
 
 async function crearActivo(page: Page, titulo: string) {
+  // Alta plegada (estándar Necesidades/Prácticas): abrir antes de rellenar.
+  const abrir = page.getByRole("button", {
+    name: /\+?\s*Nuevo activo de conocimiento/i,
+  });
+  if (await abrir.isVisible().catch(() => false)) {
+    await abrir.click();
+  }
   await page.getByRole("textbox", { name: "Título", exact: true }).fill(titulo);
   await page.getByRole("button", { name: "Guardar activo" }).click();
   const fila = page.getByRole("listitem").filter({ hasText: titulo });

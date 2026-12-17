@@ -117,13 +117,27 @@ describe("M07 B4: borrador de informe con IA", () => {
     await closePool();
   });
 
-  it("sinIdentidades quita persona y organización del texto", () => {
-    const limpio = sinIdentidades(
-      "María González de UnACh avanzó con Agrícola Las Vegas en el laboratorio.",
+  it("sinIdentidades quita persona y organización del texto hacia el modelo", () => {
+    const { texto: limpio } = sinIdentidades(
+      "María González de UnACh avanzó con Agrícola Las Vegas Ltda. en el laboratorio.",
+      {
+        persona: "Camila Soto Rojas",
+        organizacion: "Agrícola Las Vegas Ltda.",
+        organizacionPedidora: "Universidad Adventista de Chile",
+        aliasesOrg: { UnACh: "pedidora", Agrícola: "acogida", Agricola: "acogida" },
+      },
     );
     expect(limpio).not.toMatch(/María González/i);
     expect(limpio).not.toMatch(/UnACh/i);
-    expect(limpio).toMatch(/\[persona\]|\[organización\]/i);
+    expect(limpio).not.toMatch(/Las Vegas/i);
+    expect(limpio).not.toMatch(/Camila|María/i);
+    // Tercera persona ≠ estudiante: marcador tipado, no [persona].
+    expect(limpio).toMatch(/\[persona:\d+\]/);
+    expect(limpio).not.toMatch(/(?:^|[^\d:])\[persona\](?!\s*:)/);
+    expect(limpio).toMatch(/\[organización:pedidora\]/);
+    expect(limpio).toMatch(/\[organización\]/);
+    // No deja «[organización] [persona] Ltda.» por tokenizar el resto del nombre.
+    expect(limpio).not.toMatch(/\[organización\]\s*\[persona\]/i);
   });
 
   async function prepararAsignacionConSeguimiento(nombreEnSeguimiento: string) {
@@ -161,7 +175,7 @@ describe("M07 B4: borrador de informe con IA", () => {
     const est = await pedir("/internships/students", SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
-        fullName: "Estudiante Borrador IA",
+        fullName: "Camila Soto Rojas",
         programId,
         period: "2027-1",
         consentConfirmed: true,
@@ -173,7 +187,7 @@ describe("M07 B4: borrador de informe con IA", () => {
       method: "POST",
       body: JSON.stringify({
         kind: "practica",
-        title: "Práctica B4 IA",
+        title: "Práctica profesional en laboratorio de suelos",
         vacancies: 1,
         hostArea: "Lab",
       }),
@@ -230,12 +244,50 @@ describe("M07 B4: borrador de informe con IA", () => {
       "María González de UnACh avanzó el plan de trabajo con Agrícola.",
     );
 
-    const draft = await pedir(
+    // D23: sin aceptar, la propuesta no se guarda.
+    const propuesta = await pedir(
       `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
       SID_UNACH,
       {
         method: "POST",
         body: JSON.stringify({ templateId }),
+      },
+    );
+    expect(propuesta.status, await propuesta.clone().text()).toBe(200);
+    const prop = (await propuesta.json()) as {
+      report: null;
+      sections: { code: string; draft: string }[];
+      propuesta: boolean;
+      aviso: string;
+      provider: string;
+    };
+    expect(prop.report).toBeNull();
+    expect(prop.propuesta).toBe(true);
+    expect(prop.sections.length).toBeGreaterThanOrEqual(1);
+    expect(prop.aviso.toLowerCase()).toMatch(/acept|descart/);
+    expect(prop.provider).toBe("mock");
+    // Prosa usable: sin prompt, sin corchetes de anonimización, sin ISO ni meta.
+    for (const s of prop.sections) {
+      expect(s.draft, s.code).not.toMatch(/Secciones pedidas/i);
+      expect(s.draft.includes("[") || s.draft.includes("]"), s.code).toBe(false);
+      expect(s.draft, s.code).not.toMatch(/sin datos personales/i);
+      expect(s.draft, s.code).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+      expect(s.draft, s.code).not.toMatch(/^-\s+[a-z0-9_-]+\s*:/im);
+      expect(s.draft.length).toBeGreaterThan(40);
+    }
+
+    const ctxModelo = ultimoContextoAlModeloEnPrueba();
+    expect(ctxModelo, "debe haberse capturado el contexto al modelo").toBeTruthy();
+    expect(ctxModelo!).not.toMatch(/María González/i);
+    expect(ctxModelo!).not.toMatch(/\bUnACh\b/i);
+    expect(ctxModelo!).toMatch(/\[persona\]|\[organización\]|Seguimientos \(sin nombres\)/);
+
+    const draft = await pedir(
+      `/internships/assignments/${assignmentId}/reports/actions/draft-with-ai`,
+      SID_UNACH,
+      {
+        method: "POST",
+        body: JSON.stringify({ templateId, aceptar: true }),
       },
     );
     expect(draft.status, await draft.clone().text()).toBe(200);
@@ -262,12 +314,6 @@ describe("M07 B4: borrador de informe con IA", () => {
     expect(body.sections.length).toBeGreaterThanOrEqual(1);
     expect(body.aviso.toLowerCase()).toMatch(/rev[ií]s/);
     expect(body.provider).toBe("mock");
-
-    const ctxModelo = ultimoContextoAlModeloEnPrueba();
-    expect(ctxModelo, "debe haberse capturado el contexto al modelo").toBeTruthy();
-    expect(ctxModelo!).not.toMatch(/María González/i);
-    expect(ctxModelo!).not.toMatch(/\bUnACh\b/i);
-    expect(ctxModelo!).toMatch(/\[persona\]|\[organización\]|Seguimientos \(sin nombres\)/);
 
     const firmaSinRevision = await pedir(
       `/internships/reports/${reportId}/actions/sign`,

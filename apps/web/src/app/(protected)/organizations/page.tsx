@@ -41,9 +41,9 @@
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { ListaCortada } from '@/components/ListaCortada';
-import { ListFilters } from '@/components/ListFilters';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { useSession } from '@/contexts/SessionContext';
 import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 import { Button, EmptyState, Input } from '@vt/ui';
@@ -72,6 +72,7 @@ const TOPE_DEL_API = 50;
 const MINIMO_DEL_BUSCADOR = 2;
 
 export default function OrganizationsDirectoryPage() {
+  const { session } = useSession();
   const [filas, setFilas] = useState<OrganizationOption[]>([]);
   // `null` = no consta. No es cero, y no se pinta como si lo fuera.
   const [total, setTotal] = useState<number | null>(null);
@@ -109,13 +110,8 @@ export default function OrganizationsDirectoryPage() {
 
   return (
     <div className={styles.page}>
-      {/*
-        * Sin línea de sitio, y es deliberado: este directorio NO pertenece a una
-        * organización —es la única pantalla del producto que mira el ecosistema
-        * entero—. Escribir «UnACh · Organizaciones» prometería un alcance que la
-        * pantalla no tiene.
-        */}
       <PageHeader
+        organizacion={session?.activeContext?.organizationName}
         titulo="Organizaciones"
         bajada="Quién participa en el ecosistema. Nombre legal y nada más: lo que cada organización tiene dentro sigue siendo suyo."
       />
@@ -126,33 +122,26 @@ export default function OrganizationsDirectoryPage() {
         * «Buscar» quedaba a media altura del campo en vez de sobre su misma
         * línea. Es literalmente lo que el dueño señaló mirando producción.
         */}
-      <ListFilters
-        etiqueta="Buscar en el directorio"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const limpio = texto.trim();
-          if (limpio.length > 0 && limpio.length < MINIMO_DEL_BUSCADOR) {
-            setMuyCorto(true);
-            return; // no se pregunta: el API respondería cero y la pantalla mentiría
-          }
-          setMuyCorto(false);
-          setConsulta(limpio);
-        }}
-        acciones={
-          <Button type="submit" variant="secondary">
-            Buscar
-          </Button>
-        }
-      >
+      <div className={lista.filtros}>
         <Input
           id="org-buscar"
           label="Buscar por nombre"
           type="search"
           size="compact"
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          onChange={(e) => {
+            const v = e.target.value;
+            setTexto(v);
+            const limpio = v.trim();
+            if (limpio.length > 0 && limpio.length < MINIMO_DEL_BUSCADOR) {
+              setMuyCorto(true);
+              return;
+            }
+            setMuyCorto(false);
+            setConsulta(limpio);
+          }}
         />
-      </ListFilters>
+      </div>
 
       {muyCorto && (
         <p role="status" className={lista.recuento}>

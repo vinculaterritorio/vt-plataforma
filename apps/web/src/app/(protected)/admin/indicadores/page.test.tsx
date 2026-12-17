@@ -191,7 +191,8 @@ describe('el modal de lo irreversible', () => {
     // Lo que queda fijo, con su valor: las seis piezas y el código.
     expect(texto(dialogo)).toContain('Denominadornecesidades creadas en la ventana');
     expect(texto(dialogo)).toContain('Frescura24 horas');
-    expect(texto(dialogo)).toContain('CódigoM-05');
+    // El código técnico (M-05…) no se muestra: es jerga interna.
+    expect(texto(dialogo)).not.toMatch(/\bM-0\d\b/);
     // No promete pantallas que no existen (X-01).
     expect(texto(dialogo)).not.toMatch(/podrás (editar|corregir)/);
   });

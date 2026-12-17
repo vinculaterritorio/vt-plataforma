@@ -1,0 +1,198 @@
+
+> vinculaterritorio@ gate /agent/repos/vt-plataforma
+> node scripts/candado-suite.mjs gate -- node scripts/preflight-entorno.mjs --gate ++ node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh
+
+✓ arbol-al-dia: HEAD al día con origin/main (9ffefcac): 0 commits detrás
+✓ base: vt_postgres healthy, select 1 → 1
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 0% (tope 85%)
+
+entorno (gate): LISTO
+════ Verificación autoritativa ════
+  bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
+  psql   : docker exec -i vt_postgres psql  (entorno)
+  app→db : 127.0.0.1:55432
+
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 128 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         ok  · 90 tablas y 3 vistas
+▸ huella RLS del esquema                   ok  · 90 tablas, huella RLS sin cambios
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     ok  · 62 suites, todas en verde
+    │ ✓ actores-publicos-aislamiento.sql: 77 PASA, 0 FALLA · mínimo declarado 77 en 17 casos
+    │ ✓ archivos-append-only.sql: 2 PASA, 0 FALLA · 5 de 5 bloques · mínimo declarado 7
+    │ ✓ bitacora-sin-texto-libre.sql: 6 de 6 bloques · mínimo declarado 6
+    │ ✓ canal-carga.sql: 26 PASA, 0 FALLA · mínimo declarado 26
+    │ ✓ canal-validacion.sql: 18 PASA, 0 FALLA · mínimo declarado 16
+    │ ✓ canal-validador.sql: 3 PASA, 0 FALLA · mínimo declarado 3
+    │ ✓ cobertura-territorial.sql: 3 PASA, 0 FALLA · 7 de 7 bloques · mínimo declarado 10
+    │ ✓ cross-tenant.sql: 81 PASA, 0 FALLA · mínimo declarado 81 en 23 casos · 2 PASA fuera del cauce de veredictos (no cuentan)
+    │ ✓ d13-participante-lee-proyecto.sql: 6 PASA, 0 FALLA · mínimo declarado 6
+    │ ✓ gobierno-regional-observa-su-region.sql: 88 PASA, 0 FALLA · mínimo declarado 88
+    │ ✓ hijos-de-proyecto-escritura.sql: 57 PASA, 0 FALLA · mínimo declarado 57 en 51 casos
+    │ ✓ idempotencia.sql: 11 de 11 bloques · mínimo declarado 11
+    │ ✓ la-comuna-y-la-cobertura-las-escribe-la-plataforma.sql: 39 PASA, 0 FALLA · mínimo declarado 39
+    │ ✓ la-ficha-exige-region-declarada.sql: 31 PASA, 0 FALLA · mínimo declarado 31
+    │ ✓ la-organizacion-la-escribe-su-duena.sql: 46 PASA, 0 FALLA · mínimo declarado 46
+    │ ✓ m01-auditoria-de-membresia.sql: 9 PASA, 0 FALLA · mínimo declarado 9
+    │ ✓ m01-sustitucion-del-puesto.sql: 13 de 13 bloques · mínimo declarado 13
+    │ ✓ m01-unidades-jerarquicas.sql: 14 de 14 bloques · 1 sin expectativa legible · mínimo declarado 14
+    │ ✓ m02-quien-edito-por-ultima-vez.sql: 22 PASA, 0 FALLA · mínimo declarado 22
+    │ ✓ m03-admisibilidad-entre-organizaciones.sql: 78 PASA, 0 FALLA · mínimo declarado 78
+    │ ✓ m03-admisibilidad-solo-lo-enviado.sql: 22 PASA, 0 FALLA · mínimo declarado 22
+    │ ✓ m03-el-desafio-es-de-su-necesidad.sql: 37 PASA, 0 FALLA · mínimo declarado 37
+    │ ✓ m03-el-documento-es-de-su-necesidad.sql: 27 PASA, 0 FALLA · mínimo declarado 27
+    │ ✓ m03-el-documento-es-de-su-sujeto.sql: 58 PASA, 0 FALLA · mínimo declarado 58
+    │ ✓ m03-la-aplicacion-no-borra-ni-reescribe.sql: 64 PASA, 0 FALLA · mínimo declarado 50
+    │ ✓ m03-la-historia-es-de-su-necesidad.sql: 76 PASA, 0 FALLA · mínimo declarado 76
+    │ ✓ m04-el-candidato-es-de-la-duena-del-desafio.sql: 14 PASA, 0 FALLA · mínimo declarado 14
+    │ ✓ m04-el-gobierno-regional-cuenta-sus-procesos.sql: 58 PASA, 0 FALLA · mínimo declarado 58
+    │ ✓ m04-la-empresa-lee-su-matching.sql: 67 PASA, 0 FALLA · mínimo declarado 67
+    │ ✓ m04-la-invitada-lee-y-responde.sql: 128 PASA, 0 FALLA · mínimo declarado 128
+    │ ✓ m04-la-secretaria-tecnica-gestiona-el-matching.sql: 122 PASA, 0 FALLA · mínimo declarado 122
+    │ ✓ m04-la-secretaria-tecnica-vence-lo-que-envia.sql: 41 PASA, 0 FALLA · mínimo declarado 41
+    │ ✓ m04-solo-en-plazo-y-despues-del-envio.sql: 28 PASA, 0 FALLA · mínimo declarado 28
+    │ ✓ m05-el-documento-apuntado-es-de-quien-apunta.sql: 51 PASA, 0 FALLA · mínimo declarado 51
+    │ ✓ m05-el-hijo-es-de-su-proyecto.sql: 89 PASA, 0 FALLA · mínimo declarado 89
+    │ ✓ m06-vencido-no-se-guarda.sql: 7 de 7 bloques · 4 sin expectativa legible · mínimo declarado 7
+    │ ✓ m07-cada-parte-su-transicion.sql: 55 PASA, 0 FALLA · mínimo declarado 55
+    │ ✓ m07-estudiantes-postulacion-aislamiento.sql: 6 PASA, 0 FALLA · 8 de 8 bloques · mínimo declarado 6
+    │ ✓ m07-oferta-universitaria-aislamiento.sql: 6 PASA, 0 FALLA · 8 de 8 bloques · mínimo declarado 6
+    │ ✓ m07-plantillas-informes-aislamiento.sql: 7 PASA, 0 FALLA · 9 de 9 bloques · mínimo declarado 6
+    │ ✓ m07-puente-invitada-aislamiento.sql: 4 PASA, 0 FALLA · 0 de 0 bloques · 4 sin expectativa legible · mínimo declarado 4
+    │ ✓ m07-quien-ve-una-postulacion.sql: 7 de 7 bloques · 5 sin expectativa legible · mínimo declarado 7
+    │ ✓ m08-brecha-compartida-y-resultado.sql: 12 de 12 bloques · 1 sin expectativa legible · mínimo declarado 12
+    │ ✓ m08-registro-de-emisiones.sql: 18 PASA, 0 FALLA · mínimo declarado 18 en 13 casos
+    │ ✓ m09-archivo-huerfano-y-actas.sql: 18 de 18 bloques · mínimo declarado 18
+    │ ✓ m10-ambito-y-firma.sql: 12 de 12 bloques · 1 sin expectativa legible · mínimo declarado 12
+    │ ✓ m10-el-gobierno-regional-cuenta-las-cifras-de-su-region.sql: 46 PASA, 0 FALLA · mínimo declarado 46
+    │ ✓ m10-la-firma-no-se-pisa.sql: 11 de 11 bloques · mínimo declarado 11
+    │ ✓ m11-publicar-es-un-acto.sql: 11 de 11 bloques · 3 sin expectativa legible · mínimo declarado 11
+    │ ✓ m12-el-gasto-no-se-edita.sql: 10 de 10 bloques · 1 sin expectativa legible · mínimo declarado 10
+    │ ✓ m13-el-catalogo-lo-escribe-la-secretaria-tecnica.sql: 18 de 18 bloques · mínimo declarado 18
+    │ ✓ m13-preevaluacion-no-es-decision.sql: 12 de 12 bloques · 2 sin expectativa legible · mínimo declarado 12
+    │ ✓ membership-rls.sql: 31 PASA, 0 FALLA · mínimo declarado 31
+    │ ✓ necesidad-columnas-del-canal.sql: 11 PASA, 0 FALLA · mínimo declarado 11
+    │ ✓ necesidad-convertida-en-su-region.sql: 63 PASA, 0 FALLA · mínimo declarado 63
+    │ ✓ plataforma-quien-otorgo.sql: 15 de 15 bloques · mínimo declarado 15
+    │ ✓ plataforma-segunda-barrera.sql: 19 de 19 bloques · mínimo declarado 19
+    │ ✓ plataforma-solo-por-su-funcion.sql: 24 de 24 bloques · mínimo declarado 24
+    │ ✓ registro-del-canal-en-need.sql: 5 PASA, 0 FALLA · mínimo declarado 5
+    │ ✓ rf004-no-hay-invitacion-sin-persona.sql: 16 PASA, 0 FALLA · mínimo declarado 16
+    │ ✓ rol-y-tipo-de-organizacion.sql: 32 PASA, 0 FALLA · mínimo declarado 32
+    │ ✓ vt-session-reingreso-mismo-contexto.sql: 5 de 5 bloques · mínimo declarado 5
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 27 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   FALLÓ
+    │   duration_ms: 0.135985
+    │   type: 'test'
+    │   ...
+    │ # Subtest: M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503
+    │ ok 794 - M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503
+    │   ---
+    │   duration_ms: 16.418991
+    │   type: 'test'
+    │   ...
+    │ # Subtest: T1: un diff que sólo toca pruebas deja el API al día
+    │ ok 795 - T1: un diff que sólo toca pruebas deja el API al día
+    │   ---
+    │   duration_ms: 0.464896
+    │   type: 'test'
+    │   ...
+    │ # Subtest: T2: con código y pruebas mezclados es FALLA y sólo cuenta el código
+    │ ok 796 - T2: con código y pruebas mezclados es FALLA y sólo cuenta el código
+    │   ---
+    │   duration_ms: 0.446842
+    │   type: 'test'
+    │   ...
+    │ # Subtest: T3: sinPruebas no se come ficheros que sólo se parecen a una prueba
+    │ ok 797 - T3: sinPruebas no se come ficheros que sólo se parecen a una prueba
+    │   ---
+    │   duration_ms: 0.158455
+    │   type: 'test'
+    │   ...
+    │ # Subtest: T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)
+    │ ok 798 - T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)
+    │   ---
+    │   duration_ms: 37.461535
+    │   type: 'test'
+    │   ...
+    │ # Subtest: M10: si cae al log, dice por qué /health no dio SHA
+    │ ok 799 - M10: si cae al log, dice por qué /health no dio SHA
+    │   ---
+    │   duration_ms: 0.814148
+    │   type: 'test'
+    │   ...
+    │ # Subtest: \#240: una issue readiness-v1 cerrada sin «\#\# Evidencia» pone el vigía en rojo
+    │ ok 800 - \#240: una issue readiness-v1 cerrada sin «\#\# Evidencia» pone el vigía en rojo
+    │   ---
+    │   duration_ms: 0.415786
+    │   type: 'test'
+    │   ...
+    │ # Subtest: \#240: sin GitHub el control de cierres es NO MEDIDO, no verde
+    │ ok 801 - \#240: sin GitHub el control de cierres es NO MEDIDO, no verde
+    │   ---
+    │   duration_ms: 0.3721
+    │   type: 'test'
+    │   ...
+    │ 1..801
+    │ # tests 801
+    │ # suites 0
+    │ # pass 793
+    │ # fail 2
+    │ # cancelled 0
+    │ # skipped 6
+    │ # todo 0
+    │ # duration_ms 30480.322482
+    └ salida completa: /tmp/vt-puerta-675131/pruebas-de-los-guiones.log
+▸ memoria de aprendizaje                   ok  · Status: 67 active lessons
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      ok  · 39 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 11 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               ok  · 47 tabla(s) de organización (42 servidas, 5 omitidas con motivo) · 16 colgada(s) de segundo nivel (14 servidas) · 6 columna(s) excluida(s) con motivo
+▸ sin credenciales dentro                  ok  · Sin credenciales: 2865 archivos versionados revisados.
+▸ migraciones selladas                     ok  · 128 migraciones selladas y sin cambios.
+▸ migraciones no validan a ciegas          FALLÓ
+    │ ~ 0086_ai01_prompt_v2_redaccion_mejorada.sql: hace UPDATE; excepción escrita: `ai_agent` es catálogo de plataforma, sin RLS (medido en local: relrowsecurity = f).
+    │ ~ 0119_las_columnas_del_canal_en_need.sql: añade una clave foránea; excepción escrita: need_sector es catálogo sin RLS; no hay filas de inquilino que el migrador deje de ver. Apagar row_security bajo FORCE RLS aborta el ALTER.
+    │ ~ 0130_la_oferta_de_practicas_se_declara_por_carrera_y_periodo.sql: añade una clave foránea; excepción escrita: unit_id y host_area nacen NULL en esta migración; las FK nuevas
+    │ ✗ 0138_marco_de_practicas_univ_empresa.sql: añade una clave foránea y no lleva «SET LOCAL row_security = off» ni «-- rls-no-aplica: <motivo>»
+    │ migraciones posteriores a la 0084 revisadas: 56 · con excepción escrita: 3 · en falta: 1
+    │ Bajo RLS forzada el migrador ve 0 filas: una clave foránea queda «validada» sin mirar nada (#339).
+    └ salida completa: /tmp/vt-puerta-675131/migraciones-no-validan-a-ciegas.log
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 305 citados en el código · 62 declarados con motivo · 0 sin trazar (tope 0) · P0: 139/156 citados · 1711 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato declara cada una en su operación; elegir una sigue abierto
+▸ rutas sin pantalla                       ok  ·       · POST /meetings/:id/participants
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            ok  · Severity: 7 low | 38 moderate | 6 high
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 805 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      ok  ·   Time:    5m11.708s 
+    │ @vt/ui:test:  Test Files  26 passed (26)
+    │ @vt/ui:test:       Tests  524 passed (524)
+    │ @vt/landing:test:  Test Files  3 passed (3)
+    │ @vt/landing:test:       Tests  14 passed (14)
+    │ @vt/web:test:  Test Files  160 passed (160)
+    │ @vt/web:test:       Tests  2606 passed (2606)
+    │ @vt/api:test:  Test Files  228 passed (228)
+    │ @vt/api:test:       Tests  3327 passed | 11 skipped (3338)
+▸ la suite corrió contra ESTA base        ok  · 496 eventos nuevos
+▸ build del front                          ok  ·   Time:    4.922s 
+
+════ 2 comprobación(es) fallida(s) ════
+ ELIFECYCLE  Command failed with exit code 2.
+EXIT:2
+
+======== GUIONES QUE FALLAN (extraído de /tmp/vt-puerta-*/pruebas-de-los-guiones.log) ========
+RAMA (vt-puerta-675131):
+  not ok 95 - el repositorio de verdad: el control corre, mide algo y no deja nada sin declarar
+  not ok 168 - el árbol real cumple la regla
+MAIN (vt-puerta-702737):
+  not ok 168 - el árbol real cumple la regla
+  not ok 724 - el denominador escrito coincide con un recuento de los servicios
+
+Nota: no son el mismo par. La 168 es común (preexistente). La 95 sale en rama;
+la 724 sale en main. Ninguna la introduce este PR de UX M07.

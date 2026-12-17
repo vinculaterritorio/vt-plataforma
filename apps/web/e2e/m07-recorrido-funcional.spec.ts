@@ -7,7 +7,7 @@
  * operador → 390px. Negativos aparte.
  */
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { entrarComo, acunarSid, SEMILLA } from "./sesion";
 import { URL_API } from "./entorno";
@@ -17,6 +17,7 @@ import {
 } from "@vt/contracts";
 import {
   marca,
+  abrirAltaOportunidad,
   abrirPracticas,
   pestana,
   elegirOpcion,
@@ -25,20 +26,41 @@ import {
   sembrarInvitacionAceptada,
   aceptarInvitacion,
   sembrarAsignacionEnCurso,
+  filaPorTexto,
 } from "./m07-helpers";
 
 const CAP = path.join(
   __dirname,
   "../../../gobernanza/evidencia/m07-recorrido-funcional/capturas",
 );
-// eslint-disable-next-line security/detect-non-literal-fs-filename -- carpeta de evidencia versionada
+const DESPUES = path.join(
+  __dirname,
+  "../../../gobernanza/evidencia/m07-ux-integracion/despues",
+);
+const ART = "/opt/cursor/artifacts";
+/* eslint-disable security/detect-non-literal-fs-filename -- carpetas de evidencia versionada / artefactos */
 mkdirSync(CAP, { recursive: true });
+mkdirSync(DESPUES, { recursive: true });
+mkdirSync(ART, { recursive: true });
+/* eslint-enable security/detect-non-literal-fs-filename */
 
 async function foto(page: Page, nombre: string) {
-  await page.screenshot({
-    path: path.join(CAP, `${nombre}.png`),
-    fullPage: true,
-  });
+  const dest = path.join(CAP, `${nombre}.png`);
+  await page.screenshot({ path: dest, fullPage: true });
+  copyFileSync(dest, path.join(DESPUES, `${nombre}.png`));
+  copyFileSync(dest, path.join(ART, `m07-${nombre}.png`));
+}
+
+/** Captura escritorio + 390 px del mismo estado (informe/plantilla). */
+async function fotoEscritorioYMovil(page: Page, nombre: string) {
+  await foto(page, nombre);
+  const prev = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  await foto(page, `${nombre}-390`);
+  if (prev) await page.setViewportSize(prev);
+  else await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(200);
 }
 
 test.describe("M07 recorrido funcional", () => {
@@ -70,29 +92,28 @@ test.describe("M07 recorrido funcional", () => {
     const tituloTesis = marca("tesis-b5");
     const tituloProyecto = marca("proy-b5");
     const tituloTpl = marca("tpl-b3");
-    const codigoTpl = `b3-${Date.now().toString(36)}`.slice(0, 20);
     const AGRICOLA = SEMILLA.rodrigo.organizationId;
 
     // ——— Universidad: carrera + cupo + estudiante ———
     await entrarComo(context, "maria");
     await abrirPracticas(page);
     await foto(page, "01-univ-practicas-vacio");
-    await pestana(page, /oferta universitaria/i);
+    await pestana(page, /oferta/i);
+    await page.getByRole("button", { name: /declarar una carrera/i }).click();
     await page.getByLabel(/nombre de la carrera/i).fill(nombreCarrera);
     await page.getByRole("button", { name: /guardar carrera/i }).click();
     await expect(
-      page.getByRole("list", { name: /carreras/i }).getByText(nombreCarrera),
+      page.getByRole("table", { name: /carreras/i }).getByText(nombreCarrera),
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "02-univ-carrera-creada");
 
-    const periodoCupo = page.locator("#cupo-periodo");
-    if (await periodoCupo.count()) {
-      await periodoCupo.fill("2027-1");
-      const selCarrera = page.locator("#cupo-carrera");
-      if (await selCarrera.count()) await elegirOpcion(page, "#cupo-carrera", nombreCarrera);
+    const btnCupo = page.getByRole("button", { name: /publicar cupos del per[ií]odo/i });
+    if (await btnCupo.count()) {
+      await btnCupo.click();
+      await page.locator("#cupo-periodo").fill("2027-1");
+      await elegirOpcion(page, "#cupo-carrera", nombreCarrera);
       await page
-        .getByRole("button", { name: /publicar cupo|guardar cupo|declarar cupo|guardar y publicar cupo/i })
-        .first()
+        .getByRole("button", { name: /guardar y publicar cupo/i })
         .click();
       await foto(page, "03-univ-cupo");
     } else {
@@ -100,12 +121,13 @@ test.describe("M07 recorrido funcional", () => {
     }
 
     await pestana(page, /^estudiantes$/i);
+    await page.getByRole("button", { name: /inscribir estudiante/i }).click();
     await page.getByLabel(/nombre de la estudiante/i).fill(nombreEst);
     await elegirOpcion(page, "#est-carrera", nombreCarrera);
-    await page.getByLabel(/^per[ií]odo$/i).fill("2027-1");
+    await page.locator("#est-periodo").fill("2027-1");
     await page.getByRole("button", { name: /inscribir con consentimiento/i }).click();
     await expect(
-      page.getByRole("list", { name: /estudiantes/i }).getByText(nombreEst),
+      page.getByRole("table", { name: /estudiantes/i }).getByText(nombreEst),
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "04-univ-estudiante-inscrita");
 
@@ -136,6 +158,10 @@ test.describe("M07 recorrido funcional", () => {
     }
 
     await abrirPracticas(page);
+    await abrirAltaOportunidad(page);
+    await page
+      .getByRole("button", { name: /\+?\s*proponer proyecto colaborativo/i })
+      .click();
     await expect(
       page.getByRole("heading", { name: /proponer proyecto colaborativo/i }),
     ).toBeVisible({ timeout: 20_000 });
@@ -166,7 +192,7 @@ test.describe("M07 recorrido funcional", () => {
     await page.locator("#op-tipo").selectOption("tesis");
     await page.getByRole("button", { name: /guardar oportunidad/i }).click();
     await expect(
-      page.getByRole("listitem").filter({ hasText: tituloTesis }),
+      filaPorTexto(page, tituloTesis),
     ).toBeVisible({ timeout: 15_000 });
     await foto(page, "b5-tesis-anclada");
 
@@ -229,11 +255,12 @@ test.describe("M07 recorrido funcional", () => {
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
+    await abrirAltaOportunidad(page);
     await page.getByLabel(/nombre de la oportunidad/i).fill(tituloOpp);
     await page.getByLabel(/área de la empresa/i).fill("Packing frío");
     await elegirOpcion(page, "#op-carrera-dirigida", nombreCarrera);
     await page.getByRole("button", { name: /guardar oportunidad/i }).click();
-    const filaEmp = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const filaEmp = filaPorTexto(page, tituloOpp);
     await expect(filaEmp).toBeVisible({ timeout: 15_000 });
     await foto(page, "05-empresa-oportunidad-borrador");
     await filaEmp.getByRole("button", { name: "Publicar" }).click();
@@ -270,10 +297,10 @@ test.describe("M07 recorrido funcional", () => {
     await context.clearCookies();
     await entrarComo(context, "maria");
     await abrirPracticas(page);
-    const filaUni = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const filaUni = filaPorTexto(page, tituloOpp);
     await expect(filaUni).toBeVisible({ timeout: 15_000 });
     await foto(page, "07-univ-ve-oferta");
-    await filaUni.getByRole("button", { name: /postular estudiante/i }).click();
+    await filaUni.getByRole("button", { name: /postular/i }).click();
     {
       const sel = filaUni.locator(`select[id^="postula-est-"]`);
       const valorSel = await sel.locator("option").evaluateAll((opts, nombre) => {
@@ -294,8 +321,8 @@ test.describe("M07 recorrido funcional", () => {
     await context.clearCookies();
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
-    const filaSel = page.getByRole("listitem").filter({ hasText: tituloOpp });
-    await filaSel.getByRole("button", { name: /ver postulaciones/i }).click();
+    const filaSel = filaPorTexto(page, tituloOpp);
+    await filaSel.getByRole("button", { name: /ver detalle/i }).click();
     await foto(page, "09-empresa-postulaciones");
     await filaSel.getByRole("button", { name: /seleccionar/i }).click();
     await expect(filaSel.getByText(/seleccionada/i).first()).toBeVisible({
@@ -309,15 +336,18 @@ test.describe("M07 recorrido funcional", () => {
       .getByRole("button", { name: "Registrar inicio", exact: true })
       .click();
 
-    const asigEmp = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const asigEmp = filaPorTexto(page, tituloOpp);
     await expect(asigEmp).toBeVisible({ timeout: 15_000 });
     await foto(page, "10-empresa-asignacion");
     await asigEmp.getByRole("button", { name: /registrar seguimiento/i }).click();
-    const resumen = "x".repeat(Math.max(MIN_RESUMEN_SEGUIMIENTO, 12));
+    const resumen =
+      "Se observó avance constante en el plan de trabajo del laboratorio.".padEnd(
+        Math.max(MIN_RESUMEN_SEGUIMIENTO, 12),
+        ".",
+      );
     await asigEmp.getByLabel(/qu[eé] se observ[oó]/i).fill(resumen);
     await asigEmp.getByLabel(/fecha del seguimiento/i).fill("2027-03-15");
     await asigEmp.getByRole("button", { name: /guardar seguimiento/i }).click();
-    await asigEmp.getByRole("button", { name: /ver seguimiento/i }).click();
     await expect(asigEmp).toContainText(resumen.slice(0, 8), { timeout: 15_000 });
     await foto(page, "11-empresa-seguimiento");
 
@@ -328,82 +358,118 @@ test.describe("M07 recorrido funcional", () => {
     await pestana(page, /Plantillas/i);
     await foto(page, "b3-plantillas");
 
-    await page.locator("#tpl-codigo").fill(codigoTpl);
-    await page.locator("#tpl-titulo").fill(tituloTpl);
-    await page.locator("#tpl-audiencia").selectOption("universidad");
-    await page.getByRole("button", { name: /crear plantilla/i }).click();
-    const filaTpl = page
-      .getByRole("list", { name: /plantillas de informe/i })
-      .getByRole("listitem")
-      .filter({ hasText: tituloTpl });
+    await page.getByRole("button", { name: /nueva plantilla/i }).click();
+    const editorTpl = page.getByTestId("plantilla-editor");
+    await expect(editorTpl).toBeVisible({ timeout: 10_000 });
+    await page.locator("#plantilla-titulo").fill(tituloTpl);
+    await page.locator("#plantilla-audiencia").selectOption("universidad");
+    await editorTpl.getByRole("button", { name: /crear plantilla/i }).click();
+    // Tras crear, el editor sigue abierto en borrador con «Publicar».
+    await expect(editorTpl.getByRole("button", { name: /^publicar$/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await fotoEscritorioYMovil(page, "b3-plantilla-borrador");
+    await editorTpl.getByRole("button", { name: /^publicar$/i }).click();
+    const filaTpl = filaPorTexto(page, tituloTpl);
     await expect(filaTpl).toBeVisible({ timeout: 15_000 });
-    await foto(page, "b3-plantilla-borrador");
-    await filaTpl.getByRole("button", { name: /^publicar$/i }).click();
-    await expect(filaTpl).toContainText(/vigente/i, { timeout: 15_000 });
+    await expect(filaTpl).toContainText(/publicada|vigente/i, { timeout: 15_000 });
     await foto(page, "b3-plantilla-publicada");
 
     await pestana(page, /^asignaciones$/i);
-    const asigUni = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const asigUni = filaPorTexto(page, tituloOpp);
     await expect(asigUni).toBeVisible({ timeout: 20_000 });
+    await asigUni.getByRole("button", { name: /ver detalle/i }).click();
     await asigUni.getByRole("button", { name: /redactar informe/i }).click();
-    await asigUni.locator(`[id^="nota-oficial-"]`).fill("6.2");
-    await asigUni.locator(`[id^="horas-"]`).fill("140");
-    await foto(page, "b3-formulario-informe");
-    await asigUni.getByRole("button", { name: /crear informe/i }).click();
+    const editorInf = page.getByTestId("informe-editor");
+    await expect(editorInf).toBeVisible({ timeout: 10_000 });
+    const resumenInforme =
+      "Resumen del período: avance constante y buen desempeño en el plan de trabajo.";
+    await editorInf
+      .getByTestId("informe-seccion-resumen")
+      .getByRole("textbox")
+      .fill(resumenInforme);
+    await editorInf.locator(`[id^="informe-horas-"]`).fill("140");
+    await editorInf.locator(`[id^="informe-nota-"]`).fill("6.2");
+    const criterio = editorInf.locator(`[data-testid^="informe-criterio-"] input`).first();
+    if (await criterio.count()) {
+      await criterio.fill("6.0");
+    }
+    await fotoEscritorioYMovil(page, "b3-formulario-informe");
+    await editorInf.getByTestId("informe-guardar").click();
     await expect(asigUni.getByText(/informe final|borrador/i).first()).toBeVisible({
       timeout: 15_000,
     });
-    await foto(page, "b3-informe-borrador");
-    await asigUni.getByRole("button", { name: /^firmar$/i }).click();
+    await fotoEscritorioYMovil(page, "b3-informe-borrador");
+    // El contenido guardado debe verse en el editor aún abierto.
+    await expect(
+      editorInf.getByTestId("informe-seccion-resumen").getByRole("textbox"),
+    ).toHaveValue(/avance constante y buen desempeño/);
+    await editorInf.getByTestId("informe-firmar").click();
     await expect(asigUni).toContainText(/firmado/i, { timeout: 15_000 });
-    await foto(page, "b3-informe-firmado");
+    // Firmar no sobrescribe el contenido: el editor queda en lectura.
+    await expect(asigUni.getByTestId("informe-editor")).toContainText(
+      /avance constante y buen desempeño/i,
+      { timeout: 10_000 },
+    );
+    await fotoEscritorioYMovil(page, "b3-informe-firmado");
 
-    // ——— B4: segunda asignación en curso + Borrador con IA + PATCH ———
+    // ——— B4: segunda asignación en curso + borrador IA por pantalla ———
     const b4 = await sembrarAsignacionEnCurso("b4");
-    // Reutiliza la plantilla vigente ya publicada.
     await abrirPracticas(page);
     await pestana(page, /^asignaciones$/i);
-    const asigB4 = page.getByRole("listitem").filter({ hasText: b4.tituloOpp });
+    const asigB4 = filaPorTexto(page, b4.tituloOpp);
     await expect(asigB4).toBeVisible({ timeout: 20_000 });
     await foto(page, "b4-asignacion");
+
+    await asigB4.getByRole("button", { name: /ver detalle/i }).click();
+    await asigB4.getByRole("button", { name: /redactar informe|editar informe/i }).click();
+    const editorB4 = page.getByTestId("informe-editor");
+    await expect(editorB4).toBeVisible({ timeout: 10_000 });
 
     const draftResp = page.waitForResponse(
       (r) =>
         r.url().includes("/reports/actions/draft-with-ai") &&
-        r.request().method() === "POST",
+        r.request().method() === "POST" &&
+        !((r.request().postDataJSON() as { aceptar?: boolean } | null)?.aceptar === true),
       { timeout: 60_000 },
     );
-    await asigB4.getByRole("button", { name: /borrador con ia/i }).click();
+    await editorB4.getByRole("button", { name: /proponer borrador con ia/i }).click();
     const draft = await draftResp;
     expect(draft.status(), await draft.text()).toBe(200);
     const draftBody = (await draft.json()) as {
-      report: { id: string; content: Record<string, string> };
-      aviso: string;
+      report: null;
+      sections: { code: string; draft: string }[];
+      propuesta?: boolean;
     };
-    await expect(asigB4.getByText(/borrador/i).first()).toBeVisible({ timeout: 20_000 });
-    // Aviso HITL
-    await expect(page.getByText(/rev[ií]s/i).first()).toBeVisible({ timeout: 10_000 });
-    await foto(page, "b4-borrador-ia");
-
-    // Sin textarea de edición en UI: PATCH desde Node con cookie acuñada
-    // (el navegador no deja fijar la cabecera Cookie en page.evaluate).
-    const patchRes = await api("maria", `/internships/reports/${draftBody.report.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        content: {
-          ...draftBody.report.content,
-          resumen: "Texto revisado por la persona en e2e B4.",
-        },
-        finalGrade: 5.5,
-        attendedHours: 100,
-      }),
+    expect(draftBody.report).toBeNull();
+    await expect(editorB4.getByTestId("informe-ia-propuesta")).toBeVisible({
+      timeout: 20_000,
     });
-    expect(patchRes.status, await patchRes.text()).toBe(200);
+    await fotoEscritorioYMovil(page, "b4-borrador-ia");
 
-    await asigB4.getByRole("button", { name: /ver seguimiento/i }).click();
-    await expect(asigB4).toContainText(/borrador|nota oficial 5\.5|nota oficial 5,5/i, {
-      timeout: 15_000,
-    });
+    const acceptResp = page.waitForResponse(
+      (r) =>
+        r.url().includes("/reports/actions/draft-with-ai") &&
+        r.request().method() === "POST" &&
+        (r.request().postDataJSON() as { aceptar?: boolean } | null)?.aceptar === true,
+      { timeout: 60_000 },
+    );
+    await editorB4.getByRole("button", { name: /^aceptar$/i }).click();
+    const accepted = await acceptResp;
+    expect(accepted.status(), await accepted.text()).toBe(200);
+
+    await editorB4
+      .getByTestId("informe-seccion-resumen")
+      .getByRole("textbox")
+      .fill("Texto revisado por la persona en e2e B4.");
+    await editorB4.locator(`[id^="informe-horas-"]`).fill("100");
+    await editorB4.locator(`[id^="informe-nota-"]`).fill("5.5");
+    await editorB4.getByLabel(/revis[eé] y hago m[ií]o este contenido/i).check();
+    await editorB4.getByTestId("informe-guardar").click();
+    await expect(asigB4).toContainText(/borrador/i, { timeout: 15_000 });
+    await expect(
+      editorB4.getByTestId("informe-seccion-resumen").getByRole("textbox"),
+    ).toHaveValue(/Texto revisado por la persona en e2e B4/);
     await foto(page, "b4-informe-editado");
 
     // ——— Empresa cierra la práctica original ———
@@ -411,10 +477,15 @@ test.describe("M07 recorrido funcional", () => {
     await entrarComo(context, "rodrigo");
     await abrirPracticas(page);
     await pestana(page, /^asignaciones$/i);
-    const asigCierre = page.getByRole("listitem").filter({ hasText: tituloOpp });
+    const asigCierre = filaPorTexto(page, tituloOpp);
     await expect(asigCierre).toBeVisible({ timeout: 20_000 });
-    await asigCierre.getByRole("button", { name: /^cerrar$/i }).click();
-    const nota = "y".repeat(Math.max(MIN_NOTA_CIERRE_PRACTICA, 12));
+    await asigCierre.getByRole("button", { name: /ver detalle/i }).click();
+    await asigCierre.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();
+    const nota =
+      "Práctica completada según el plan acordado con la tutora de la empresa.".padEnd(
+        Math.max(MIN_NOTA_CIERRE_PRACTICA, 12),
+        ".",
+      );
     await asigCierre.getByLabel(/nota de cierre/i).fill(nota);
     await asigCierre.getByLabel(/c[oó]mo termin[oó]/i).selectOption("completada");
     await asigCierre.getByRole("button", { name: /cerrar pr[áa]ctica/i }).click();

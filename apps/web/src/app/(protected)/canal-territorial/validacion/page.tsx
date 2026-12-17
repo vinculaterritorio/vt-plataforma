@@ -83,6 +83,7 @@ import { getSectoresDelCanal, type SectorDelCanal } from '@/services/territorio'
 import type { BorradorDelCanal, BorradorEnColaDelCanal } from '@vt/contracts';
 import type { NeedVisibility } from '@/services/needs';
 import styles from './page.module.css';
+import lista from '@/components/NeedsList.module.css';
 
 /** Las opciones de visibilidad de la admisión, con el defecto decidido (FR-007, Q2=A). */
 const VISIBILIDADES_AL_ADMITIR: Array<{ value: NeedVisibility; label: string }> = [
@@ -345,17 +346,31 @@ function ColaDelCanal({
           ) : (
             <>
               <ListaCortada mostradas={items.length} total={total} tope={TOPE_DEL_LISTADO} />
-              <ul className={styles.lista}>
-                {items.map((item) => (
-                  <FilaDeLaCola
-                    key={item.id}
-                    item={item}
-                    nombreDelSector={nombreDelSector}
-                    seleccionada={ficha?.id === item.id}
-                    alAbrir={() => void abrirFicha(item.id)}
-                  />
-                ))}
-              </ul>
+              <table className={lista.table} aria-label="Cola de borradores del canal">
+                <thead>
+                  <tr>
+                    <th scope="col">Título</th>
+                    <th scope="col">Sector</th>
+                    <th scope="col">Comuna</th>
+                    <th scope="col">Ingreso</th>
+                    <th scope="col">Deseo</th>
+                    <th scope="col">
+                      <span className={lista.srOnly}>Acción</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <FilaDeLaCola
+                      key={item.id}
+                      item={item}
+                      nombreDelSector={nombreDelSector}
+                      seleccionada={ficha?.id === item.id}
+                      alAbrir={() => void abrirFicha(item.id)}
+                    />
+                  ))}
+                </tbody>
+              </table>
             </>
           )}
           {cargandoFicha && (
@@ -545,30 +560,34 @@ function FilaDeLaCola({
   const deseo = fraseDelDeseo(item.desiredVisibility);
 
   return (
-    <li>
-      <button
-        type="button"
-        className={`${styles.fila} ${seleccionada ? styles.filaActiva : ''}`}
-        aria-current={seleccionada ? 'true' : undefined}
-        onClick={alAbrir}
-      >
-        <span className={styles.filaTitulo}>{item.title || '(sin título)'}</span>
-        <span className={styles.filaMeta}>
-          {[
-            nombreDelSector(item.sectorCode),
-            item.communeName ?? item.communeCut,
-            fechaDeCalendario(item.createdAt),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-        {deseo && (
+    <tr
+      className={seleccionada ? styles.filaActiva : undefined}
+      aria-current={seleccionada ? 'true' : undefined}
+    >
+      <td data-label="Título">
+        <button type="button" className={lista.titleLink} onClick={alAbrir}>
+          {item.title || '(sin título)'}
+        </button>
+      </td>
+      <td data-label="Sector">{nombreDelSector(item.sectorCode) ?? '—'}</td>
+      <td data-label="Comuna">{item.communeName ?? item.communeCut ?? '—'}</td>
+      <td data-label="Ingreso" className={lista.date}>
+        <time dateTime={item.createdAt}>{fechaDeCalendario(item.createdAt)}</time>
+      </td>
+      <td data-label="Deseo">
+        {deseo ? (
           <span className={styles.notaDeseo}>
-            Deseo del gestor: {deseo} — no es la visibilidad vigente
+            {deseo} — no es la visibilidad vigente
           </span>
+        ) : (
+          '—'
         )}
-        <span className={styles.filaAccion}>Revisar</span>
-      </button>
-    </li>
+      </td>
+      <td data-label="Acción">
+        <Button type="button" variant="tertiary" size="compact" onClick={alAbrir}>
+          Revisar
+        </Button>
+      </td>
+    </tr>
   );
 }

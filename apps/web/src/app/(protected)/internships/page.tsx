@@ -41,6 +41,12 @@ function InternshipsPageInner() {
     return null;
   }, [search]);
 
+  const oportunidadDestacada = useMemo(() => {
+    const id = search.get('oportunidad');
+    if (id && /^[0-9a-f-]{36}$/i.test(id)) return id;
+    return null;
+  }, [search]);
+
   // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
   // poner `loading` en true con la sesión ya presente, y tapar entonces
   // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
@@ -66,14 +72,32 @@ function InternshipsPageInner() {
     );
   }
 
+  const bajadaPorRol = (() => {
+    const kind = org.organizationKind;
+    if (kind === 'universidad') {
+      return 'Publica y sigue oportunidades, revisa postulaciones e informes. También administras carreras, cupos, estudiantes con consentimiento y plantillas de evaluación.';
+    }
+    if (kind === 'empresa') {
+      return 'Publica oportunidades de práctica, revisa postulaciones, registra a quien ya está en tu empresa y completa el seguimiento.';
+    }
+    if (kind === 'operador' || kind === 'estado') {
+      return 'Consulta las prácticas y tesis visibles en tu territorio. Esta vista es de lectura.';
+    }
+    return 'Publica y sigue oportunidades de práctica o tesis, revisa postulaciones y completa los informes.';
+  })();
+
   return (
     <div className={styles.page}>
       <PageHeader
         organizacion={org.organizationName}
         titulo="Prácticas y tesis"
-        bajada="Las oportunidades del ecosistema, la oferta universitaria (carreras y cupos) y, si eres universidad, las estudiantes inscritas con consentimiento. Publicar exige un plazo. Postular es un acto de la universidad a nombre de su estudiante."
+        bajada={bajadaPorRol}
       />
-      <InternshipsList organizationId={org.organizationId} anclaInicial={anclaInicial} />
+      <InternshipsList
+        organizationId={org.organizationId}
+        anclaInicial={anclaInicial}
+        oportunidadDestacada={oportunidadDestacada}
+      />
     </div>
   );
 }

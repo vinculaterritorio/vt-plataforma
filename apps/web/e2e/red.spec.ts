@@ -38,6 +38,7 @@ import { consultar, valor, lit } from "./oraculo";
 
 const MARCA = "e2e-red";
 const ORG = SEMILLA.carla.organizationId;
+const GORE = SEMILLA.gore.organizationId;
 
 /** Dos comunas reales, de regiones distintas, con su CUT oficial. */
 const CHILLAN_VIEJO = "16103"; // Ñuble
@@ -45,6 +46,8 @@ const CONCEPCION = "08101"; // Biobío
 
 /** Identificador fijo del convenio sembrado: ver el porqué en `beforeAll`. */
 const CONVENIO = "bbbb0000-0000-4000-8000-00000000beef";
+/** Convenio del GORE: el cruce grafo→mapa exige mapa (#332) y nodos a la vez. */
+const CONVENIO_GORE = "bbbb0000-0000-4000-8000-00000000be01";
 
 /** Las otras partes del convenio: las dos primeras organizaciones que no son la propia. */
 function otrasOrganizaciones(): string[] {
@@ -101,10 +104,28 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
       Number(valor(`SELECT count(*) FROM agreement_organization WHERE agreement_id = ${lit(CONVENIO)}`)),
       "la siembra del convenio no llegó a la base: el resto de este archivo mediría otra cosa",
     ).toBe(2);
+
+    // Convenio del GORE con las mismas partes ubicadas: mapa + grafo a la vez.
+    consultar(
+      `INSERT INTO agreement (id, organization_id, title, kind, status, summary)
+       VALUES (${lit(CONVENIO_GORE)}, ${lit(GORE)}, ${lit(MARCA + " convenio gore")},
+               'marco', 'borrador', ${lit(MARCA)})`,
+    );
+    consultar(
+      `INSERT INTO agreement_organization (agreement_id, organization_id, role) VALUES
+         (${lit(CONVENIO_GORE)}, ${lit(ORG)}, 'firmante'),
+         (${lit(CONVENIO_GORE)}, ${lit(partes[0]!)}, 'adherente')`,
+    );
+    expect(
+      Number(valor(`SELECT count(*) FROM agreement_organization WHERE agreement_id = ${lit(CONVENIO_GORE)}`)),
+      "la siembra del convenio del GORE no llegó a la base",
+    ).toBe(2);
   });
 
   test.afterAll(() => {
-    consultar(`DELETE FROM agreement WHERE summary = ${lit(MARCA)} OR id = ${lit(CONVENIO)}`);
+    consultar(
+      `DELETE FROM agreement WHERE summary = ${lit(MARCA)} OR id IN (${lit(CONVENIO)}, ${lit(CONVENIO_GORE)})`,
+    );
     consultar(`UPDATE organization SET comuna_cut = NULL WHERE id IN (${lit(ORG)}, ${lit(partes[0] ?? ORG)})`);
   });
 
@@ -124,13 +145,15 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
      * Y QUÉ petición falló, no sólo que falló. «Failed to load resource: 404»
      * sin la URL cuesta media hora de bisección; con la URL, cero. La primera
      * corrida de este archivo se fue en eso.
+     * by-region ya no se pide sin permiso (#332): un 403 aquí es defecto.
      */
     page.on("response", (r) => {
       if (r.status() >= 400) errores.push(`HTTP ${r.status()} en ${r.url()}`);
     });
 
     await page.goto("/red", { waitUntil: "networkidle" });
-    await expect(page.getByRole("list", { name: /cifras de la red/i })).toBeVisible();
+    // ResumenCifras es un <section aria-label>, no un <ul>.
+    await expect(page.getByRole("region", { name: /cifras de la red/i })).toBeVisible();
     await expect(page.getByRole("heading", { name: /El territorio/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: /La red/ })).toBeVisible();
     await expect(page.getByRole("list", { name: /lectura de la red/i })).toBeVisible();
@@ -172,7 +195,14 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     expect(aristas, "la pantalla pinta menos vínculos de los que hay").toBeGreaterThanOrEqual(3);
   });
 
-  test("el territorio pinta las 16 regiones, cada una con su sigla", async ({ page }) => {
+  test("el territorio pinta las 16 regiones, cada una con su sigla", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    // La coropleta exige regional.analytics.view (#332/#355): estado + observación.
+    // Secretaría Técnica es operador: no basta; el fixture es `gore`.
+    await entrarComo(context, "gore", { baseURL: baseURL ?? URL_WEB });
     await page.goto("/red", { waitUntil: "networkidle" });
     // Las 16 SIEMPRE, tengan datos o no: una región en cero es información
     // («aquí no hay»), no una ausencia que esconder.
@@ -182,28 +212,53 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     await expect(page.locator('[data-sigla="NB"]')).toHaveCount(1);
   });
 
-  test("cruce mapa → grafo: señalar una región apaga lo que no es suyo", async ({ page }) => {
+  test("universidad sin permiso regional ve el aviso, no la coropleta", async ({ page }) => {
     await page.goto("/red", { waitUntil: "networkidle" });
-    await page.waitForSelector("circle[data-kind]");
-    expect(await page.locator('[data-dim="true"]').count()).toBe(0);
-
-    await page.getByRole("button", { name: /^Ñuble/ }).hover();
-    await expect(page.locator('path[data-region="Ñuble"]')).toHaveAttribute("data-hover", "true");
-    await expect
-      .poll(() => page.locator('[data-dim="true"]').count(), {
-        message: "al señalar una región, lo que no es suyo tiene que atenuarse",
-      })
-      .toBeGreaterThan(0);
-    // Y se dice en voz alta, que es lo que lee quien no ve la pantalla.
-    await expect(page.getByRole("status").filter({ hasText: /Ñuble/ }).first()).toBeVisible();
+    await expect(page.locator("path[data-region]")).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: /gobierno regional/i })).toBeVisible();
   });
 
-  test("cruce grafo → mapa: señalar un nodo enciende SU región", async ({ page }) => {
+  test("cruce mapa → grafo: señalar una región apaga lo que no es suyo", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    // Mapa + grafo a la vez: sólo el GORE ve la coropleta (#332).
+    await entrarComo(context, "gore", { baseURL: baseURL ?? URL_WEB });
     await page.goto("/red", { waitUntil: "networkidle" });
+    await expect(page.locator("path[data-region]")).toHaveCount(16);
+    await page.getByRole("button", { name: /^Ñuble/ }).hover();
+    await expect(page.locator('path[data-region="Ñuble"]')).toHaveAttribute("data-hover", "true");
+    // Y se dice en voz alta, que es lo que lee quien no ve la pantalla.
+    await expect(page.getByRole("status").filter({ hasText: /Ñuble/ }).first()).toBeVisible();
+    // Atenuación del grafo: nodos fuera de Ñuble quedan con data-dim.
+    await expect
+      .poll(async () => page.locator("[data-dim='true']").count())
+      .toBeGreaterThan(0);
+  });
+
+  test("universidad no pide by-region (cero 403 en red)", async ({ page }) => {
+    const byRegion: string[] = [];
+    page.on("request", (r) => {
+      if (/\/api\/v1\/network\/by-region(?:\?|$)/.test(r.url())) byRegion.push(r.url());
+    });
+    await page.goto("/red", { waitUntil: "networkidle" });
+    expect(byRegion, "universidad no debe llamar by-region").toHaveLength(0);
+    await expect(page.getByRole("status").filter({ hasText: /gobierno regional/i })).toBeVisible();
+  });
+
+  test("cruce grafo → mapa: señalar un nodo enciende SU región", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await entrarComo(context, "gore", { baseURL: baseURL ?? URL_WEB });
+    await page.goto("/red", { waitUntil: "networkidle" });
+    await expect(page.locator("path[data-region]")).toHaveCount(16);
     const nodo = page.locator(`[data-id="${ORG}"] circle[data-kind]`);
     await nodo.waitFor();
     await nodo.hover();
-    // La organización propia declaró Chillán Viejo: su región sale del catálogo.
+    // UBB (parte del convenio del GORE) declaró Chillán Viejo → Ñuble.
     await expect(page.locator('path[data-region="Ñuble"]')).toHaveAttribute("data-hover", "true");
   });
 

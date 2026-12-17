@@ -25,7 +25,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button, Badge, Select } from '@vt/ui';
+import { Button, Select } from '@vt/ui';
+import { Badge } from '@/components/Badge';
+import { PageHeader } from '@/components/PageHeader';
 import { getRoleLabel } from '@/services/roles';
 import { useSession } from '@/contexts/SessionContext';
 import {
@@ -172,18 +174,10 @@ export default function AdminDashboardPage() {
   if (!session?.platformAdmin) {
     return (
       <div className={styles.page}>
-        <div className={styles.header}>
-          <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
-            <Link href="/needs">Inicio</Link>
-            <span>Panel de plataforma</span>
-          </nav>
-          <h1>Panel de plataforma</h1>
-        </div>
-        {/* El mismo texto que `/admin`: dice de quién es y qué se puede hacer. */}
-        <p>
-          Esta pantalla es de quien administra la plataforma. Si necesitas ese
-          acceso, pídeselo a quien la administra.
-        </p>
+        <PageHeader
+          titulo="Panel de plataforma"
+          bajada="Esta pantalla es de quien administra la plataforma. Si necesitas ese acceso, pídeselo a quien la administra."
+        />
       </div>
     );
   }
@@ -191,13 +185,7 @@ export default function AdminDashboardPage() {
   if (fallo) {
     return (
       <div className={styles.page}>
-        <div className={styles.header}>
-          <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
-            <Link href="/needs">Inicio</Link>
-            <span>Panel de plataforma</span>
-          </nav>
-          <h1>Panel de plataforma</h1>
-        </div>
+        <PageHeader titulo="Panel de plataforma" />
         <FalloDeCarga
           que="No se pudieron cargar los datos del panel."
           detalle={fallo.detalle}
@@ -209,15 +197,10 @@ export default function AdminDashboardPage() {
 
   return (
     <div className={styles.page}>
-      {/* Header */}
-      <div className={styles.header}>
-        <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
-          <Link href="/needs">Inicio</Link>
-          <span>Panel de plataforma</span>
-        </nav>
-        <h1>Panel de plataforma</h1>
-        <p className={styles.subtitle}>Administración global de la plataforma</p>
-      </div>
+      <PageHeader
+        titulo="Panel de plataforma"
+        bajada="Administración global de la plataforma"
+      />
 
       {/*
         * Las cuatro cifras, en su propia sección con título (#315).
@@ -428,7 +411,7 @@ export default function AdminDashboardPage() {
                       <td data-label="Organización">{m.organizationName}</td>
                       <td data-label="Rol">{getRoleLabel(m.role)}</td>
                       <td data-label="Estado">
-                        <Badge tone={m.status === 'active' ? 'success' : 'danger'}>
+                        <Badge status={m.status === 'active' ? 'converted' : 'archived'}>
                           {m.status === 'active' ? 'Activo' : 'Revocado'}
                         </Badge>
                       </td>

@@ -6,8 +6,8 @@
 
 .page {
   width: 100%;
-  /* La cola y la ficha se leen una al lado de la otra: dos medidas de formulario. */
-  max-width: calc(var(--vt-measure-form) * 2);
+  /* Tabla + panel: más ancho que dos medidas de formulario (si no, se solapan). */
+  max-width: min(100%, 72rem);
 }
 
 .aviso {
@@ -42,10 +42,59 @@
 }
 
 .contenido {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  display: flex;
+  flex-direction: column;
+  /*
+   * Tabla a ancho completo + ficha debajo. En dos columnas (tabla | panel) el
+   * título al 38 % aplastaba Sector/Comuna/Ingreso/Deseo/Acción: encabezados
+   * partidos a mitad de palabra (SECT/OR), fechas montadas sobre DESEO y
+   * «Revisar» cortado. Apilar da a la cola el ancho del viewport.
+   */
   gap: var(--vt-space-xl);
-  align-items: start;
+  align-items: stretch;
+}
+
+.cola {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.cola :global(table) {
+  table-layout: auto;
+  width: 100%;
+}
+
+/* Título flexible; el resto no parte palabra ni se monta. */
+.cola :global(th:first-child),
+.cola :global(td:first-child) {
+  width: auto;
+  min-width: 12rem;
+}
+
+.cola :global(th),
+.cola :global(td) {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
+.cola :global(th),
+.cola :global(td:nth-child(2)),
+.cola :global(td:nth-child(3)),
+.cola :global(td:nth-child(4)),
+.cola :global(td:nth-child(6)) {
+  white-space: nowrap;
+}
+
+.cola :global(td:nth-child(5)) {
+  /* Deseo: puede ser «—» o una frase corta; no montar sobre la fecha. */
+  white-space: nowrap;
+}
+
+.filaTitulo {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: none;
 }
 
 .seccionTitulo {
@@ -93,6 +142,11 @@
   box-shadow: 0 0 0 var(--vt-border-hair) var(--vt-sem-fb-info-border);
 }
 
+/* Fila de tabla seleccionada (cola de validación). */
+tr.filaActiva td {
+  background: var(--vt-sem-fb-info-surface, var(--vt-sem-bg-sunken));
+}
+
 .filaTitulo {
   font-size: var(--vt-type-ui);
   font-weight: 600;
@@ -122,6 +176,7 @@
 }
 
 .ficha {
+  min-width: 0;
   padding: var(--vt-space-xl);
   background: var(--vt-sem-bg-surface);
   border: var(--vt-border-hair) solid var(--vt-sem-border-default);
@@ -190,12 +245,6 @@
   color: var(--vt-sem-text-secondary);
 }
 
-@media (max-width: 900px) {
-  .contenido {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 767px) {
   .ficha {
     padding: var(--vt-space-lg);
@@ -204,5 +253,15 @@
   .botonesDelActo {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* En estrecho, título y deseo pueden partir en espacios de palabra. */
+  .cola :global(th),
+  .cola :global(td:nth-child(2)),
+  .cola :global(td:nth-child(3)),
+  .cola :global(td:nth-child(4)),
+  .cola :global(td:nth-child(5)),
+  .cola :global(td:nth-child(6)) {
+    white-space: normal;
   }
 }
