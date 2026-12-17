@@ -11,6 +11,17 @@ vi.mock("@/services/network", () => ({
 const red = vi.mocked(getNetwork);
 const territorio = vi.mocked(getTerritorioDeLaRed);
 
+const sesionMock = vi.fn(() => ({
+  session: {
+    platformAdmin: false,
+    activeContext: { organizationKind: "estado", organizationName: "GORE" },
+  },
+  loading: false,
+}));
+vi.mock("@/contexts/SessionContext", () => ({
+  useSession: () => sesionMock(),
+}));
+
 /*
  * El catálogo territorial ahora se PIDE (antes estaba escrito a mano en el
  * frontend). Se dobla con el de prueba: lo que estas pruebas miden es la
@@ -33,6 +44,14 @@ const laCoropleta = () => screen.getByRole("img", { name: /por región de Chile/
 beforeEach(() => {
   red.mockReset();
   territorio.mockReset();
+  sesionMock.mockReset();
+  sesionMock.mockImplementation(() => ({
+    session: {
+      platformAdmin: false,
+      activeContext: { organizationKind: "estado", organizationName: "GORE" },
+    },
+    loading: false,
+  }));
   // Por defecto la sesión ve el mapa, vacío: las pruebas que miran el grafo
   // no dependen de los conteos. Quien quiera cifras en el mapa las pone aquí.
   territorio.mockResolvedValue({ byRegion: [], umbralSmallN: 5 });
@@ -52,6 +71,27 @@ describe("RedContexto", () => {
       await screen.findByText(/lo ve el gobierno regional que observa su región/i),
     ).toBeDefined();
     expect(screen.queryByRole("img", { name: /por región de Chile/i })).toBeNull();
+  });
+
+  it("universidad: no pide by-region (evita el 403 en consola)", async () => {
+    sesionMock.mockImplementation(() => ({
+      session: {
+        platformAdmin: false,
+        activeContext: { organizationKind: "universidad", organizationName: "UnACh" },
+      },
+      loading: false,
+    }));
+    red.mockResolvedValue({
+      nodes: [
+        { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
+      ],
+      edges: [],
+    });
+    render(<RedContexto />);
+    expect(
+      await screen.findByText(/lo ve el gobierno regional que observa su región/i),
+    ).toBeDefined();
+    expect(territorio).not.toHaveBeenCalled();
   });
 
   it("carga la red y monta el grafo y la coropleta", async () => {
@@ -224,7 +264,7 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
     red.mockResolvedValue(redDeTres);
     render(<RedContexto />);
 
-    const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
+    const cifras = await screen.findByRole("region", { name: /cifras de la red/i });
     const texto = cifras.textContent ?? "";
     expect(texto).toMatch(/3\s*ORGANIZACIONES/i);
     expect(texto).toMatch(/2\s*VÍNCULOS/i);
@@ -254,7 +294,7 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
     red.mockResolvedValue({ nodes: [], edges: [] });
     render(<RedContexto />);
 
-    const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
+    const cifras = await screen.findByRole("region", { name: /cifras de la red/i });
     const texto = cifras.textContent ?? "";
     expect(texto).toMatch(/0\s*ORGANIZACIONES/i);
     expect(texto).toMatch(/0\s*VÍNCULOS/i);
@@ -284,7 +324,7 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
     });
     render(<RedContexto />);
 
-    const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
+    const cifras = await screen.findByRole("region", { name: /cifras de la red/i });
     const texto = cifras.textContent ?? "";
     expect(texto).toMatch(/2\s*ORGANIZACIONES/i);
     expect(texto).toMatch(/1\s*REGIONES CON RED/i);
@@ -342,7 +382,7 @@ describe("RedContexto · recortada, no deriva cifras de la muestra", () => {
   it("VÍNCULOS es el total que declara el API, no las aristas que llegaron", async () => {
     red.mockResolvedValue(recortada);
     render(<RedContexto />);
-    const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
+    const cifras = await screen.findByRole("region", { name: /cifras de la red/i });
     const texto = cifras.textContent ?? "";
     expect(texto).toMatch(/250\s*VÍNCULOS/i);
     expect(texto).not.toMatch(/\b3\s*VÍNCULOS/i);
@@ -383,7 +423,7 @@ describe("RedContexto · recortada, no deriva cifras de la muestra", () => {
     render(<RedContexto />);
     const pie = await screen.findByRole("list", { name: /lectura de la red/i });
     expect(pie.textContent ?? "").not.toMatch(/Universidad Adventista/);
-    const cifras = screen.getByRole("list", { name: /cifras de la red/i });
+    const cifras = screen.getByRole("region", { name: /cifras de la red/i });
     expect(cifras.textContent ?? "").toMatch(/250\s*VÍNCULOS/i);
   });
 
@@ -395,7 +435,7 @@ describe("RedContexto · recortada, no deriva cifras de la muestra", () => {
     expect(texto).toMatch(/1\.0/); // 3 aristas entre 3 nodos
     expect(texto).toMatch(/3 vínculos entre 3 organizaciones/);
     expect(texto).not.toMatch(/muestra/);
-    const cifras = screen.getByRole("list", { name: /cifras de la red/i });
+    const cifras = screen.getByRole("region", { name: /cifras de la red/i });
     expect(cifras.textContent ?? "").toMatch(/3\s*ORGANIZACIONES/i);
     expect(screen.queryByText(/Se muestran/)).toBeNull();
   });
@@ -435,7 +475,7 @@ describe('RedContexto · el recorte se deduce, no se cree', () => {
       totalVinculos: 1,
     });
     render(<RedContexto />);
-    await screen.findByRole('list', { name: /cifras de la red/i });
+    await screen.findByRole('region', { name: /cifras de la red/i });
     expect(screen.queryByText(/Se muestran/)).toBeNull();
   });
 });

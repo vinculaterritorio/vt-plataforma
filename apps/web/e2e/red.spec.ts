@@ -138,27 +138,16 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     page.on("console", (m) => {
       // La URL sale de `location()`: un «Failed to load resource: 404» sin ella
       // no dice NADA, y es en lo que se fue la primera corrida de este archivo.
-      if (m.type() !== "error") return;
-      const texto = `${m.text()} @ ${m.location()?.url ?? "sin url"}`;
-      // #332: universidad sin permiso regional → 403 esperado en by-region.
-      if (/network\/by-region/.test(texto) && /403/.test(texto)) return;
-      errores.push(texto);
+      if (m.type() === "error") errores.push(`${m.text()} @ ${m.location()?.url ?? "sin url"}`);
     });
     page.on("pageerror", (e) => errores.push(`pageerror: ${e.message}`));
     /*
      * Y QUÉ petición falló, no sólo que falló. «Failed to load resource: 404»
      * sin la URL cuesta media hora de bisección; con la URL, cero. La primera
      * corrida de este archivo se fue en eso.
+     * by-region ya no se pide sin permiso (#332): un 403 aquí es defecto.
      */
     page.on("response", (r) => {
-      // #332/#407: by-region exige regional.analytics.view. Carla (universidad)
-      // recibe 403 a propósito; la UI muestra el aviso del gobierno regional.
-      if (
-        r.status() === 403 &&
-        /\/api\/v1\/network\/by-region(?:\?|$)/.test(r.url())
-      ) {
-        return;
-      }
       if (r.status() >= 400) errores.push(`HTTP ${r.status()} en ${r.url()}`);
     });
 
@@ -242,6 +231,20 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
     await expect(page.locator('path[data-region="Ñuble"]')).toHaveAttribute("data-hover", "true");
     // Y se dice en voz alta, que es lo que lee quien no ve la pantalla.
     await expect(page.getByRole("status").filter({ hasText: /Ñuble/ }).first()).toBeVisible();
+    // Atenuación del grafo: nodos fuera de Ñuble quedan con data-dim.
+    await expect
+      .poll(async () => page.locator("[data-dim='true']").count())
+      .toBeGreaterThan(0);
+  });
+
+  test("universidad no pide by-region (cero 403 en red)", async ({ page }) => {
+    const byRegion = [];
+    page.on("request", (r) => {
+      if (/\/api\/v1\/network\/by-region(?:\?|$)/.test(r.url())) byRegion.push(r.url());
+    });
+    await page.goto("/red", { waitUntil: "networkidle" });
+    expect(byRegion, "universidad no debe llamar by-region").toHaveLength(0);
+    await expect(page.getByRole("status").filter({ hasText: /gobierno regional/i })).toBeVisible();
   });
 
   test("cruce grafo → mapa: señalar un nodo enciende SU región", async ({

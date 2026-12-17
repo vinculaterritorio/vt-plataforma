@@ -332,14 +332,30 @@ test.describe("accesibilidad · lo que axe no puede ver solo", () => {
     await page.keyboard.press("Tab");
     await expect(estructurada).toBeFocused();
 
-    // Sin pulsar, la única sombra posible es el anillo de foco: dentro de una caja
-    // con overflow: hidden, un outline se recortaría (vt-focus-inset).
-    const anillo = await estructurada.evaluate((b) => ({
-      visible: b.matches(":focus-visible"),
-      sombra: getComputedStyle(b).boxShadow,
-    }));
-    expect(anillo.visible, "Tab no dejó el segmento en :focus-visible").toBe(true);
-    expect(anillo.sombra, "el segmento enfocado no muestra anillo").not.toBe("none");
+    // overflow:hidden del grupo recorta sombras hacia afuera: el anillo debe
+    // ser inset (o outline con offset negativo) y verse alrededor del segmento.
+    const anillo = await estructurada.evaluate((b) => {
+      const e = getComputedStyle(b);
+      const sombra = e.boxShadow;
+      const outline =
+        e.outlineStyle !== "none" &&
+        parseFloat(e.outlineWidth) > 0 &&
+        parseFloat(e.outlineOffset) < 0;
+      const inset =
+        /inset/i.test(sombra) &&
+        sombra !== "none" &&
+        !/^rgba?\(0,\s*0,\s*0,\s*0\)/.test(sombra);
+      return {
+        focusVisible: b.matches(":focus-visible"),
+        sombra,
+        anilloVisible: inset || outline,
+      };
+    });
+    expect(anillo.focusVisible, "Tab no dejó el segmento en :focus-visible").toBe(true);
+    expect(
+      anillo.anilloVisible,
+      `el segmento enfocado no muestra anillo inset visible (sombra=${anillo.sombra})`,
+    ).toBe(true);
 
     await page.keyboard.press("Space");
     await expect(estructurada).toHaveAttribute("aria-pressed", "true");

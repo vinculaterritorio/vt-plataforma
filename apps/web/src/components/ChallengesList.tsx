@@ -365,7 +365,7 @@ export function ChallengesList({
         }
         nota={
           canConvert
-            ? 'La acción principal está en el encabezado: «Elegir una necesidad para convertir».'
+            ? undefined
             : `Convierte necesidades en desafíos quien tiene rol de ${QUIEN_CONVIERTE} en esta organización.`
         }
       />

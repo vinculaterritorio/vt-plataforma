@@ -46,6 +46,10 @@
 
 /* Acción de la lista llena: el mismo botón del estado vacío, sobre la tabla. */
 .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-md);
   margin: 0 0 var(--vt-space-lg);
 }
 
@@ -372,17 +376,24 @@ button.titleLink {
 }
 
 /*
- * Pestañas de sección en una sola fila a 390 px (Prácticas): scroll horizontal
- * en vez de wrap a varias filas que descuadran el SegmentedFilter.
+ * Pestañas de sección (Prácticas): a 390 px se envuelven con tipografía más
+ * compacta para que «Asignaciones» se lea entero; sin scroll que corte el rótulo.
  */
 .filtrosUnaFila {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
+  overflow-x: visible;
+  row-gap: var(--vt-space-sm);
 }
 .filtrosUnaFila > * {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+@media (max-width: 767px) {
+  .filtrosUnaFila :global(button) {
+    font-size: var(--vt-type-caption);
+    padding-inline: var(--vt-space-sm);
+    min-height: var(--vt-density-control);
+  }
 }
 
 /* Lista de controles sin viñeta (p. ej. políticas admin). */

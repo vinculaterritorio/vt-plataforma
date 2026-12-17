@@ -104,8 +104,6 @@ export const repartirHechos = (
     return { actividades: [], aprendizajes: [], evaluacion: [] };
   }
 
-  // Un solo hecho propio: Actividades lo narra; Aprendizajes y Evaluación
-  // reformulan sin volver a citar el mismo texto (cestas vacías → prosa propia).
   if (propios.length === 1 && terceros.length === 0) {
     return { actividades: [propios[0]!], aprendizajes: [], evaluacion: [] };
   }
@@ -119,7 +117,6 @@ export const repartirHechos = (
   }
 
   if (propios.length === 0) {
-    // Sólo terceros: no inventar actividad de la estudiante con ellos.
     return {
       actividades: [],
       aprendizajes: terceros.slice(0, Math.max(1, Math.ceil(terceros.length / 2))),
@@ -127,7 +124,6 @@ export const repartirHechos = (
     };
   }
 
-  // ≥2 propios: tres cestas exclusivas (sin solape).
   const aEnd = Math.max(1, Math.ceil(propios.length / 3));
   const apEnd = Math.max(
     aEnd + (propios.length > aEnd ? 1 : 0),
@@ -136,7 +132,6 @@ export const repartirHechos = (
   const act = propios.slice(0, aEnd);
   const apr = propios.slice(aEnd, apEnd);
   const evaPropios = propios.slice(apEnd);
-  // Si no hay propios para aprendizajes, se toma un tercero — y no se reutiliza en evaluación.
   const aprFinal = apr.length ? apr : terceros.slice(0, 1);
   const tercerosEval = apr.length ? terceros : terceros.slice(1);
   return {
@@ -146,44 +141,114 @@ export const repartirHechos = (
   };
 };
 
-/** Extrae sustancia de aprendizaje sin eco literal del seguimiento. */
-const sustanciaAprendizaje = (hecho: string): string => {
+/** ¿El texto ya empieza con un verbo conjugado o con [persona] como sujeto? */
+const empiezaConVerboOSujeto = (hecho: string): boolean =>
+  /^\[persona\]\b/i.test(hecho) ||
+  /^(completó|completó|presentó|presento|avanzó|avanzo|registró|registro|entregó|entrego|propuso|propuso|realizó|realizo|comenzó|comenzo|inició|inicio|participó|participo)\b/i.test(
+    hecho,
+  );
+
+/**
+ * Convierte un hecho propio en predicado verbal: «inducción… completada» →
+ * «completó la inducción…»; no deja «[persona] inducción…».
+ */
+export const predicadoDeActividad = (hecho: string): string => {
+  let t = sinPuntoFinal(hecho)
+    .replace(/^\[persona\]\s*/i, "")
+    .trim();
+  if (!t) return "avanzó las tareas del plan acordado";
+
+  // «Inducción en bodega completada; comienza a registrar…»
+  const participio = t.match(
+    /^(.+?)\s+(completad[oa]s?|realizad[oa]s?|finalizad[oa]s?)\s*(?:;|,|$)\s*(.*)$/i,
+  );
+  if (participio) {
+    const nucleo = minPrimera(participio[1]!);
+    const resto = (participio[3] ?? "").trim();
+    const cola = resto
+      ? `; ${resto.replace(/\bcomienza a\b/gi, "comenzó a").replace(/\bcomienza\b/gi, "comenzó")}`
+      : "";
+    return `completó ${nucleo}${cola}`;
+  }
+
+  if (empiezaConVerboOSujeto(t) || /^\[persona\]/i.test(hecho)) {
+    return minPrimera(t);
+  }
+
+  // Sintagma nominal u observación sin verbo de sujeto: anteponer «realizó».
+  return `realizó lo siguiente: ${minPrimera(t)}`;
+};
+
+/**
+ * Sustancia de aprendizaje. Conserva marcadores de terceros ([persona:N])
+ * y de organizaciones; no deja «aprendió a de Universidad…» ni «aprendió a
+ * la universidad revisó…».
+ */
+export const sustanciaAprendizaje = (hecho: string): { texto: string; plantilla: "a" | "de" | "con" } => {
   let t = sinPuntoFinal(hecho);
-  // «visita de la tutora académica: la estudiante entrega X» → «entregar X»
+
   const trasTutora = t.match(
     /visita de la tutora[^:]*:\s*(?:la estudiante\s+)?(.+)$/i,
   );
   if (trasTutora?.[1]) {
     t = trasTutora[1]!;
   }
+
+  // Conservar [persona:N] y [organización…] —son de terceros o del contexto.
   t = t
-    .replace(/^\[persona(?::\d+)?\]\s*/i, "")
-    .replace(/\s+de\s+\[organización(?::[^\]]+)?\]/gi, "")
-    .replace(/\s+en\s+\[organización(?::[^\]]+)?\]/gi, "")
-    .replace(/\s+con\s+\[organización(?::[^\]]+)?\]/gi, "")
+    .replace(/^\[persona\]\s*/i, "")
     .replace(/^la estudiante\s+/i, "")
     .trim();
 
-  // Infinitivos a partir de verbos conjugados frecuentes.
+  // «de [organización:…]» / «de Universidad…» al inicio tras quitar el sujeto.
   t = t
+    .replace(/^(?:de|del|en|con)\s+(\[organización(?::[^\]]+)?\])/i, "$1")
+    .replace(/^(?:de|del)\s+(?=[A-ZÁÉÍÓÚÑ])/u, "")
+    .trim();
+
+  // Si sigue un tercero ([persona:N] …), el aprendizaje es DE esa observación.
+  if (/^\[persona:\d+\]/i.test(t)) {
+    return { texto: minPrimera(t), plantilla: "de" };
+  }
+
+  // Recomendaciones / juicios no son «aprendió a …».
+  if (/\bse recomienda\b|\bbuen desempeño\b|\breforzar\b/i.test(t)) {
+    return { texto: minPrimera(t), plantilla: "con" };
+  }
+
+  // Infinitivos a partir de verbos conjugados frecuentes.
+  let inf = t
     .replace(/\bentrega\b/gi, "entregar")
     .replace(/\bpropone\b/gi, "proponer")
     .replace(/\bavanzó\b/gi, "avanzar")
     .replace(/\bpresentó\b/gi, "presentar")
     .replace(/\bcompletó\b/gi, "completar")
+    .replace(/\brevisó\b/gi, "revisar")
     .replace(/\bregistra(?:r)?\b/gi, "registrar")
     .replace(/\bcomienza a\b/gi, "")
     .replace(/\s+/g, " ")
     .trim();
 
-  if (!t) return "aplicar lo acordado en el plan de trabajo";
-  return minPrimera(t);
+  // «aprendió a la universidad revisó» — si quedó un sujeto institucional + verbo.
+  if (/^(la\s+)?(universidad|empresa|organización)\b/i.test(inf)) {
+    return { texto: minPrimera(t), plantilla: "de" };
+  }
+
+  if (!inf) {
+    return { texto: "aplicar lo acordado en el plan de trabajo", plantilla: "a" };
+  }
+
+  // Si no parece un infinitivo/acción, usar «aprendió de».
+  if (!/^(entregar|proponer|avanzar|presentar|completar|registrar|revisar|aplicar|inducci)/i.test(inf)) {
+    if (/^(inducción|registro|informe|muestreo|plan)\b/i.test(inf)) {
+      return { texto: minPrimera(inf), plantilla: "a" };
+    }
+    return { texto: minPrimera(inf), plantilla: "de" };
+  }
+
+  return { texto: minPrimera(inf), plantilla: "a" };
 };
 
-/**
- * Actividades: sólo lo que hizo la estudiante. Nunca introduce un hecho de
- * tercero con «[persona] realizó lo siguiente: …».
- */
 const prosaActividades = (cesta: string[]): string => {
   if (!cesta.length) {
     return cerrar(
@@ -192,45 +257,61 @@ const prosaActividades = (cesta: string[]): string => {
   }
   if (cesta.length === 1) {
     const h = cesta[0]!;
-    // Si el hecho ya habla de [persona], no anteponer «realizó lo siguiente».
-    if (/\[persona\]/i.test(h) && !/\[persona:\d+\]/i.test(h)) {
+    if (/^\[persona\]\b/i.test(h) && !/\[persona:\d+\]/i.test(h)) {
       return cerrar(`Durante el período en [organización], ${minPrimera(h)}`);
     }
     return cerrar(
-      `Durante el período en [organización], [persona] ${minPrimera(h)}`,
+      `Durante el período en [organización], [persona] ${predicadoDeActividad(h)}`,
     );
   }
+  const predicados = cesta.map(predicadoDeActividad);
   return cerrar(
-    `Durante el período en [organización], [persona] ${minPrimera(unirHechos(cesta))}`,
+    `Durante el período en [organización], [persona] ${minPrimera(unirHechos(predicados))}`,
   );
 };
 
-/**
- * Aprendizajes: dice qué se aprendió, reformulado; no copia el seguimiento
- * tras dos puntos.
- */
+const fraseAprendizaje = (parte: ReturnType<typeof sustanciaAprendizaje>): string => {
+  if (parte.plantilla === "a") {
+    // «aprendió a inducción…» → «aprendió en la inducción…» / «a completar…»
+    if (/^(inducción|registro|informe|muestreo|plan)\b/i.test(parte.texto)) {
+      return `[persona] aprendió durante ${parte.texto} en el contexto de [organización]`;
+    }
+    return `[persona] aprendió a ${parte.texto} en el contexto de [organización]`;
+  }
+  if (parte.plantilla === "con") {
+    return `[persona] consolidó aprendizajes a partir de lo observado: ${parte.texto}, en el contexto de [organización]`;
+  }
+  // «de»: conserva el nombre del tercero (p. ej. [persona:2] de [organización:pedidora]…).
+  return `[persona] aprendió de lo que ${parte.texto}, en el contexto de [organización]`;
+};
+
 const prosaAprendizajes = (cesta: string[]): string => {
   if (!cesta.length) {
     return cerrar(
       "[persona] consolidó criterios de trabajo aplicables en [organización]",
     );
   }
-  const partes = cesta.map(sustanciaAprendizaje).filter(Boolean);
-  if (partes.length === 1) {
+  const partes = cesta.map(sustanciaAprendizaje).filter((p) => p.texto);
+  if (!partes.length) {
     return cerrar(
-      `[persona] aprendió a ${partes[0]!} en el contexto de [organización]`,
+      "[persona] consolidó criterios de trabajo aplicables en [organización]",
     );
   }
-  return cerrar(
-    `[persona] aprendió a ${partes[0]!}, y también a ${partes.slice(1).map(minPrimera).join("; ")}, en el contexto de [organización]`,
-  );
+  if (partes.length === 1) {
+    return cerrar(fraseAprendizaje(partes[0]!));
+  }
+  const primera = fraseAprendizaje(partes[0]!);
+  const resto = partes
+    .slice(1)
+    .map((p) => {
+      if (p.plantilla === "a") return `también a ${p.texto}`;
+      if (p.plantilla === "con") return `también a partir de: ${p.texto}`;
+      return `también de lo que ${p.texto}`;
+    })
+    .join("; ");
+  return cerrar(`${sinPuntoFinal(primera)}; ${resto}`);
 };
 
-/**
- * Evaluación: juicio anclado a evidencia de la cesta (y recuento total),
- * sin adjetivos inventados («cumplidor y sostenido») ni volcar todos los
- * seguimientos.
- */
 const prosaEvaluacion = (
   cesta: string[],
   totalHechos: number,
@@ -241,14 +322,19 @@ const prosaEvaluacion = (
     );
   }
 
-  // Señales evaluativas presentes en la cesta (no inventadas).
-  const unidos = cesta.join(" ").toLowerCase();
+  // Sólo hechos PROPIOS alimentan señales atribuidas a la estudiante.
+  const propios = cesta.filter((h) => !esHechoDeTercero(h));
+  const terceros = cesta.filter((h) => esHechoDeTercero(h));
+  const unidosPropios = propios.join(" ").toLowerCase();
   const señales: string[] = [];
-  if (/puntual/i.test(unidos)) señales.push("puntualidad en las entregas");
-  if (/mejoras?/i.test(unidos)) señales.push("propuestas de mejora");
-  if (/avanz/i.test(unidos)) señales.push("avance del plan de trabajo");
-  if (/informe/i.test(unidos)) señales.push("elaboración de informes");
-  if (/inducci[oó]n|muestra|laboratorio|calibre/i.test(unidos)) {
+  if (/puntual/i.test(unidosPropios)) señales.push("puntualidad en las entregas");
+  if (/mejoras?/i.test(unidosPropios)) señales.push("propuestas de mejora");
+  if (/avanz/i.test(unidosPropios)) señales.push("avance del plan de trabajo");
+  // «informe» en un hecho propio (la estudiante presentó/entregó).
+  if (/\b(presentó|entregó|entrega|elabor)\b.*\binforme|\binforme\b.*\b(present|entreg)/i.test(unidosPropios)) {
+    señales.push("elaboración de informes");
+  }
+  if (/inducci[oó]n|muestra|laboratorio|calibre|bodega|stock|inventario/i.test(unidosPropios)) {
     señales.push("aplicación práctica en terreno");
   }
 
@@ -257,17 +343,31 @@ const prosaEvaluacion = (
       ? "Con el seguimiento del período"
       : `Con los ${totalHechos} seguimientos del período`;
 
+  if (señales.length && terceros.length) {
+    const ref = sustanciaAprendizaje(terceros[0]!);
+    return cerrar(
+      `${base}, el desempeño de [persona] en [organización] muestra ${unirHechos(señales)}; se contrastó además con lo observado por otros actores (${ref.texto})`,
+    );
+  }
+
   if (señales.length) {
     return cerrar(
       `${base}, el desempeño de [persona] en [organización] muestra ${unirHechos(señales)}`,
     );
   }
 
-  if (cesta.length) {
-    // Evidencia externa (p. ej. tutora / tercero) sin atribuirla como acto propio.
-    const ref = sustanciaAprendizaje(cesta[0]!);
+  if (terceros.length) {
+    // Evidencia de terceros: no atribuir su acto a la estudiante.
+    const ref = sustanciaAprendizaje(terceros[0]!);
     return cerrar(
-      `${base}, el desempeño de [persona] en [organización] se contrastó con ${ref}`,
+      `${base}, el desempeño de [persona] en [organización] se contrastó con lo observado por otros actores (${ref.texto})`,
+    );
+  }
+
+  if (propios.length) {
+    const ref = predicadoDeActividad(propios[0]!);
+    return cerrar(
+      `${base}, el desempeño de [persona] en [organización] se documentó al ${ref}`,
     );
   }
 
@@ -278,7 +378,7 @@ const prosaEvaluacion = (
 
 const prosaAsistencia = (hechos: string[]): string => {
   const propios = hechos.filter((h) => !esHechoDeTercero(h));
-  const ancla = propios[0] ? ` ${conMayuscula(propios[0]!)}` : "";
+  const ancla = propios[0] ? ` ${conMayuscula(predicadoDeActividad(propios[0]!))}` : "";
   return cerrar(
     `Se consignaron las horas de asistencia del período.${ancla ? ` ${minPrimera(ancla)}` : ""} Continuidad de [persona] en [organización]`,
   );
@@ -289,7 +389,7 @@ const prosaResumen = (hechos: string[]): string => {
     return cerrar("[persona] avanzó el plan acordado con [organización]");
   }
   const propios = hechos.filter((h) => !esHechoDeTercero(h));
-  const foco = propios.length ? propios : hechos.slice(0, 1);
+  const foco = propios.length ? propios.map(predicadoDeActividad) : hechos.slice(0, 1);
   return cerrar(
     `Resumen del período de [persona] en [organización]: ${unirHechos(foco)}`,
   );
@@ -303,10 +403,6 @@ const prosaGenerica = (hechos: string[], indice: number): string => {
   return cerrar(conMayuscula(primario));
 };
 
-/**
- * Prosa natural por sección según su propósito. Distinta entre secciones;
- * fiel a los seguimientos; sin rótulos ni frases de relleno.
- */
 const prosa = (
   _titulo: string,
   code: string,

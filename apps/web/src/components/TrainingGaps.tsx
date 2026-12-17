@@ -269,7 +269,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           headingLevel={3}
           icon={<GraduationCap aria-hidden="true" focusable="false" />}
           title="No hay brechas formativas"
-          description="Una brecha dice qué no se sabe hacer y a cuántas personas afecta. Compartirla con el ecosistema permite agruparla con las de otras instituciones; sin compartirla, se queda dentro. Se registra en el bloque de abajo."
+          description="Una brecha dice qué no se sabe hacer y a cuántas personas afecta. Compartirla con el ecosistema permite agruparla con las de otras instituciones; sin compartirla, se queda dentro. Usa «+ Nueva brecha» para registrarla."
         />
       ) : (
         <>

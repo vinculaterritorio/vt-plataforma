@@ -6,8 +6,8 @@
 
 .page {
   width: 100%;
-  /* La cola y la ficha se leen una al lado de la otra: dos medidas de formulario. */
-  max-width: calc(var(--vt-measure-form) * 2);
+  /* Tabla + panel: más ancho que dos medidas de formulario (si no, se solapan). */
+  max-width: min(100%, 72rem);
 }
 
 .aviso {
@@ -43,9 +43,32 @@
 
 .contenido {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  /* Cola (tabla) flexible + ficha con ancho propio: nunca se montan una sobre otra. */
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
   gap: var(--vt-space-xl);
   align-items: start;
+}
+
+.cola {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.cola :global(table) {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.cola :global(td),
+.cola :global(th) {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+
+.filaTitulo {
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .seccionTitulo {
@@ -127,6 +150,7 @@ tr.filaActiva td {
 }
 
 .ficha {
+  min-width: 0;
   padding: var(--vt-space-xl);
   background: var(--vt-sem-bg-surface);
   border: var(--vt-border-hair) solid var(--vt-sem-border-default);

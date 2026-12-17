@@ -43,6 +43,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { ListaCortada } from '@/components/ListaCortada';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { useSession } from '@/contexts/SessionContext';
 import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 import { Button, EmptyState, Input } from '@vt/ui';
@@ -71,6 +72,7 @@ const TOPE_DEL_API = 50;
 const MINIMO_DEL_BUSCADOR = 2;
 
 export default function OrganizationsDirectoryPage() {
+  const { session } = useSession();
   const [filas, setFilas] = useState<OrganizationOption[]>([]);
   // `null` = no consta. No es cero, y no se pinta como si lo fuera.
   const [total, setTotal] = useState<number | null>(null);
@@ -108,13 +110,8 @@ export default function OrganizationsDirectoryPage() {
 
   return (
     <div className={styles.page}>
-      {/*
-        * Sin línea de sitio, y es deliberado: este directorio NO pertenece a una
-        * organización —es la única pantalla del producto que mira el ecosistema
-        * entero—. Escribir «UnACh · Organizaciones» prometería un alcance que la
-        * pantalla no tiene.
-        */}
       <PageHeader
+        organizacion={session?.activeContext?.organizationName}
         titulo="Organizaciones"
         bajada="Quién participa en el ecosistema. Nombre legal y nada más: lo que cada organización tiene dentro sigue siendo suyo."
       />

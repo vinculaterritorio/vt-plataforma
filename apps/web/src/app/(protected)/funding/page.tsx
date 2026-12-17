@@ -31,7 +31,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ListaCortada } from '@/components/ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import Link from 'next/link';
-import { Button, EmptyState, Input, RequiredLegend, Select } from '@vt/ui';
+import { Button, EmptyState, Input, RequiredLegend, SegmentedFilter, Select } from '@vt/ui';
 import {
   MIN_NOMBRE_FINANCIAMIENTO,
   TIPO_QUE_MANTIENE_EL_CATALOGO_DE_FINANCIAMIENTO,
@@ -54,7 +54,6 @@ import {
   type FundingSource,
   type FundingInstrument,
 } from '@/services/funding';
-import { ListFilters } from '@/components/ListFilters';
 import { PageHeader } from '@/components/PageHeader';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
@@ -273,39 +272,29 @@ export default function FundingPage() {
         </p>
       )}
 
-      {/* RF-004 */}
-      <ListFilters
-        etiqueta="Filtros del catálogo de convocatorias"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setConsulta(busqueda.trim());
-        }}
-        acciones={
-          <>
-            <Button type="submit" variant="secondary">
-              Buscar
-            </Button>
-            <button
-              type="button"
-              className={lista.enlaceFiltro}
-              aria-pressed={soloAbiertas}
-              onClick={() => setSoloAbiertas((v) => !v)}
-            >
-              {soloAbiertas ? 'Viendo sólo abiertas' : 'Viendo todas'}
-            </button>
-          </>
-        }
-      >
+      {/* RF-004: búsqueda en vivo + SegmentedFilter (mismo patrón que Necesidades). */}
+      <div className={lista.filtros}>
         <Input
           id="buscar-convocatoria"
           label="Buscar por convocatoria o instrumento"
           type="search"
           size="compact"
           value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
+          onChange={(e) => {
+            const v = e.target.value;
+            setBusqueda(v);
+            setConsulta(v.trim());
+          }}
           placeholder="Capital Semilla, Voucher…"
         />
-      </ListFilters>
+        <SegmentedFilter
+          label="Filtrar por apertura"
+          allLabel="Todas"
+          options={[{ value: 'abiertas', label: 'Sólo abiertas' }]}
+          value={soloAbiertas ? 'abiertas' : null}
+          onChange={(v) => setSoloAbiertas(v === 'abiertas')}
+        />
+      </div>
 
       {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
       {loading ? (
@@ -323,7 +312,7 @@ export default function FundingPage() {
           title="No hay convocatorias que coincidan"
           description={
             soloAbiertas
-              ? 'Puede que las haya cerradas: pulsa «Viendo sólo abiertas» para ver también las que ya cerraron.'
+              ? 'Puede que las haya cerradas: elige «Todas» en el filtro de apertura para ver también las que ya cerraron.'
               : 'El catálogo está vacío o la búsqueda no encuentra nada. Prueba con una palabra suelta.'
           }
         >
@@ -371,7 +360,7 @@ export default function FundingPage() {
                 >
                   Bases oficiales
                 </a>
-                {` · ${formatDay(c.verifiedOn)}`}
+                {` · comprobadas el ${formatDay(c.verifiedOn)}`}
                 {mantieneElCatalogo && abierto !== `editar:${c.id}` && (
                   <>
                     {' · '}

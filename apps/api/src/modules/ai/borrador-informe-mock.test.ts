@@ -183,4 +183,57 @@ describe("arnés mock · borrador de informe", () => {
       sugerenciasBorradorInformeDesdePrompt("Pérdidas post-cosecha en frambuesa."),
     ).toBeNull();
   });
+
+  /*
+   * Textos reales medidos en asignaciones (suelos / inventario / calidad):
+   * frases sin verbo, gramática rota, nombre de tercero borrado y evaluación
+   * que atribuía a la estudiante el acto de María González.
+   */
+  it("Actividades: inducción/bodega sale con verbo (no «Fernanda Lagos inducción…»)", () => {
+    const prompt =
+      `${seccionesTres}Seguimientos (sin nombres):\n` +
+      "2026-03-01 · seguimiento: Inducción en bodega completada; comienza a registrar entradas y salidas de stock con supervisión.\n" +
+      "2026-03-15 · seguimiento: visita de la tutora académica: la estudiante entrega informes puntuales y propone mejoras.";
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    const actividades = sugs!.find((s) => /activ/i.test(s.kind))!.text!;
+    expect(actividades).toMatch(/\[persona\]\s+complet/i);
+    expect(actividades).not.toMatch(/\[persona\]\s+inducción/i);
+    expect(actividades).toMatch(/bodega|stock|entradas/i);
+  });
+
+  it("Aprendizajes: conserva [persona:2] y no dice «aprendió a de …» ni «aprendió a la universidad revisó»", () => {
+    const prompt =
+      `${seccionesTres}Seguimientos (sin nombres):\n` +
+      "2026-03-01 · seguimiento: Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.\n" +
+      "2026-04-09 · seguimiento: [persona:2] de [organización:pedidora] avanzó el plan de trabajo con [organización].";
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    const aprendizajes = sugs!.find((s) => /aprend/i.test(s.kind))!.text!;
+    expect(aprendizajes).toMatch(/\[persona:2\]/);
+    expect(aprendizajes).not.toMatch(/aprendió a de\b/i);
+    expect(aprendizajes).not.toMatch(/aprendió a la universidad revisó/i);
+    expect(aprendizajes).toMatch(/aprendió de lo que/i);
+  });
+
+  it("Aprendizajes: «buen desempeño, se recomienda…» no vira a «aprendió a buen desempeño»", () => {
+    const prompt =
+      `${seccionesTres}Seguimientos (sin nombres):\n` +
+      "2026-03-01 · seguimiento: Inducción en bodega completada; comienza a registrar entradas y salidas de stock con supervisión.\n" +
+      "2026-04-01 · seguimiento: visita de la tutora académica: buen desempeño, se recomienda reforzar el registro de incidencias.";
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    const aprendizajes = sugs!.find((s) => /aprend/i.test(s.kind))!.text!;
+    expect(aprendizajes).not.toMatch(/aprendió a buen desempeño/i);
+    expect(aprendizajes).toMatch(/consolidó aprendizajes|a partir de lo observado/i);
+  });
+
+  it("Evaluación: no atribuye «elaboración de informes» por un hecho de [persona:2] que revisó el informe", () => {
+    const prompt =
+      `${seccionesTres}Seguimientos (sin nombres):\n` +
+      "2026-03-01 · seguimiento: Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.\n" +
+      "2026-03-15 · seguimiento: registro de muestras en laboratorio con supervisión del técnico de [organización].\n" +
+      "2026-04-09 · seguimiento: [persona:2] de [organización:pedidora] revisó el informe parcial de [persona].";
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    const evaluacion = sugs!.find((s) => /evalu/i.test(s.kind))!.text!;
+    expect(evaluacion).not.toMatch(/muestra elaboración de informes/i);
+    expect(evaluacion).toMatch(/desempeño|contrastó|documentó|aplicación práctica/i);
+  });
 });
