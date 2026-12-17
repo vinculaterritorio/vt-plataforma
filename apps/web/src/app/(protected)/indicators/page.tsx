@@ -9,6 +9,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import { IndicatorCatalog } from '@/components/IndicatorCatalog';
 import { IndicadoresPorTerritorio } from '@/components/IndicadoresPorTerritorio';
+import { TableroDeRol } from '@/components/TableroDeRol';
 import {
   formatIndicatorValue,
   getIndicatorSnapshot,
@@ -90,6 +91,8 @@ export default function IndicatorsPage() {
           </>
         }
       />
+
+      <TableroDeRol />
 
       {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
       {loading ? (

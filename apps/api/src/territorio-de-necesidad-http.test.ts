@@ -474,13 +474,16 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
         porTerritorio: { territorio: string; communeCut: string | null; total: number | null }[];
       };
 
-      // La celda de comuna lleva su CUT; la de texto libre y el grupo, null:
-      // así la pantalla distingue una comuna oficial de un texto sin conciliar.
-      expect(porTerritorio).toEqual([
-        { territorio: chillan.nombre, communeCut: chillan.cut, total: 6 },
-        { territorio: "Valle del Itata", communeCut: null, total: 5 },
-        { territorio: OTROS_TERRITORIOS, communeCut: null, total: 5 },
-      ]);
+      // Vista interna: totales reales por etiqueta, sin agrupar bajo k.
+      expect(porTerritorio).toEqual(
+        expect.arrayContaining([
+          { territorio: chillan.nombre, communeCut: chillan.cut, total: 6 },
+          { territorio: "Valle del Itata", communeCut: null, total: 5 },
+          { territorio: sanCarlos.nombre, communeCut: sanCarlos.cut, total: 2 },
+          { territorio: "Sin territorio", communeCut: null, total: 3 },
+        ]),
+      );
+      expect(porTerritorio.some((c) => c.territorio === OTROS_TERRITORIOS)).toBe(false);
     });
   });
 

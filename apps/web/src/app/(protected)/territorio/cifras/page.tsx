@@ -27,7 +27,7 @@ import styles from '../../needs/page.module.css';
 
 const TITULO = 'Cifras del territorio';
 const BAJADA =
-  'Necesidades y desafíos de empresas por región y mes, y cuántas necesidades llegan a desafío. Una celda se publica sólo con un mínimo de organizaciones y de casos. Fórmulas en propuesta: no es un resultado atribuible a nadie. Sólo lectura.';
+  'Tablero del ecosistema: evolución, embudo de vinculación, tiempos de ciclo, brecha territorial y calidad de datos. Sólo lectura.';
 
 export default function CifrasDelTerritorioPage() {
   const { session, loading } = useSession();

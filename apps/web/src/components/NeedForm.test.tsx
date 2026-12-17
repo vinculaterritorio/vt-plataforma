@@ -60,8 +60,8 @@ function Banco({ iniciales, campoRechazado }: { iniciales: ValoresDeNecesidad; c
 }
 
 const VACIA: ValoresDeNecesidad = { title: 'Riego', description: 'Se pierde agua.', territory: null };
-const region = () => screen.getByRole('combobox', { name: 'Región (opcional)' }) as HTMLInputElement;
-const comuna = () => screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement;
+const region = () => screen.getByRole('combobox', { name: 'Región' }) as HTMLInputElement;
+const comuna = () => screen.getByRole('combobox', { name: 'Comuna' }) as HTMLInputElement;
 
 beforeEach(() => {
   cambios.mockReset();
@@ -174,7 +174,7 @@ describe('NeedForm · errores y accesibilidad de la comuna', () => {
 
   it('Región y Comuna tienen etiqueta visible, no sólo placeholder', () => {
     render(<Banco iniciales={VACIA} />);
-    for (const rotulo of ['Región (opcional)', 'Comuna (opcional)']) {
+    for (const rotulo of ['Región', 'Comuna']) {
       const etiqueta = screen.getByText(rotulo);
       expect(etiqueta.tagName).toBe('LABEL');
     }

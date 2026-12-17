@@ -129,13 +129,15 @@ export interface TerritorialIndicatorCell {
   suprimida: boolean;
 }
 
-/** #332 pieza C: `GET /regional-observation/indicators`. */
+/** #332 pieza C: `GET /regional-observation/indicators`. Vista interna sin blankear por k. */
 export interface TerritorialIndicators {
   kind: "territorial";
-  propuesta: true;
+  /** `false` en vistas internas (decisión 17-12-2026); legado podía ser `true`. */
+  propuesta: boolean;
   aviso: string;
   /** De quién es la vista: el gobierno regional (con la región que observa) o la plataforma. */
   ambito: { tipo: "observacion"; region: string } | { tipo: "plataforma"; region: null };
+  /** En vista interna es 0 (no blankea). En vistas públicas/comparativas sigue siendo ≥ 5. */
   umbralSmallN: number;
   ventana: { tipo: "meses"; desde: string; hasta: string; meses: number };
   metricas: { id: TerritorialMetricId; nombre: string; unidad: "necesidades" | "desafios" | "porcentaje"; definicion: string }[];

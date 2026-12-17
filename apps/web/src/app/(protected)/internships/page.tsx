@@ -15,6 +15,7 @@
 import { Suspense, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { InternshipsList } from '@/components/InternshipsList';
+import { TableroDeRol } from '@/components/TableroDeRol';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import { PageHeader } from '@/components/PageHeader';
@@ -93,6 +94,7 @@ function InternshipsPageInner() {
         titulo="Prácticas y tesis"
         bajada={bajadaPorRol}
       />
+      <TableroDeRol />
       <InternshipsList
         organizationId={org.organizationId}
         anclaInicial={anclaInicial}

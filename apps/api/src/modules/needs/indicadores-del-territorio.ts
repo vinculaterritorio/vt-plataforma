@@ -43,15 +43,14 @@ import { DomainError, ErrorCodes } from "@vt/contracts";
 import type { Tx } from "@vt/auth";
 import { esGobiernoRegional } from "../../common/actor";
 import { MENSAJE_NO_OBSERVA } from "../../common/quien-observa";
-import { umbralSmallN } from "../../common/small-n";
 import { conLecturaDeLaRegion } from "./lectura-de-la-region";
 
-/** La ventana: los últimos doce meses calendario (UTC), el en curso incluido. */
+/** La ventana por defecto: últimos doce meses en hora de Chile. */
 export const MESES = 12;
 
 export const AVISO_TERRITORIAL =
-  "Cifras del territorio con fórmulas PROPUESTA (P-03), sin firma: no son warehouse M10 ni resultado atribuible. " +
-  "Una celda con menos de k organizaciones o menos de k casos, o escondida para que no se despeje otra, sale sin número.";
+  "Cifras agregadas del territorio para la toma de decisiones. " +
+  "Muestran necesidades, desafíos y conversión por mes y región, sin nombres de empresas.";
 
 export const METRICAS_TERRITORIALES: TerritorialIndicators["metricas"] = [
   {
@@ -71,7 +70,7 @@ export const METRICAS_TERRITORIALES: TerritorialIndicators["metricas"] = [
     nombre: "Conversión de necesidad a desafío",
     unidad: "porcentaje",
     definicion:
-      "Cohorte: necesidades creadas en el mes con un desafío creado en el mismo mes, sobre las necesidades creadas en el mes.",
+      "Porcentaje de necesidades del mes que ya tienen un desafío creado en el mismo mes.",
   },
 ];
 
@@ -91,13 +90,14 @@ const mesDe = (v: unknown): string => {
 };
 
 export function comoCelda(f: Fila): TerritorialIndicatorCell {
-  const suprimida = f.suprimida !== false;
+  // Vista interna (decisión 17-12-2026): no blankear por k; la función interna
+  // ya entrega `suprimida = false` y los conteos reales.
+  const suprimida = f.suprimida === true;
   return {
     metrica: String(f.metrica) as TerritorialMetricId,
     regionCodigo: f.region_codigo === null || f.region_codigo === undefined ? null : String(f.region_codigo),
     region: String(f.region),
     mes: mesDe(f.mes),
-    // Una celda suprimida no lleva número aunque la base lo trajera por error.
     valor: suprimida ? null : numero(f.valor),
     nOrganizaciones: suprimida ? null : numero(f.n_organizaciones),
     nCasos: suprimida ? null : numero(f.n_casos),
@@ -106,12 +106,11 @@ export function comoCelda(f: Fila): TerritorialIndicatorCell {
 }
 
 /**
- * La consulta. `mes` sale como texto ISO para no depender de la zona del
- * proceso al convertir un `date` en `Date`.
+ * Vista interna sin umbral k (0142). `mes` como texto ISO.
  */
 const CONSULTA = `SELECT metrica, region_codigo, region, to_char(mes, 'YYYY-MM') AS mes, valor,
                          n_organizaciones, n_casos, suprimida
-                    FROM vt_indicadores_del_territorio($1, $2)`;
+                    FROM vt_indicadores_del_territorio_interno($1)`;
 
 const ventanaDe = (celdas: TerritorialIndicatorCell[]): TerritorialIndicators["ventana"] => {
   const meses = [...new Set(celdas.map((c) => c.mes))].sort();
@@ -122,16 +121,16 @@ const ventanaDe = (celdas: TerritorialIndicatorCell[]): TerritorialIndicators["v
 
 const armar = (
   ambito: TerritorialIndicators["ambito"],
-  k: number,
   filas: Fila[],
 ): TerritorialIndicators => {
   const celdas = filas.map(comoCelda);
   return {
     kind: "territorial",
-    propuesta: true,
+    propuesta: false,
     aviso: AVISO_TERRITORIAL,
     ambito,
-    umbralSmallN: k,
+    // Vista interna: k no blankea. Se informa 0 para no confundir con umbral activo.
+    umbralSmallN: 0,
     ventana: ventanaDe(celdas),
     metricas: METRICAS_TERRITORIALES,
     celdas,
@@ -146,12 +145,11 @@ const armar = (
 export async function indicadoresQueObserva(
   tx: Tx,
   ctx: RequestContext,
-  env: Record<string, string | undefined> = process.env,
+  _env: Record<string, string | undefined> = process.env,
 ): Promise<TerritorialIndicators> {
   if (!(await esGobiernoRegional(tx, ctx))) {
     throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_NO_OBSERVA);
   }
-  const k = umbralSmallN(env);
   const { region, filas } = await conLecturaDeLaRegion(tx, ctx, async (t) => {
     const relacion = filasDe(
       await t.query(
@@ -161,18 +159,17 @@ export async function indicadoresQueObserva(
     )[0];
     return {
       region: relacion ? String(relacion.region) : "",
-      filas: filasDe(await t.query(CONSULTA, [k, MESES])),
+      filas: filasDe(await t.query(CONSULTA, [MESES])),
     };
   });
-  return armar({ tipo: "observacion", region }, k, filas);
+  return armar({ tipo: "observacion", region }, filas);
 }
 
 /** La plataforma (6.7): corre dentro de `enPlataforma`, sin inquilino. */
 export async function indicadoresDeLaPlataforma(
   tx: Tx,
-  env: Record<string, string | undefined> = process.env,
+  _env: Record<string, string | undefined> = process.env,
 ): Promise<TerritorialIndicators> {
-  const k = umbralSmallN(env);
-  const filas = filasDe(await tx.query(CONSULTA, [k, MESES]));
-  return armar({ tipo: "plataforma", region: null }, k, filas);
+  const filas = filasDe(await tx.query(CONSULTA, [MESES]));
+  return armar({ tipo: "plataforma", region: null }, filas);
 }

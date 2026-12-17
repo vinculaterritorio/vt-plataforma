@@ -33,6 +33,10 @@ vi.mock('@/services/territorio', () => ({
     { cut: '16101', nombre: 'Chillán', region: '16' },
     { cut: '16103', nombre: 'Chillán Viejo', region: '16' },
   ]),
+  getSectoresDelCanal: vi.fn(async () => [
+    { code: 'salud', name: 'Salud' },
+    { code: 'educacion', name: 'Educación' },
+  ]),
 }));
 vi.mock('@/contexts/SessionContext', () => ({
   useSession: () => ({
@@ -69,14 +73,16 @@ async function rellenar() {
   render(<NewNeedPage />);
   fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Riego' } });
   fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Se pierde agua.' } });
-  const region = screen.getByRole('combobox', { name: 'Región (opcional)' });
+  const region = screen.getByRole('combobox', { name: 'Región' });
   await waitFor(() => expect((region as HTMLInputElement).disabled).toBe(false));
   fireEvent.focus(region);
   fireEvent.click(await screen.findByRole('option', { name: 'Ñuble' }));
-  const comuna = screen.getByRole('combobox', { name: 'Comuna (opcional)' });
+  const comuna = screen.getByRole('combobox', { name: 'Comuna' });
   await waitFor(() => expect((comuna as HTMLInputElement).disabled).toBe(false));
   fireEvent.focus(comuna);
   fireEvent.click(await screen.findByRole('option', { name: 'Chillán' }));
+  await waitFor(() => expect(screen.getByLabelText('Sector')).toBeTruthy());
+  fireEvent.change(screen.getByLabelText('Sector'), { target: { value: 'salud' } });
 }
 
 describe('registrar necesidad · paso 1 del flujo', () => {
@@ -87,15 +93,16 @@ describe('registrar necesidad · paso 1 del flujo', () => {
       'need-title',
       'need-description',
     ]);
-    expect(screen.getByRole('combobox', { name: 'Región (opcional)' })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Comuna (opcional)' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Región' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Comuna' })).toBeTruthy();
+    expect(screen.getByLabelText('Sector')).toBeTruthy();
     expect(screen.getByLabelText('Adjuntar archivo')).toBeTruthy();
     expect(
       screen.getByText(/Se guarda como borrador privado: sólo Agrícola Las Vegas lo ve/),
     ).toBeTruthy();
     await waitFor(() =>
       expect(
-        (screen.getByRole('combobox', { name: 'Región (opcional)' }) as HTMLInputElement).disabled,
+        (screen.getByRole('combobox', { name: 'Región' }) as HTMLInputElement).disabled,
       ).toBe(false),
     );
     expect(await axe(container)).toHaveNoViolations();
@@ -110,6 +117,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
       description: 'Se pierde agua.',
       // El nombre lo deriva el servidor del catálogo; aquí viaja el código.
       communeCut: '16101',
+      sectorCode: 'salud',
     });
   });
 
@@ -206,7 +214,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
     render(<NewNeedPage />);
     await waitFor(() =>
       expect(
-        (screen.getByRole('combobox', { name: 'Región (opcional)' }) as HTMLInputElement).disabled,
+        (screen.getByRole('combobox', { name: 'Región' }) as HTMLInputElement).disabled,
       ).toBe(false),
     );
     fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
@@ -401,15 +409,15 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
     expect(createNeed).toHaveBeenCalledTimes(1);
   });
 
-  it('si el título tiene texto, guarda directamente sin diálogo', async () => {
+  it('sin comuna o sector no crea: pide completar calidad en origen', async () => {
     render(<NewNeedPage />);
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Nueva necesidad' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
-    expect(createNeed).toHaveBeenCalledWith({
-      title: 'Nueva necesidad',
-    });
+    await waitFor(() =>
+      expect(screen.getByText(/comuna del catálogo|sector/i)).toBeTruthy(),
+    );
+    expect(createNeed).not.toHaveBeenCalled();
   });
 });

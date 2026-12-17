@@ -16,6 +16,7 @@
   "dependencies": {
     "@vt/contracts": "workspace:*",
     "@vt/ui": "workspace:*",
+    "echarts": "^6.1.0",
     "lucide-react": "^1.45.0",
     "next": "^16.4.1",
     "react": "^19.0.0",

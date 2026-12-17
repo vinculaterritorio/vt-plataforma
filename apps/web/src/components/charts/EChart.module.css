@@ -1,0 +1,7 @@
+.host {
+  width: 100%;
+  min-height: 12rem;
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-surface);
+}

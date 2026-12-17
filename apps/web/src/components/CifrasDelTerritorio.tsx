@@ -1,54 +1,25 @@
 /**
- * Las cifras del territorio — #332 pieza D (I-11, I-35).
- *
- * Pinta lo que entrega `GET /regional-observation/indicators` (0117): M-03,
- * M-04 y M-05 por región del catálogo y mes. Una TABLA por métrica, región ×
- * mes, y no un gráfico: lo que se lee aquí son celdas con small-N, y una barra
- * no sabe decir «esta no se publica». La tabla lleva `caption`, cabeceras de
- * columna (los meses) y de fila (las regiones), así que un lector de pantalla
- * anuncia «Ñuble, oct 2026: 7» y no un número suelto.
- *
- * ─────────────────────────────────────────────── LA CELDA SIN NÚMERO
- *
- * El servidor manda `valor: null` y `suprimida: true` en tres casos que iguala
- * A PROPÓSITO: menos de k organizaciones o de k casos, escondida por
- * complemento (para que la vecina no se deduzca por resta), o sin ningún caso.
- * Aquí tampoco se distinguen: las tres se pintan «—» con el texto accesible
- * «no se publica» y una leyenda que dice las tres razones juntas. Pintar un 0
- * sería publicar un número que la base se negó a dar; dejarla en blanco se
- * leería como «no cargó». Un 0,0 % que el servidor SÍ publica es un dato y se
- * enseña como 0,0 %: `0` no es `null`.
- *
- * ─────────────────────────────────────────────── QUIÉN LA VE
- *
- * Lo decide el servidor (`regional.analytics.view`): el gobierno regional con
- * relación de observación vigente y la plataforma. Esta pantalla no lo
- * deduce: pide, y si el API responde 403 enseña su frase, que ya dice a quién
- * pedírselo. La lectura se repite al cambiar de contexto
- * (`useClaveDeContexto`): un permiso no se arrastra de una organización a otra.
- *
- * Úsalo para la vista del agregado territorial. No lo uses para las cifras de
- * la propia organización —eso es `/indicators`, que no cambia— ni para
- * comparar organizaciones entre sí.
+ * Cifras del territorio — tablero ejecutivo con ECharts (GORE / admin).
+ * Sin jerga interna; filtros de ventana, comuna y sector.
  */
-
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { Eye, LogIn, MapPinned } from 'lucide-react';
-import { EmptyState, Skeleton, buttonLinkProps } from '@vt/ui';
-import { Badge } from './Badge';
+import { EmptyState, Select, Skeleton, buttonLinkProps } from '@vt/ui';
+import type { EChartsOption } from 'echarts';
 import {
-  obtenerCifrasDelTerritorio,
-  type TerritorialIndicatorCell,
-  type TerritorialIndicators,
-} from '@/services/cifrasDelTerritorio';
+  obtenerAnaliticaTerritorio,
+  type FiltrosAnalitica,
+  type TableroTerritorio,
+  type VentanaAnalitica,
+} from '@/services/analytics';
+import { getComunas, getSectoresDelCanal } from '@/services/territorio';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
-import { useSession } from '@/contexts/SessionContext';
-import { puedePedirObservacionRegional } from '@/services/permiso-regional';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
+import { EChart } from './charts/EChart';
 import styles from './CifrasDelTerritorio.module.css';
 
 type Estado =
@@ -57,374 +28,415 @@ type Estado =
   | { tipo: 'sin_sesion' }
   | { tipo: 'sin_contexto' }
   | { tipo: 'no_observa'; mensaje: string | null }
-  | { tipo: 'listo'; datos: TerritorialIndicators };
+  | { tipo: 'listo'; datos: TableroTerritorio };
 
-/** Lo que dice la pantalla cuando el servidor no mandó su propia frase. */
-const NO_OBSERVA_POR_DEFECTO =
-  'Esta vista es del gobierno regional que observa su región. Si tu organización debería tenerla, pídeselo a la administración de la plataforma.';
+const RECUENTO = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 });
 
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
-/** `2026-10` → `oct 2026`. Si no tiene la forma esperada, se enseña tal cual. */
-export function rotuloDeMes(mes: string): string {
-  const m = /^(\d{4})-(\d{2})$/.exec(mes);
-  if (!m) return mes;
-  const indice = Number(m[2]) - 1;
-  return indice >= 0 && indice < 12 ? `${MESES[indice]} ${m[1]}` : mes;
+function variacionLegible(v: number | null): string {
+  if (v == null) return 'sin base previa';
+  const signo = v > 0 ? '+' : '';
+  return `${signo}${RECUENTO.format(v)} % vs. mitad anterior`;
 }
 
-/** Los meses de la ventana, del más antiguo al más reciente. `null` si no se pueden derivar. */
-function mesesDeLaVentana(desde: string, hasta: string, cuantos: number): string[] | null {
-  const d = /^(\d{4})-(\d{2})$/.exec(desde);
-  const h = /^(\d{4})-(\d{2})$/.exec(hasta);
-  if (!d || !h) return null;
-  const inicio = Number(d[1]) * 12 + Number(d[2]) - 1;
-  const fin = Number(h[1]) * 12 + Number(h[2]) - 1;
-  if (fin < inicio || fin - inicio + 1 !== cuantos) return null;
-  const meses: string[] = [];
-  for (let i = inicio; i <= fin; i += 1) {
-    meses.push(`${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`);
-  }
-  return meses;
-}
+export function CifrasDelTerritorio() {
+  const clave = useClaveDeContexto();
+  const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
+  const [ventana, setVentana] = useState<VentanaAnalitica>('12m');
+  const [comuna, setComuna] = useState('');
+  const [sector, setSector] = useState('');
+  const [comunas, setComunas] = useState<{ value: string; label: string }[]>([]);
+  const [sectores, setSectores] = useState<{ value: string; label: string }[]>([]);
 
-/** Espacio que no se parte: «12,5 %» no se separa del signo al envolver. */
-const ESPACIO_DURO = String.fromCharCode(0xa0);
+  useEffect(() => {
+    getComunas()
+      .then((lista) =>
+        setComunas([
+          { value: '', label: 'Todas las comunas' },
+          ...lista.map((c) => ({ value: c.cut, label: c.nombre })),
+        ]),
+      )
+      .catch(() => setComunas([{ value: '', label: 'Todas las comunas' }]));
+    getSectoresDelCanal()
+      .then((lista) =>
+        setSectores([
+          { value: '', label: 'Todos los sectores' },
+          ...lista.map((s) => ({ value: s.code, label: s.name })),
+        ]),
+      )
+      .catch(() => setSectores([{ value: '', label: 'Todos los sectores' }]));
+  }, []);
 
-const RECUENTO = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 });
-const PORCENTAJE = new Intl.NumberFormat('es-CL', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-
-/** M-03 y M-04 son recuentos; M-05 es un porcentaje con un decimal: `0` → «0,0 %». */
-export function cifraLegible(valor: number, unidad: string): string {
-  return unidad === 'porcentaje' ? `${PORCENTAJE.format(valor)}${ESPACIO_DURO}%` : RECUENTO.format(valor);
-}
-
-const claveDeRegion = (c: TerritorialIndicatorCell) => c.regionCodigo ?? 'sin-ubicar';
-
-interface Matriz {
-  regiones: { clave: string; nombre: string; sinUbicar: boolean }[];
-  meses: string[];
-  celda: (region: string, mes: string) => TerritorialIndicatorCell | undefined;
-}
-
-/**
- * Las celdas de una métrica, puestas en región × mes. Las regiones, en el
- * orden en que las manda el servidor (norte a sur); «Sin ubicar», al final
- * aunque llegara antes. Los meses, los de la ventana; si la ventana no cuadra,
- * los de las celdas, en su orden.
- */
-function matrizDe(celdas: TerritorialIndicatorCell[], ventana: TerritorialIndicators['ventana']): Matriz {
-  const regiones: Matriz['regiones'] = [];
-  const vistas = new Set<string>();
-  const mesesDeCeldas: string[] = [];
-  const mesesVistos = new Set<string>();
-  const indice = new Map<string, TerritorialIndicatorCell>();
-  for (const c of celdas) {
-    const clave = claveDeRegion(c);
-    if (!vistas.has(clave)) {
-      vistas.add(clave);
-      regiones.push({ clave, nombre: c.region, sinUbicar: c.regionCodigo === null });
+  const cargar = useCallback(async () => {
+    setEstado({ tipo: 'cargando' });
+    const filtros: FiltrosAnalitica = {
+      ventana,
+      comuna: comuna || undefined,
+      sector: sector || undefined,
+    };
+    try {
+      const datos = await obtenerAnaliticaTerritorio(filtros);
+      setEstado({ tipo: 'listo', datos });
+    } catch (err: unknown) {
+      const e = err as { status?: number; code?: string; message?: string };
+      if (e?.status === 401) {
+        setEstado({ tipo: 'sin_sesion' });
+        return;
+      }
+      if (e?.status === 403 && e.code === 'VT_CONTEXT_INVALID') {
+        setEstado({ tipo: 'sin_contexto' });
+        return;
+      }
+      if (e?.status === 403) {
+        setEstado({ tipo: 'no_observa', mensaje: e.message ?? null });
+        return;
+      }
+      setEstado({ tipo: 'fallo', detalle: detalleDelFallo(err) });
     }
-    if (!mesesVistos.has(c.mes)) {
-      mesesVistos.add(c.mes);
-      mesesDeCeldas.push(c.mes);
-    }
-    indice.set(`${clave}|${c.mes}`, c);
-  }
-  regiones.sort((a, b) => Number(a.sinUbicar) - Number(b.sinUbicar));
-  const meses = mesesDeLaVentana(ventana.desde, ventana.hasta, ventana.meses) ?? mesesDeCeldas;
-  return { regiones, meses, celda: (r, m) => indice.get(`${r}|${m}`) };
-}
+  }, [ventana, comuna, sector]);
 
-function Celda({
-  celda,
-  unidad,
-}: {
-  celda: TerritorialIndicatorCell | undefined;
-  unidad: string;
-}) {
-  if (!celda || celda.valor === null) {
+  useEffect(() => {
+    void cargar();
+  }, [cargar, clave]);
+
+  const serieOpt: EChartsOption | null = useMemo(() => {
+    if (estado.tipo !== 'listo') return null;
+    const s = estado.datos.serie;
+    return {
+      tooltip: { trigger: 'axis' },
+      legend: { data: ['Necesidades', 'Desafíos'] },
+      grid: { left: 40, right: 16, top: 40, bottom: 40 },
+      xAxis: { type: 'category', data: s.map((p) => p.periodo) },
+      yAxis: { type: 'value', minInterval: 1 },
+      series: [
+        { name: 'Necesidades', type: 'line', smooth: true, data: s.map((p) => p.necesidades) },
+        { name: 'Desafíos', type: 'bar', data: s.map((p) => p.desafios) },
+      ],
+    };
+  }, [estado]);
+
+  const embudoOpt: EChartsOption | null = useMemo(() => {
+    if (estado.tipo !== 'listo') return null;
+    const e = estado.datos.embudo;
+    return {
+      tooltip: { trigger: 'item' },
+      series: [
+        {
+          type: 'funnel',
+          left: '8%',
+          width: '84%',
+          label: { formatter: '{b}: {c}' },
+          data: e.map((x) => ({ name: x.etapa, value: x.valor })),
+        },
+      ],
+    };
+  }, [estado]);
+
+  const calorOpt: EChartsOption | null = useMemo(() => {
+    if (estado.tipo !== 'listo') return null;
+    const c = estado.datos.calor.slice(0, 40);
+    const comunasU = [...new Set(c.map((x) => x.comuna))];
+    const sectoresU = [...new Set(c.map((x) => x.sector))];
+    const data = c.map((x) => [
+      sectoresU.indexOf(x.sector),
+      comunasU.indexOf(x.comuna),
+      x.brecha,
+    ]);
+    return {
+      tooltip: {
+        formatter: (p: unknown) => {
+          const v = p as { value?: number[] };
+          const val = v.value ?? [0, 0, 0];
+          return `${comunasU[val[1]!] ?? ''} × ${sectoresU[val[0]!] ?? ''}<br/>Índice de brecha: ${val[2]}`;
+        },
+      },
+      grid: { left: 100, right: 24, top: 16, bottom: 80 },
+      xAxis: { type: 'category', data: sectoresU, axisLabel: { rotate: 30 } },
+      yAxis: { type: 'category', data: comunasU },
+      visualMap: {
+        min: 0,
+        max: 100,
+        calculable: true,
+        orient: 'horizontal',
+        left: 'center',
+        bottom: 0,
+      },
+      series: [{ type: 'heatmap', data, label: { show: false } }],
+    };
+  }, [estado]);
+
+  const calidadOpt: EChartsOption | null = useMemo(() => {
+    if (estado.tipo !== 'listo') return null;
+    const c = estado.datos.calidad;
+    return {
+      tooltip: { trigger: 'axis' },
+      grid: { left: 48, right: 16, top: 24, bottom: 80 },
+      xAxis: { type: 'category', data: c.map((x) => x.indicador), axisLabel: { rotate: 25, interval: 0 } },
+      yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value} %' } },
+      series: [
+        {
+          type: 'bar',
+          data: c.map((x) => ({
+            value: x.porcentaje,
+            itemStyle: {
+              color:
+                x.porcentaje >= 90 ? '#0f766e' : x.porcentaje >= 70 ? '#b45309' : '#b91c1c',
+            },
+          })),
+        },
+      ],
+    };
+  }, [estado]);
+
+  if (estado.tipo === 'cargando') {
     return (
-      <td className={styles.suprimida}>
-        <span aria-hidden="true">—</span>
-        <span className={styles.oculto}>no se publica</span>
-      </td>
+      <div className={styles.contenedor} aria-busy="true">
+        <Cargando />
+        <Skeleton height={48} />
+        <Skeleton height={240} />
+      </div>
     );
   }
-  return <td className={styles.cifra}>{cifraLegible(celda.valor, unidad)}</td>;
-}
 
-function TablaDeMetrica({
-  metrica,
-  celdas,
-  ventana,
-  idLeyenda,
-}: {
-  metrica: TerritorialIndicators['metricas'][number];
-  celdas: TerritorialIndicatorCell[];
-  ventana: TerritorialIndicators['ventana'];
-  idLeyenda: string;
-}) {
-  const base = useId();
-  const idTitulo = `${base}-titulo`;
-  const { regiones, meses, celda } = matrizDe(celdas, ventana);
-  const unidad =
-    metrica.unidad === 'porcentaje' ? 'porcentaje' : metrica.unidad === 'desafios' ? 'desafíos' : 'necesidades';
+  if (estado.tipo === 'sin_sesion') {
+    return (
+      <EmptyState
+        icon={<LogIn aria-hidden />}
+        title="Inicia sesión"
+        description="Para ver las cifras del territorio necesitas una sesión activa."
+        action={
+          <Link href="/login" {...buttonLinkProps({ variant: 'primary' })}>Ir al ingreso</Link>
+        }
+      />
+    );
+  }
+
+  if (estado.tipo === 'sin_contexto') {
+    return (
+      <EmptyState
+        icon={<MapPinned aria-hidden />}
+        title="Elige un contexto"
+        description="Las cifras se calculan con el contexto activo del gobierno regional o de la plataforma."
+      />
+    );
+  }
+
+  if (estado.tipo === 'no_observa') {
+    return (
+      <EmptyState
+        icon={<Eye aria-hidden />}
+        title="Vista del gobierno regional"
+        description={
+          estado.mensaje ??
+          'Esta vista es del gobierno regional que observa su región. Si tu organización debería tenerla, pídeselo a la administración de la plataforma.'
+        }
+      />
+    );
+  }
+
+  if (estado.tipo === 'fallo') {
+    return (
+      <FalloDeCarga
+        que="No se pudieron cargar las cifras del territorio."
+        detalle={estado.detalle}
+        onReintentar={() => void cargar()}
+      />
+    );
+  }
+
+  const { datos } = estado;
+  const tiempoPrincipal = datos.tiempos[0];
+
+  const histOpt: EChartsOption | null = tiempoPrincipal
+    ? {
+        tooltip: { trigger: 'axis' },
+        grid: { left: 40, right: 16, top: 40, bottom: 40 },
+        xAxis: {
+          type: 'category',
+          data: tiempoPrincipal.histograma.map((h) => h.etiqueta),
+          name: 'Días',
+        },
+        yAxis: { type: 'value', name: 'Casos', minInterval: 1 },
+        series: [
+          {
+            type: 'bar',
+            data: tiempoPrincipal.histograma.map((h) => h.cantidad),
+            markLine: {
+              data: [
+                ...(tiempoPrincipal.p50 != null
+                  ? [{ xAxis: String(Math.round(tiempoPrincipal.p50)), name: 'p50', label: { formatter: 'p50' } }]
+                  : []),
+                ...(tiempoPrincipal.p90 != null
+                  ? [{ xAxis: String(Math.round(tiempoPrincipal.p90)), name: 'p90', label: { formatter: 'p90' } }]
+                  : []),
+              ],
+            },
+          },
+        ],
+      }
+    : null;
 
   return (
-    // Sin `aria-labelledby`: la región con nombre es el contenedor de la
-    // tabla, que es el que recibe el foco. Dos regiones con el mismo nombre,
-    // una dentro de otra, se anunciarían dos veces.
-    <section className={styles.metrica}>
-      <h2 id={idTitulo} className={styles.tituloMetrica}>
-        {metrica.id} · {metrica.nombre}
-      </h2>
-      <p className={styles.definicion}>{metrica.definicion}</p>
-      {regiones.length === 0 ? (
-        <p className={styles.definicion}>Sin celdas para esta métrica en la ventana.</p>
-      ) : (
-        /*
-         * La tabla se desplaza en su propio contenedor (en 390 no caben doce
-         * meses). Un contenedor que se desplaza tiene que poder recibir el foco
-         * para moverlo con las flechas, y por eso lleva `tabIndex` y nombre;
-         * `vt-focus-inset` dibuja el anillo sin que el `overflow` lo corte.
-         */
-        <div
-          className={`${styles.desplazable} vt-focus-inset`}
-          tabIndex={0}
-          role="region"
-          aria-labelledby={idTitulo}
-        >
-          <table className={styles.tabla} aria-describedby={idLeyenda}>
-            <caption className={styles.caption}>
-              {metrica.nombre} por región y mes, en {unidad}
-            </caption>
+    <div className={styles.contenedor}>
+      <div className={styles.filtros} role="group" aria-label="Filtros del tablero">
+        <Select
+          id="cifras-ventana"
+          label="Ventana"
+          value={ventana}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+            setVentana(e.target.value as VentanaAnalitica)
+          }
+          options={[
+            { value: '3m', label: '3 meses' },
+            { value: '6m', label: '6 meses' },
+            { value: '12m', label: '12 meses' },
+            { value: 'todo', label: 'Todo' },
+          ]}
+        />
+        <Select
+          id="cifras-comuna"
+          label="Comuna"
+          value={comuna}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => setComuna(e.target.value)}
+          options={comunas}
+        />
+        <Select
+          id="cifras-sector"
+          label="Sector"
+          value={sector}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => setSector(e.target.value)}
+          options={sectores}
+        />
+      </div>
+
+      <p className={styles.rotulo}>{datos.aviso}</p>
+
+      <section aria-labelledby="kpis-titulo">
+        <h2 id="kpis-titulo" className={styles.seccionTitulo}>
+          Indicadores ejecutivos
+        </h2>
+        <ul className={styles.kpis}>
+          {datos.kpis.map((k) => (
+            <li key={k.id} className={styles.kpi}>
+              <h3>{k.nombre}</h3>
+              <p className={styles.kpiValor}>
+                {RECUENTO.format(k.valor)}
+                {k.unidad === '%' ? ' %' : ''}
+              </p>
+              <p className={styles.kpiVar}>{variacionLegible(k.variacionPct)}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {serieOpt && (
+        <section aria-labelledby="serie-titulo">
+          <h2 id="serie-titulo" className={styles.seccionTitulo}>
+            Evolución mensual
+          </h2>
+          <EChart option={serieOpt} ariaLabel="Serie temporal de necesidades y desafíos por mes" height={320} />
+        </section>
+      )}
+
+      {embudoOpt && (
+        <section aria-labelledby="embudo-titulo">
+          <h2 id="embudo-titulo" className={styles.seccionTitulo}>
+            Embudo de vinculación
+          </h2>
+          <EChart option={embudoOpt} ariaLabel="Embudo de conversión del ecosistema" height={360} />
+        </section>
+      )}
+
+      {histOpt && (
+        <section aria-labelledby="tiempos-titulo">
+          <h2 id="tiempos-titulo" className={styles.seccionTitulo}>
+            Tiempos de ciclo
+          </h2>
+          {datos.cuellosDeBotella[0] && (
+            <p className={styles.avisoCuello}>
+              Cuello de botella principal: {datos.cuellosDeBotella[0].etapa} (p90{' '}
+              {RECUENTO.format(datos.cuellosDeBotella[0].p90)} días)
+              {datos.cuellosDeBotella[0].superaHistorico ? ' — supera el doble de la mediana.' : '.'}
+            </p>
+          )}
+          <EChart
+            option={histOpt}
+            ariaLabel="Histograma de días desde necesidad a desafío con referencias p50 y p90"
+            height={300}
+          />
+        </section>
+      )}
+
+      {calorOpt && datos.calor.length > 0 && (
+        <section aria-labelledby="calor-titulo">
+          <h2 id="calor-titulo" className={styles.seccionTitulo}>
+            Mapa de calor comuna × sector
+          </h2>
+          <EChart option={calorOpt} ariaLabel="Mapa de calor de brecha por comuna y sector" height={400} />
+          <h3 className={styles.subTitulo}>Ranking de brecha</h3>
+          <ol className={styles.ranking}>
+            {datos.rankingBrecha.slice(0, 8).map((r) => (
+              <li key={`${r.comuna}-${r.sector ?? ''}`}>
+                {r.comuna}
+                {r.sector ? ` · ${r.sector}` : ''}: índice {RECUENTO.format(r.indice)}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {calidadOpt && (
+        <section aria-labelledby="calidad-titulo">
+          <h2 id="calidad-titulo" className={styles.seccionTitulo}>
+            Calidad de datos
+          </h2>
+          <EChart option={calidadOpt} ariaLabel="Completitud de campos clave en porcentaje" height={300} />
+          {datos.alertas.length > 0 && (
+            <ul className={styles.alertas}>
+              {datos.alertas.map((a, i) => (
+                <li key={`${a.tipo}-${i}`}>{a.mensaje}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {datos.priorizacion && datos.priorizacion.length > 0 && (
+        <section aria-labelledby="prio-titulo">
+          <h2 id="prio-titulo" className={styles.seccionTitulo}>
+            Priorización de desafíos
+          </h2>
+          <table className={styles.tabla}>
+            <caption>Puntaje explicable por urgencia, antigüedad, beneficiarios y afinidad</caption>
             <thead>
               <tr>
-                <th scope="col">Región</th>
-                {meses.map((m) => (
-                  <th scope="col" key={m}>
-                    {rotuloDeMes(m)}
-                  </th>
-                ))}
+                <th scope="col">Comuna</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Puntaje</th>
               </tr>
             </thead>
             <tbody>
-              {regiones.map((r) => (
-                <tr key={r.clave}>
-                  <th scope="row">{r.nombre}</th>
-                  {meses.map((m) => (
-                    <Celda key={m} celda={celda(r.clave, m)} unidad={metrica.unidad} />
-                  ))}
+              {datos.priorizacion.slice(0, 10).map((p) => (
+                <tr key={p.desafioId}>
+                  <td>{p.comuna}</td>
+                  <td>{p.estado}</td>
+                  <td>{RECUENTO.format(p.puntaje)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </section>
       )}
-    </section>
-  );
-}
 
-function Cuerpo({ datos }: { datos: TerritorialIndicators }) {
-  const idLeyenda = useId();
-  const k = datos.umbralSmallN;
-  const hayCifra = datos.celdas.some((c) => c.valor !== null);
-  const haySinUbicar = datos.celdas.some((c) => c.regionCodigo === null);
-
-  return (
-    <>
-      <div className={styles.encabezado}>
-        <p className={styles.rotulo}>
-          <Badge status="warning">PROPUESTA</Badge>
-          <span>{datos.aviso}</span>
-        </p>
-        <dl className={styles.ficha}>
-          <div>
-            <dt>Ámbito</dt>
-            <dd>
-              {datos.ambito.tipo === 'observacion'
-                ? `Región que observa tu organización: ${datos.ambito.region}`
-                : 'Todas las regiones (administración de la plataforma)'}
-            </dd>
-          </div>
-          <div>
-            <dt>Ventana</dt>
-            <dd>
-              Últimos {datos.ventana.meses} meses, de {rotuloDeMes(datos.ventana.desde)} a{' '}
-              {rotuloDeMes(datos.ventana.hasta)} (meses calendario en hora UTC; el mes en curso
-              incluido, todavía abierto)
-            </dd>
-          </div>
-          <div>
-            <dt>Mínimo para publicar</dt>
-            <dd>
-              {k} organizaciones y {k} casos por celda
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <div id={idLeyenda} className={styles.leyenda}>
+      <details className={styles.nota}>
+        <summary>Nota metodológica</summary>
         <p>
-          «—» es una celda que no se publica: tiene menos de {k} organizaciones o menos de {k}{' '}
-          casos, se oculta para que otra no se deduzca por resta, o no tiene ningún caso. Las tres
-          se muestran igual a propósito. No es cero.
+          Ventana en zona America/Santiago. Agregados internos sin ocultar celdas por umbral de
+          privacidad (ese umbral se reserva a vistas públicas o comparativas de terceros). No se
+          publican nombres de empresas.
         </p>
-        {haySinUbicar && (
-          <p>
-            «Sin ubicar» reúne las necesidades sin comuna del catálogo y los desafíos que no nacen de
-            una necesidad: no se pueden asignar a una región.
-          </p>
-        )}
-        <p>
-          Sólo cuentan necesidades y desafíos de empresas. No hay nombres de organizaciones en esta
-          vista. Sólo lectura.
-        </p>
-      </div>
-
-      {hayCifra ? (
-        datos.metricas.map((m) => (
-          <TablaDeMetrica
-            key={m.id}
-            metrica={m}
-            celdas={datos.celdas.filter((c) => c.metrica === m.id)}
-            ventana={datos.ventana}
-            idLeyenda={idLeyenda}
-          />
-        ))
-      ) : (
-        <EmptyState
-          icon={<MapPinned aria-hidden="true" focusable="false" />}
-          headingLevel={2}
-          title="Todavía no hay cifras que se puedan publicar"
-          description={`En esta ventana ninguna celda llega al mínimo de ${k} organizaciones y ${k} casos, o no hay casos. Las cifras aparecerán cuando lo alcancen.`}
-        />
-      )}
-    </>
-  );
-}
-
-function Esqueleto() {
-  return (
-    <div className={styles.esqueleto}>
-      <Cargando>Cargando las cifras del territorio…</Cargando>
-      {/* Decorativo: el estado lo dice el texto de arriba, una sola vez. */}
-      <div aria-hidden="true" className={styles.barras}>
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} role="presentation" aria-label={undefined} height="1.5rem" />
-        ))}
-      </div>
+      </details>
     </div>
   );
 }
 
-export function CifrasDelTerritorio() {
-  const { session } = useSession();
-  const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
-  const claveDeContexto = useClaveDeContexto();
-  const pide = puedePedirObservacionRegional(session);
-
-  const haySesion = Boolean(session);
-
-  const leer = useCallback(async () => {
-    setEstado({ tipo: 'cargando' });
-    /*
-     * Sin candidato a regional.analytics.view no se llama: un 403 esperado
-     * no debe aparecer en la consola (#332, mismo patrón que RedContexto).
-     * Depender de booleanos estables (`pide`, `haySesion`), no del objeto
-     * `session` entero: una referencia nueva en cada render reentraría.
-     */
-    if (!pide) {
-      if (!haySesion) {
-        setEstado({ tipo: 'sin_sesion' });
-        return;
-      }
-      setEstado({ tipo: 'no_observa', mensaje: NO_OBSERVA_POR_DEFECTO });
-      return;
-    }
-    try {
-      setEstado({ tipo: 'listo', datos: await obtenerCifrasDelTerritorio() });
-    } catch (err) {
-      const e = err as { status?: number; code?: string } | null;
-      if (e?.status === 401) {
-        setEstado({ tipo: 'sin_sesion' });
-      } else if (e?.status === 403 && e.code === 'VT_CONTEXT_INVALID') {
-        setEstado({ tipo: 'sin_contexto' });
-      } else if (e?.status === 403) {
-        setEstado({ tipo: 'no_observa', mensaje: detalleDelFallo(err) });
-      } else {
-        setEstado({ tipo: 'fallo', detalle: detalleDelFallo(err) });
-      }
-    }
-  }, [pide, haySesion]);
-
-  useEffect(() => {
-    void leer();
-  }, [leer, claveDeContexto]);
-
-  let cuerpo: ReactNode;
-  switch (estado.tipo) {
-    case 'cargando':
-      cuerpo = <Esqueleto />;
-      break;
-    case 'fallo':
-      cuerpo = (
-        <FalloDeCarga
-          que="No se pudieron cargar las cifras del territorio."
-          detalle={estado.detalle}
-          onReintentar={() => void leer()}
-        />
-      );
-      break;
-    case 'sin_sesion':
-      cuerpo = (
-        <EmptyState
-          icon={<LogIn aria-hidden="true" focusable="false" />}
-          headingLevel={2}
-          title="Tu sesión terminó"
-          description="Vuelve a entrar para ver las cifras del territorio."
-        >
-          <Link href="/login" {...buttonLinkProps({ variant: 'primary' })}>
-            Entrar de nuevo
-          </Link>
-        </EmptyState>
-      );
-      break;
-    case 'sin_contexto':
-      cuerpo = (
-        <EmptyState
-          icon={<Eye aria-hidden="true" focusable="false" />}
-          headingLevel={2}
-          title="Elige con qué organización entras"
-          description="Las cifras del territorio se leen con el contexto del gobierno regional. Elige ese contexto y vuelve a esta pantalla."
-        >
-          <Link href="/contexto" {...buttonLinkProps({ variant: 'primary' })}>
-            Elegir contexto
-          </Link>
-        </EmptyState>
-      );
-      break;
-    case 'no_observa':
-      cuerpo = (
-        <EmptyState
-          icon={<Eye aria-hidden="true" focusable="false" />}
-          headingLevel={2}
-          title="Esta organización no ve las cifras del territorio"
-          description={estado.mensaje ?? NO_OBSERVA_POR_DEFECTO}
-        >
-          <Link href="/indicators" {...buttonLinkProps({ variant: 'secondary' })}>
-            Ver los indicadores de tu organización
-          </Link>
-        </EmptyState>
-      );
-      break;
-    default:
-      cuerpo = <Cuerpo datos={estado.datos} />;
-  }
-
-  return <div className={styles.contenedor}>{cuerpo}</div>;
-}
+export default CifrasDelTerritorio;

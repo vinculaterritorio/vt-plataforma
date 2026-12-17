@@ -38,7 +38,7 @@ describe("C-17 M-06: población de la mediana", () => {
 
 });
 
-describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #265)", () => {
+describe("C-17 porTerritorio: vista interna sin blankear por k (17-12-2026)", () => {
   const ctx = { organizationId: "org-test" } as RequestContext;
   const conTerritorios = (filas: { territorio: string; total: string }[]) => ({
     async query(sql: string) {
@@ -46,9 +46,8 @@ describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #
       return [];
     },
   });
-  const OTROS = OTROS_TERRITORIOS;
 
-  it("dos o más celdas bajo k que suman k o más: se agrupan y sale la suma", async () => {
+  it("publica todos los totales reales de la propia organización", async () => {
     const r = await snapshotOperacional(
       conTerritorios([
         { territorio: "San Carlos", total: "12" },
@@ -61,39 +60,26 @@ describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #
     expect(r.porTerritorio).toEqual([
       { territorio: "San Carlos", communeCut: null, total: 12 },
       { territorio: "Chillán", communeCut: null, total: 8 },
-      { territorio: OTROS, communeCut: null, total: 5 },
+      { territorio: "Quirihue", communeCut: null, total: 3 },
+      { territorio: "Trehuaco", communeCut: null, total: 2 },
     ]);
   });
 
-  it("UNA sola celda bajo k: su número exacto no sale con otro nombre", async () => {
+  it("una celda bajo k también se publica", async () => {
     const r = await snapshotOperacional(
       conTerritorios([
         { territorio: "San Carlos", total: "12" },
-        { territorio: "Chillán", total: "8" },
         { territorio: "Quirihue", total: "3" },
       ]),
       ctx,
     );
-    // Se le suma la publicada más pequeña (supresión complementaria): 8 + 3.
     expect(r.porTerritorio).toEqual([
       { territorio: "San Carlos", communeCut: null, total: 12 },
-      { territorio: OTROS, communeCut: null, total: 11 },
+      { territorio: "Quirihue", communeCut: null, total: 3 },
     ]);
-    expect(r.porTerritorio.some((c) => c.total === 3)).toBe(false);
   });
 
-  it("el grupo que no llega a k tampoco se publica: 2 + 1 no sale como 3", async () => {
-    const r = await snapshotOperacional(
-      conTerritorios([
-        { territorio: "Quirihue", total: "2" },
-        { territorio: "Trehuaco", total: "1" },
-      ]),
-      ctx,
-    );
-    expect(r.porTerritorio).toEqual([{ territorio: OTROS, communeCut: null, total: null }]);
-  });
-
-  it("el umbral es el común: VT_SMALL_N_THRESHOLD=10 lo endurece, no hay un 5 escrito aquí", async () => {
+  it("VT_SMALL_N_THRESHOLD no oculta celdas propias", async () => {
     const previo = process.env.VT_SMALL_N_THRESHOLD;
     process.env.VT_SMALL_N_THRESHOLD = "10";
     try {
@@ -101,18 +87,21 @@ describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #
         conTerritorios([
           { territorio: "San Carlos", total: "12" },
           { territorio: "Chillán", total: "8" },
-          { territorio: "Quirihue", total: "7" },
         ]),
         ctx,
       );
       expect(r.porTerritorio).toEqual([
         { territorio: "San Carlos", communeCut: null, total: 12 },
-        { territorio: OTROS, communeCut: null, total: 15 },
+        { territorio: "Chillán", communeCut: null, total: 8 },
       ]);
     } finally {
       if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
       else process.env.VT_SMALL_N_THRESHOLD = previo;
     }
+  });
+
+  it("OTROS_TERRITORIOS sigue exportado por compatibilidad", () => {
+    expect(OTROS_TERRITORIOS).toMatch(/Otros/);
   });
 });
 

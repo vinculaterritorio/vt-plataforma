@@ -41,6 +41,8 @@ export default function NewNeedPage() {
     title: '',
     description: '',
     territory: null,
+    communeCut: null,
+    sectorCode: null,
   });
   /*
    * Los documentos se eligen aquí y se suben al guardar: la necesidad todavía no
@@ -131,14 +133,21 @@ export default function NewNeedPage() {
     setGuardando(conAsistente ? 'asistente' : 'borrador');
     setError(null);
     try {
+      if (!valores.communeCut) {
+        setError('Elige la comuna del catálogo antes de guardar.');
+        setGuardando(null);
+        return;
+      }
+      if (!valores.sectorCode) {
+        setError('Elige el sector antes de guardar.');
+        setGuardando(null);
+        return;
+      }
       const need = await createNeed({
         title: valores.title.trim() || undefined,
         description: valores.description.trim() || undefined,
-        // Con comuna elegida viaja su código y el servidor deriva el nombre
-        // oficial (#296); sin ella no se manda territorio.
-        ...(valores.communeCut
-          ? { communeCut: valores.communeCut }
-          : { territory: valores.territory || undefined }),
+        communeCut: valores.communeCut,
+        sectorCode: valores.sectorCode,
       });
       /*
        * El borrador YA existe. Si un adjunto no sube no se vuelve atrás ni se
@@ -191,6 +200,7 @@ export default function NewNeedPage() {
       !valores.description.trim() &&
       !valores.territory &&
       !valores.communeCut &&
+      !valores.sectorCode &&
       archivos.length === 0;
 
     if (estaVacio) {
