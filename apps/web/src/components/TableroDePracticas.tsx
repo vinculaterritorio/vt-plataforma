@@ -14,6 +14,7 @@ import {
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import { EChart } from './charts/EChart';
+import { opcionEmbudo } from './charts/opcionEmbudo';
 import styles from './CifrasDelTerritorio.module.css';
 
 const RECUENTO = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 });
@@ -51,25 +52,7 @@ export function TableroDePracticas() {
   const embudoOpt: EChartsOption | null = useMemo(() => {
     const embudo = datos?.embudo;
     if (!embudo || embudo.length === 0) return null;
-    return {
-      tooltip: { trigger: 'item' },
-      series: [
-        {
-          type: 'funnel',
-          sort: 'none',
-          left: '4%',
-          width: '72%',
-          label: {
-            show: true,
-            position: 'inside',
-            formatter: '{b}: {c}',
-            overflow: 'truncate',
-          },
-          labelLine: { show: false },
-          data: embudo.map((e) => ({ name: e.etapa, value: e.valor })),
-        },
-      ],
-    };
+    return opcionEmbudo(embudo);
   }, [datos]);
 
   const notasOpt: EChartsOption | null = useMemo(() => {

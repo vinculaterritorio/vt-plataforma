@@ -14,6 +14,7 @@ import {
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import { EChart } from './charts/EChart';
+import { opcionEmbudo } from './charts/opcionEmbudo';
 import styles from './CifrasDelTerritorio.module.css';
 
 const RECUENTO = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 });
@@ -56,9 +57,14 @@ export function TableroDeRol() {
       legend: { data: ['Necesidades', 'Desafíos'], top: 0 },
       grid: { left: 48, right: 16, top: 48, bottom: 56 },
       xAxis: { type: 'category', data: serie.map((s) => s.periodo) },
-      yAxis: { type: 'value', minInterval: 1 },
+      yAxis: { type: 'value', min: 0, minInterval: 1 },
       series: [
-        { name: 'Necesidades', type: 'line', data: serie.map((s) => s.necesidades) },
+        {
+          name: 'Necesidades',
+          type: 'line',
+          smooth: false,
+          data: serie.map((s) => s.necesidades),
+        },
         { name: 'Desafíos', type: 'bar', data: serie.map((s) => s.desafios) },
       ],
     };
@@ -67,24 +73,7 @@ export function TableroDeRol() {
   const embudoOpt: EChartsOption | null = useMemo(() => {
     const embudo = datos?.embudo;
     if (!embudo || embudo.length === 0) return null;
-    return {
-      series: [
-        {
-          type: 'funnel',
-          sort: 'none',
-          left: '4%',
-          width: '72%',
-          label: {
-            show: true,
-            position: 'inside',
-            formatter: '{b}: {c}',
-            overflow: 'truncate',
-          },
-          labelLine: { show: false },
-          data: embudo.map((e) => ({ name: e.etapa, value: e.valor })),
-        },
-      ],
-    };
+    return opcionEmbudo(embudo);
   }, [datos]);
 
   const practicasOpt: EChartsOption | null = useMemo(() => {

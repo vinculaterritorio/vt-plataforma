@@ -20,6 +20,7 @@ import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import { EChart } from './charts/EChart';
+import { opcionEmbudo } from './charts/opcionEmbudo';
 import styles from './CifrasDelTerritorio.module.css';
 
 type Estado =
@@ -106,9 +107,14 @@ export function CifrasDelTerritorio() {
       legend: { data: ['Necesidades', 'Desafíos'], top: 0, left: 'center' },
       grid: { left: 48, right: 16, top: 48, bottom: 56 },
       xAxis: { type: 'category', data: s.map((p) => p.periodo), axisLabel: { hideOverlap: true } },
-      yAxis: { type: 'value', minInterval: 1 },
+      yAxis: { type: 'value', min: 0, minInterval: 1 },
       series: [
-        { name: 'Necesidades', type: 'line', smooth: true, data: s.map((p) => p.necesidades) },
+        {
+          name: 'Necesidades',
+          type: 'line',
+          smooth: false,
+          data: s.map((p) => p.necesidades),
+        },
         { name: 'Desafíos', type: 'bar', data: s.map((p) => p.desafios) },
       ],
     };
@@ -116,26 +122,7 @@ export function CifrasDelTerritorio() {
 
   const embudoOpt: EChartsOption | null = useMemo(() => {
     if (estado.tipo !== 'listo') return null;
-    const e = estado.datos.embudo;
-    return {
-      tooltip: { trigger: 'item' },
-      series: [
-        {
-          type: 'funnel',
-          sort: 'none',
-          left: '4%',
-          width: '72%',
-          label: {
-            show: true,
-            position: 'inside',
-            formatter: '{b}: {c}',
-            overflow: 'truncate',
-          },
-          labelLine: { show: false },
-          data: e.map((x) => ({ name: x.etapa, value: x.valor })),
-        },
-      ],
-    };
+    return opcionEmbudo(estado.datos.embudo);
   }, [estado]);
 
   const calorOpt: EChartsOption | null = useMemo(() => {
