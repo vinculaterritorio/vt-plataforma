@@ -42,11 +42,16 @@
 }
 
 .contenido {
-  display: grid;
-  /* Cola (tabla) flexible + ficha con ancho propio: nunca se montan una sobre otra. */
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  display: flex;
+  flex-direction: column;
+  /*
+   * Tabla a ancho completo + ficha debajo. En dos columnas (tabla | panel) el
+   * título al 38 % aplastaba Sector/Comuna/Ingreso/Deseo/Acción: encabezados
+   * partidos a mitad de palabra (SECT/OR), fechas montadas sobre DESEO y
+   * «Revisar» cortado. Apilar da a la cola el ancho del viewport.
+   */
   gap: var(--vt-space-xl);
-  align-items: start;
+  align-items: stretch;
 }
 
 .cola {
@@ -55,28 +60,41 @@
 }
 
 .cola :global(table) {
-  table-layout: fixed;
+  table-layout: auto;
   width: 100%;
 }
 
-/* Título necesita más ancho: con 6 columnas fijas se partía palabra a palabra. */
+/* Título flexible; el resto no parte palabra ni se monta. */
 .cola :global(th:first-child),
 .cola :global(td:first-child) {
-  width: 38%;
+  width: auto;
   min-width: 12rem;
 }
 
-.cola :global(td),
-.cola :global(th) {
-  overflow-wrap: break-word;
+.cola :global(th),
+.cola :global(td) {
+  overflow-wrap: normal;
   word-break: normal;
-  hyphens: manual;
+  hyphens: none;
+}
+
+.cola :global(th),
+.cola :global(td:nth-child(2)),
+.cola :global(td:nth-child(3)),
+.cola :global(td:nth-child(4)),
+.cola :global(td:nth-child(6)) {
+  white-space: nowrap;
+}
+
+.cola :global(td:nth-child(5)) {
+  /* Deseo: puede ser «—» o una frase corta; no montar sobre la fecha. */
+  white-space: nowrap;
 }
 
 .filaTitulo {
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   word-break: normal;
-  hyphens: manual;
+  hyphens: none;
 }
 
 .seccionTitulo {
@@ -227,12 +245,6 @@ tr.filaActiva td {
   color: var(--vt-sem-text-secondary);
 }
 
-@media (max-width: 900px) {
-  .contenido {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 767px) {
   .ficha {
     padding: var(--vt-space-lg);
@@ -241,5 +253,15 @@ tr.filaActiva td {
   .botonesDelActo {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* En estrecho, título y deseo pueden partir en espacios de palabra. */
+  .cola :global(th),
+  .cola :global(td:nth-child(2)),
+  .cola :global(td:nth-child(3)),
+  .cola :global(td:nth-child(4)),
+  .cola :global(td:nth-child(5)),
+  .cola :global(td:nth-child(6)) {
+    white-space: normal;
   }
 }

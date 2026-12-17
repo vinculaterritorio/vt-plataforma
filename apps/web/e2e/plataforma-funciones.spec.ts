@@ -241,6 +241,11 @@ test.describe("funciones · canal territorial", () => {
     await fila.first().getByRole("button", { name: /Es la misma: fusionar/i }).click();
     await expect(page.getByText(/vinculada al borrador/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(tituloRepetida)).toHaveCount(0);
+    // Persistencia en base (igual que admitir/archivar e indicadores).
+    const resolucion = valor(
+      `SELECT resolucion FROM canal_carga_fila WHERE columnas->>'title' = ${lit(tituloRepetida)} ORDER BY resuelta_en DESC NULLS LAST LIMIT 1`,
+    );
+    expect(resolucion, "la fusión no quedó persistida en canal_carga_fila").toBe("fusionada");
     await captura(page, "canal-candidatas-escritorio");
   });
 });

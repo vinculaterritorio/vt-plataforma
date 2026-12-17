@@ -101,10 +101,14 @@ describe("arnés mock · borrador de informe", () => {
     expect(unidos).toMatch(/inducción|muestras de calibre|calibre/i);
     expect(unidos).toMatch(/informe parcial|informes|informe/i);
     expect(unidos).toMatch(/laboratorio|técnico|muestras/i);
-    expect(unidos).toMatch(/\[persona:2\]|plan de trabajo|avance/i);
+    // La visita de [persona:2] (María) debe aparecer con el marcador, no omitirse.
+    expect(unidos).toMatch(/\[persona:2\]/);
+    expect(unidos).not.toMatch(/aprendió a partir de la universidad revisó/i);
+    expect(unidos).not.toMatch(/se sostuvo con responsabilidad|apertura al feedback|con constancia en lo acordado/i);
     const textos = sugs!.map((s) => s.text!.trim().toLowerCase());
     expect(new Set(textos).size).toBe(3);
     expect(sugs![1]!.text).toMatch(/aprend/i);
+    expect(sugs![1]!.text).toMatch(/\[persona:2\]/);
     expect(sugs![2]!.text).toMatch(/desempeño/i);
     expect(sugs![2]!.text).not.toMatch(/cumplidor y sostenido/i);
   });
@@ -211,7 +215,8 @@ describe("arnés mock · borrador de informe", () => {
     expect(aprendizajes).toMatch(/\[persona:2\]/);
     expect(aprendizajes).not.toMatch(/aprendió a de\b/i);
     expect(aprendizajes).not.toMatch(/aprendió a la universidad revisó/i);
-    expect(aprendizajes).toMatch(/aprendió a partir de/i);
+    expect(aprendizajes).not.toMatch(/aprendió a partir de \[persona:2\][^.]*avanzó/i);
+    expect(aprendizajes).toMatch(/aprendió a partir de lo observado por \[persona:2\]/i);
   });
 
   it("Aprendizajes: «buen desempeño, se recomienda…» no vira a «aprendió a buen desempeño»", () => {
@@ -234,6 +239,18 @@ describe("arnés mock · borrador de informe", () => {
     const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
     const evaluacion = sugs!.find((s) => /evalu/i.test(s.kind))!.text!;
     expect(evaluacion).not.toMatch(/muestra elaboración de informes/i);
-    expect(evaluacion).toMatch(/desempeño|sostuvo|documentó|aplicación práctica|constancia/i);
+    expect(evaluacion).not.toMatch(/se sostuvo con responsabilidad|apertura al feedback|con constancia en lo acordado/i);
+    expect(evaluacion).toMatch(/desempeño|documentó|aplicación práctica|observaciones de otros actores/i);
+  });
+
+  it("Aprendizajes: no dice «aprendió a partir de la universidad revisó…»", () => {
+    const prompt =
+      `${seccionesTres}Seguimientos (sin nombres):\n` +
+      "2026-03-01 · seguimiento: Inducción en planta completada; comienza a registrar muestras de calibre con supervisión.\n" +
+      "2026-04-09 · seguimiento: la universidad revisó el avance con la empresa.";
+    const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
+    const aprendizajes = sugs!.find((s) => /aprend/i.test(s.kind))!.text!;
+    expect(aprendizajes).not.toMatch(/aprendió a partir de la universidad revisó/i);
+    expect(aprendizajes).toMatch(/aprendió a partir de lo observado/i);
   });
 });

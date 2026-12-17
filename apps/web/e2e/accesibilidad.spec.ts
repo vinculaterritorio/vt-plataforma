@@ -360,6 +360,15 @@ test.describe("accesibilidad · lo que axe no puede ver solo", () => {
     await page.keyboard.press("Space");
     await expect(estructurada).toHaveAttribute("aria-pressed", "true");
     await expect(grupo.locator('[aria-pressed="true"]')).toHaveCount(1);
+    // Tras Espacio la lista recarga: el SegmentedFilter debe seguir montado y
+    // conservar el foco (antes NeedsList lo desmontaba y el foco caía a BODY).
+    await expect(estructurada).toBeFocused({ timeout: 5_000 });
+    await page.waitForTimeout(80);
+    await expect(estructurada).toBeFocused();
+    await page.screenshot({
+      path: "/opt/cursor/artifacts/m07-needs-foco-segmento-espacio.png",
+      fullPage: false,
+    });
   });
 });
 

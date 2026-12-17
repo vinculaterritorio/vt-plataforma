@@ -19,7 +19,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need, TipoDeTerritorio } from '@/services/needs';
 import { listChallenges, type Challenge } from '@/services/challenges';
@@ -355,27 +355,32 @@ export function NeedsList({
     </>
   ) : null;
 
-  if (loading) {
-    return <Cargando>Cargando necesidades…</Cargando>;
-  }
+  /*
+   * Mientras recarga (filtro, territorio), el encabezado y el SegmentedFilter
+   * se quedan montados: si se desmontan, Espacio/Enter dejan el foco en BODY
+   * (~22 ms) porque el botón que lo tenía deja de existir. Misma pauta que
+   * `/funding`: el estado de carga vive sólo en el cuerpo de la lista.
+   * Un solo return mantiene toolbar + filtros en posición estable del árbol
+   * para que React no remonte el SegmentedFilter al pasar a «Cargando».
+   */
+  const porFiltro = estado !== undefined || territorio !== undefined;
+  const rotuloDeTerritorio = TERRITORIOS_FILTRABLES.find((t) => t.value === territorio)?.label;
 
-  if (error) {
+  let cuerpo: ReactNode;
+  if (loading) {
+    cuerpo = <Cargando>Cargando necesidades…</Cargando>;
+  } else if (error) {
     /*
      * Los filtros se pintan también aquí (#355, H1 del CONTRA): un filtro que
      * el API rechaza dejaba la pantalla sin salida, porque esta rama no los
      * pintaba y para volver a «Todas» había que recargar.
      */
-    return (
-      <div className={styles.list}>
-        {barraDeFiltro}
-        <div className={styles.error} role="alert">
-          {error}
-        </div>
+    cuerpo = (
+      <div className={styles.error} role="alert">
+        {error}
       </div>
     );
-  }
-
-  if (needs.length === 0) {
+  } else if (needs.length === 0) {
     /*
      * VACÍO POR FILTRO ≠ VACÍO DE VERDAD, y decirlo importa.
      *
@@ -384,50 +389,177 @@ export function NeedsList({
      * registrado nada y se va. El filtro se pinta también aquí, así que la
      * salida está siempre a un clic.
      */
-    const porFiltro = estado !== undefined || territorio !== undefined;
-    const rotuloDeTerritorio = TERRITORIOS_FILTRABLES.find((t) => t.value === territorio)?.label;
-    return (
-      <div className={styles.list}>
-        {barraDeFiltro}
-        <div className={styles.empty}>
-          {porFiltro ? (
-            territorio === undefined && estado !== undefined ? (
-              <>
-                <p>{`Ninguna necesidad en estado «${needStatusLabel(estado)}»`}</p>
-                <p className={styles.emptyHint}>
-                  Puede haber otras en los demás estados: pulsa «Todas» para verlas.
-                </p>
-              </>
-            ) : (
-              <>
-                <p>
-                  {estado === undefined
-                    ? `Ninguna necesidad con el filtro «${rotuloDeTerritorio}»`
-                    : `Ninguna necesidad en estado «${needStatusLabel(estado)}» con el filtro «${rotuloDeTerritorio}»`}
-                </p>
-                <p className={styles.emptyHint}>
-                  Puede haber otras: pulsa «Cualquier territorio»
-                  {estado === undefined ? '' : ' o «Todas»'} para verlas.
-                </p>
-              </>
-            )
+    cuerpo = (
+      <div className={styles.empty}>
+        {porFiltro ? (
+          territorio === undefined && estado !== undefined ? (
+            <>
+              <p>{`Ninguna necesidad en estado «${needStatusLabel(estado)}»`}</p>
+              <p className={styles.emptyHint}>
+                Puede haber otras en los demás estados: pulsa «Todas» para verlas.
+              </p>
+            </>
           ) : (
             <>
-              <p>No hay necesidades aún</p>
-              {canRegister ? (
-                <Link href="/needs/new" className={styles.cta}>
-                  Registrar primera necesidad
-                </Link>
-              ) : (
-                <p className={styles.emptyHint}>
-                  No hay ninguna de tu organización ni de otras que puedas leer. El ingreso lo
-                  hace un representante empresarial de una empresa del territorio.
-                </p>
-              )}
+              <p>
+                {estado === undefined
+                  ? `Ninguna necesidad con el filtro «${rotuloDeTerritorio}»`
+                  : `Ninguna necesidad en estado «${needStatusLabel(estado)}» con el filtro «${rotuloDeTerritorio}»`}
+              </p>
+              <p className={styles.emptyHint}>
+                Puede haber otras: pulsa «Cualquier territorio»
+                {estado === undefined ? '' : ' o «Todas»'} para verlas.
+              </p>
             </>
-          )}
-        </div>
+          )
+        ) : (
+          <>
+            <p>No hay necesidades aún</p>
+            {canRegister ? (
+              <Link href="/needs/new" className={styles.cta}>
+                Registrar primera necesidad
+              </Link>
+            ) : (
+              <p className={styles.emptyHint}>
+                No hay ninguna de tu organización ni de otras que puedas leer. El ingreso lo
+                hace un representante empresarial de una empresa del territorio.
+              </p>
+            )}
+          </>
+        )}
       </div>
+    );
+  } else {
+    cuerpo = (
+      <>
+        {/*
+          EL CORTE SE DICE. Hasta el 08-09-2026 esta lista se cortaba en el tope
+          del API y no lo avisaba: con 213 necesidades se veían 200 y la pantalla
+          se leía igual que si hubiera 200 en total. Una lista truncada en
+          silencio no es una lista incompleta, es una lista que MIENTE.
+
+          El número es el de verdad —`X-Total-Count`, que el API ya emitía y el
+          cliente tiraba—, no un «hay más». Es la misma decisión que ya había
+          tomado la pantalla de organizaciones, que dice su corte; aquí se puede
+          decir mejor porque el total viaja.
+
+          Las dos condiciones importan y se prueban por separado:
+           · `total !== null` — sin cabecera no se afirma ningún número;
+           · `total > needs.length` — un aviso permanente se deja de leer, así que
+             sólo aparece cuando de verdad falta algo por ver.
+        */}
+        <ListaCortada mostradas={needs.length} total={total} tope={TOPE_DEL_LISTADO} />
+        {titulo && (
+          <h2 id={idTitulo} className={styles.titulo}>
+            {titulo}
+          </h2>
+        )}
+        <table
+          className={styles.table}
+          {...(titulo ? { 'aria-labelledby': idTitulo } : { 'aria-label': 'Necesidades' })}
+        >
+          <thead>
+            <tr>
+              <CabeceraOrdenable clave="title" orden={orden} alternar={alternar}>
+                Título
+              </CabeceraOrdenable>
+              {/* #329. De quién es cada fila. Va junto al título: es lo que decide
+                  si la fila se puede trabajar o sólo leer. */}
+              <CabeceraOrdenable clave="organization" orden={orden} alternar={alternar}>
+                Organización
+              </CabeceraOrdenable>
+              <CabeceraOrdenable clave="status" orden={orden} alternar={alternar}>
+                Estado
+              </CabeceraOrdenable>
+              {/* Territorio — lo pide la dirección 40 y el dato ya viajaba:
+                  `comoNecesidadDeListado` lo devuelve y el tipo `Need` lo declara.
+                  Era una columna de datos que nadie pintaba. En un producto cuyo
+                  objeto es la vinculación con el TERRITORIO, ocultarlo en la lista
+                  y enseñarlo sólo al abrir la ficha es esconder el eje. */}
+              <CabeceraOrdenable clave="territory" orden={orden} alternar={alternar}>
+                Territorio
+              </CabeceraOrdenable>
+              <CabeceraOrdenable clave="updated" orden={orden} alternar={alternar}>
+                Actualizado
+              </CabeceraOrdenable>
+              <th scope="col">Quién puede verlo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ordenadas.map((need) => {
+              const propiedad = propiedadDe(need);
+              const observada = esObservada(need);
+              return (
+                <tr key={need.id}>
+                  <td data-label="Título">
+                    <Link href={`/needs/${need.id}`} className={styles.titleLink}>
+                      {need.title || 'Sin título'}
+                    </Link>
+                  </td>
+                  <td data-label="Organización" className={styles.organizacion}>
+                    {/* El nombre lo manda el servidor. Sin él no se inventa uno ni
+                        se pone el de la organización activa. */}
+                    {observada ? (
+                      <>
+                        {/* La ficha observada no dice de quién es (#355): no se pinta
+                            «Sin dato», que se leería como un fallo de carga. */}
+                        No se muestra
+                        <span className={styles.propiedad}>
+                          <MarcaObservada />
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {need.organizationName?.trim() || 'Sin dato'}
+                        <span className={styles.propiedad}>{ROTULO_DE_PROPIEDAD[propiedad]}</span>
+                      </>
+                    )}
+                  </td>
+                  <td data-label="Estado">
+                    <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
+                      {needStatusLabel(need.status)}
+                    </Badge>
+                  </td>
+                  <td data-label="Territorio" className={styles.territorio}>
+                    {/* Sin territorio se escribe una raya y no se deja en blanco:
+                        una celda vacía se lee como «no cargó», y esto es «no se
+                        indicó». El campo es opcional en `need`. */}
+                    {/* La observada trae la región, no la comuna (#355). */}
+                    {(observada ? need.region?.trim() : need.territory?.trim()) || '—'}
+                    {/* #296. Un territorio SIN código es texto escrito antes de que
+                        la comuna se eligiera de la lista: los indicadores no lo
+                        cuentan como comuna. Se dice con palabras —no con color— y
+                        sólo cuando el API afirma que no hay código (`null`); si el
+                        campo no viene, no se afirma nada. */}
+                    {need.territory?.trim() && need.communeCut === null ? (
+                      <span className={styles.sinCodigo}>texto sin comuna</span>
+                    ) : null}
+                  </td>
+                  <td data-label="Actualizado" className={styles.date}>
+                    {fechaDeFila(need.updatedAt)}
+                  </td>
+                  <td data-label="Quién puede verlo" className={styles.visibility}>
+                    {/* No el valor guardado, sino quién la lee de verdad. De una
+                        fila que no es propia no se dice «tu organización» (#329). */}
+                    {observada
+                      ? QUIEN_VE_LA_OBSERVADA
+                      : propiedad === 'propia'
+                        ? quienVeLaNecesidad(
+                            need,
+                            lecturaDeQuienRevisa(
+                              need,
+                              desafios,
+                              desafios !== null && desafios.length < TOPE_DEL_LISTADO,
+                            ),
+                          )
+                        : QUIEN_VE_LA_QUE_NO_ES_PROPIA[propiedad]}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </>
     );
   }
 
@@ -450,134 +582,8 @@ export function NeedsList({
           </Link>
         </p>
       )}
-      {/*
-        EL CORTE SE DICE. Hasta el 08-09-2026 esta lista se cortaba en el tope
-        del API y no lo avisaba: con 213 necesidades se veían 200 y la pantalla
-        se leía igual que si hubiera 200 en total. Una lista truncada en
-        silencio no es una lista incompleta, es una lista que MIENTE.
-
-        El número es el de verdad —`X-Total-Count`, que el API ya emitía y el
-        cliente tiraba—, no un «hay más». Es la misma decisión que ya había
-        tomado la pantalla de organizaciones, que dice su corte; aquí se puede
-        decir mejor porque el total viaja.
-
-        Las dos condiciones importan y se prueban por separado:
-         · `total !== null` — sin cabecera no se afirma ningún número;
-         · `total > needs.length` — un aviso permanente se deja de leer, así que
-           sólo aparece cuando de verdad falta algo por ver.
-      */}
       {barraDeFiltro}
-      <ListaCortada mostradas={needs.length} total={total} tope={TOPE_DEL_LISTADO} />
-      {titulo && (
-        <h2 id={idTitulo} className={styles.titulo}>
-          {titulo}
-        </h2>
-      )}
-      <table
-        className={styles.table}
-        {...(titulo ? { 'aria-labelledby': idTitulo } : { 'aria-label': 'Necesidades' })}
-      >
-        <thead>
-          <tr>
-            <CabeceraOrdenable clave="title" orden={orden} alternar={alternar}>
-              Título
-            </CabeceraOrdenable>
-            {/* #329. De quién es cada fila. Va junto al título: es lo que decide
-                si la fila se puede trabajar o sólo leer. */}
-            <CabeceraOrdenable clave="organization" orden={orden} alternar={alternar}>
-              Organización
-            </CabeceraOrdenable>
-            <CabeceraOrdenable clave="status" orden={orden} alternar={alternar}>
-              Estado
-            </CabeceraOrdenable>
-            {/* Territorio — lo pide la dirección 40 y el dato ya viajaba:
-                `comoNecesidadDeListado` lo devuelve y el tipo `Need` lo declara.
-                Era una columna de datos que nadie pintaba. En un producto cuyo
-                objeto es la vinculación con el TERRITORIO, ocultarlo en la lista
-                y enseñarlo sólo al abrir la ficha es esconder el eje. */}
-            <CabeceraOrdenable clave="territory" orden={orden} alternar={alternar}>
-              Territorio
-            </CabeceraOrdenable>
-            <CabeceraOrdenable clave="updated" orden={orden} alternar={alternar}>
-              Actualizado
-            </CabeceraOrdenable>
-            <th scope="col">Quién puede verlo</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ordenadas.map((need) => {
-            const propiedad = propiedadDe(need);
-            const observada = esObservada(need);
-            return (
-              <tr key={need.id}>
-                <td data-label="Título">
-                  <Link href={`/needs/${need.id}`} className={styles.titleLink}>
-                    {need.title || 'Sin título'}
-                  </Link>
-                </td>
-                <td data-label="Organización" className={styles.organizacion}>
-                  {/* El nombre lo manda el servidor. Sin él no se inventa uno ni
-                      se pone el de la organización activa. */}
-                  {observada ? (
-                    <>
-                      {/* La ficha observada no dice de quién es (#355): no se pinta
-                          «Sin dato», que se leería como un fallo de carga. */}
-                      No se muestra
-                      <span className={styles.propiedad}>
-                        <MarcaObservada />
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      {need.organizationName?.trim() || 'Sin dato'}
-                      <span className={styles.propiedad}>{ROTULO_DE_PROPIEDAD[propiedad]}</span>
-                    </>
-                  )}
-                </td>
-                <td data-label="Estado">
-                  <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
-                    {needStatusLabel(need.status)}
-                  </Badge>
-                </td>
-                <td data-label="Territorio" className={styles.territorio}>
-                  {/* Sin territorio se escribe una raya y no se deja en blanco:
-                      una celda vacía se lee como «no cargó», y esto es «no se
-                      indicó». El campo es opcional en `need`. */}
-                  {/* La observada trae la región, no la comuna (#355). */}
-                  {(observada ? need.region?.trim() : need.territory?.trim()) || '—'}
-                  {/* #296. Un territorio SIN código es texto escrito antes de que
-                      la comuna se eligiera de la lista: los indicadores no lo
-                      cuentan como comuna. Se dice con palabras —no con color— y
-                      sólo cuando el API afirma que no hay código (`null`); si el
-                      campo no viene, no se afirma nada. */}
-                  {need.territory?.trim() && need.communeCut === null ? (
-                    <span className={styles.sinCodigo}>texto sin comuna</span>
-                  ) : null}
-                </td>
-                <td data-label="Actualizado" className={styles.date}>
-                  {fechaDeFila(need.updatedAt)}
-                </td>
-                <td data-label="Quién puede verlo" className={styles.visibility}>
-                  {/* No el valor guardado, sino quién la lee de verdad. De una
-                      fila que no es propia no se dice «tu organización» (#329). */}
-                  {observada
-                    ? QUIEN_VE_LA_OBSERVADA
-                    : propiedad === 'propia'
-                    ? quienVeLaNecesidad(
-                        need,
-                        lecturaDeQuienRevisa(
-                          need,
-                          desafios,
-                          desafios !== null && desafios.length < TOPE_DEL_LISTADO,
-                        ),
-                      )
-                    : QUIEN_VE_LA_QUE_NO_ES_PROPIA[propiedad]}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      {cuerpo}
     </div>
   );
 }
