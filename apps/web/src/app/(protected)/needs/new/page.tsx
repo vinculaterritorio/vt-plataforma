@@ -191,16 +191,26 @@ export default function NewNeedPage() {
   function guardar(conAsistente: boolean) {
     if (guardando) return;
     /*
-     * #345 — «Guardar borrador» con todo vacío crea una necesidad «Sin título»
-     * sin avisar. Si nada se ha completado, se pide confirmación antes de
-     * crear un borrador «Sin título» vacío en el sistema.
+     * Calidad en origen (dueño 17-12-2026): comuna del catálogo y sector son
+     * obligatorios en necesidades nuevas. Se pide antes del aviso de «Sin
+     * título», para no crear borradores sin dato territorial usable.
+     */
+    if (!valores.communeCut) {
+      setError('Elige la comuna del catálogo antes de guardar.');
+      return;
+    }
+    if (!valores.sectorCode) {
+      setError('Elige el sector antes de guardar.');
+      return;
+    }
+    /*
+     * #345 — «Guardar borrador» con título y descripción vacíos crea una
+     * necesidad «Sin título» sin avisar. Con comuna y sector ya elegidos, si
+     * el resto está vacío se pide confirmación antes de crear el borrador.
      */
     const estaVacio =
       !valores.title.trim() &&
       !valores.description.trim() &&
-      !valores.territory &&
-      !valores.communeCut &&
-      !valores.sectorCode &&
       archivos.length === 0;
 
     if (estaVacio) {
@@ -291,9 +301,10 @@ export default function NewNeedPage() {
           </DialogHeader>
           <DialogContent>
             <p className={styles.modalTexto}>
-              El formulario está completamente vacío. Si guardas ahora, se creará
-              una necesidad con el nombre <strong>«Sin título»</strong>. Puedes
-              completar los datos más tarde desde la ficha.
+              Todavía no hay título ni descripción. Si guardas ahora, se creará
+              una necesidad con el nombre <strong>«Sin título»</strong>. La comuna
+              y el sector ya quedan registrados; el resto lo puedes completar
+              después desde la ficha.
             </p>
           </DialogContent>
           <DialogFooter>

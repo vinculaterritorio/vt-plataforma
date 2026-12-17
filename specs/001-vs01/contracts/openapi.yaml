@@ -8026,24 +8026,28 @@ components:
       type: object
       additionalProperties: false
       required: [metrica, regionCodigo, region, mes, valor, nOrganizaciones, nCasos, suprimida]
-      description: "#332 pieza C (0117): una celda del agregado del territorio. Escondida (bajo k de organizaciones o de casos, por complemento, o sin ningún caso): valor, nOrganizaciones y nCasos null y suprimida true; nunca 0 por vacío"
+      description: >-
+        Celda del agregado del territorio (vista operativa interna). Publica
+        conteos reales; el umbral k=5 no blankea aquí (reservado a vistas
+        públicas o comparativas de terceros). `suprimida` queda para
+        compatibilidad; en la vista interna suele ser false.
       properties:
         metrica: {type: string, enum: [M-03, M-04, M-05]}
         regionCodigo: {type: string, nullable: true, pattern: "^[0-9]{2}$", description: "Código CUT de la región del catálogo; null = «Sin ubicar» (sin comuna)"}
         region: {type: string, description: "Nombre corto de la región del catálogo, o «Sin ubicar»"}
-        mes: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$", description: "Mes calendario en UTC"}
-        valor: {type: number, nullable: true, description: "M-03 y M-04: recuento (5 o más); M-05: porcentaje con un decimal, que puede ser 0 de verdad (k o más necesidades y ninguna convertida). null = suprimida"}
-        nOrganizaciones: {type: integer, nullable: true, minimum: 5, description: "Organizaciones que aportan casos a la celda"}
-        nCasos: {type: integer, nullable: true, minimum: 5, description: "Necesidades (M-03 y M-05) o desafíos (M-04) de la celda, contados en la base"}
+        mes: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$", description: "Mes calendario en hora de Chile"}
+        valor: {type: number, nullable: true, description: "M-03 y M-04: recuento; M-05: porcentaje con un decimal. null sólo si la celda está marcada suprimida"}
+        nOrganizaciones: {type: integer, nullable: true, minimum: 0, description: "Organizaciones que aportan casos a la celda"}
+        nCasos: {type: integer, nullable: true, minimum: 0, description: "Necesidades (M-03 y M-05) o desafíos (M-04) de la celda, contados en la base"}
         suprimida: {type: boolean}
     TerritorialIndicators:
       type: object
       additionalProperties: false
       required: [kind, propuesta, aviso, ambito, umbralSmallN, ventana, metricas, celdas]
-      description: "#332 pieza C (0117, I-11 y propuesta I-35): GET /regional-observation/indicators"
+      description: "GET /regional-observation/indicators — cifras operativas del territorio (sin jerga P-03)"
       properties:
         kind: {type: string, enum: [territorial]}
-        propuesta: {type: boolean, enum: [true], description: "Fórmulas PROPUESTA (P-03): no es resultado atribuible"}
+        propuesta: {type: boolean, description: "Siempre false en la vista operativa interna (ya no se rotula como propuesta)"}
         aviso: {type: string}
         ambito:
           type: object
@@ -8052,7 +8056,7 @@ components:
           properties:
             tipo: {type: string, enum: [observacion, plataforma]}
             region: {type: string, nullable: true, description: "La región que fija la relación de observación; null en la plataforma"}
-        umbralSmallN: {type: integer, minimum: 5, description: "El k con el que se suprimió, para que la pantalla diga «menos de k»"}
+        umbralSmallN: {type: integer, minimum: 0, description: "0 en vista interna (k no blankea); ≥5 sólo si una vista pública aplicara umbral"}
         ventana:
           type: object
           additionalProperties: false

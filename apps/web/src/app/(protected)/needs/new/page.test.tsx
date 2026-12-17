@@ -69,10 +69,7 @@ beforeEach(() => {
   vi.mocked(attachNeedDocument).mockReset().mockResolvedValue({} as never);
 });
 
-async function rellenar() {
-  render(<NewNeedPage />);
-  fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Riego' } });
-  fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Se pierde agua.' } });
+async function elegirComunaYSector() {
   const region = screen.getByRole('combobox', { name: 'Región' });
   await waitFor(() => expect((region as HTMLInputElement).disabled).toBe(false));
   fireEvent.focus(region);
@@ -83,6 +80,13 @@ async function rellenar() {
   fireEvent.click(await screen.findByRole('option', { name: 'Chillán' }));
   await waitFor(() => expect(screen.getByLabelText('Sector')).toBeTruthy());
   fireEvent.change(screen.getByLabelText('Sector'), { target: { value: 'salud' } });
+}
+
+async function rellenar() {
+  render(<NewNeedPage />);
+  fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Riego' } });
+  fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Se pierde agua.' } });
+  await elegirComunaYSector();
 }
 
 describe('registrar necesidad · paso 1 del flujo', () => {
@@ -136,7 +140,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
 
   it('si un adjunto no sube, el borrador no se duplica: va a la ficha y lo dice', async () => {
     vi.mocked(attachNeedDocument).mockRejectedValue(new Error('413'));
-    render(<NewNeedPage />);
+    await rellenar();
     fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
       target: { files: [new File(['x'], 'grande.pdf', { type: 'application/pdf' })] },
     });
@@ -154,7 +158,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
       .mockRejectedValueOnce(
         new Error('Ese PDF lleva acciones automáticas dentro y no se admite.'),
       );
-    render(<NewNeedPage />);
+    await rellenar();
     for (const nombre of ['ficha.pdf', 'contrato firmado.pdf']) {
       fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
         target: { files: [new File(['%PDF-1.4'], nombre, { type: 'application/pdf' })] },
@@ -173,7 +177,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
   it('un Word se rechaza AL ELEGIRLO, con su nombre y qué hacer: no entra a la lista ni se intenta subir', async () => {
     // El recorrido que falló el 02-10-2026: el Word entraba a «pendientes», el
     // borrador se creaba y el rechazo llegaba después, sin nombre ni motivo.
-    render(<NewNeedPage />);
+    await rellenar();
     fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
       target: {
         files: [
@@ -364,8 +368,17 @@ describe('#338 · guardar no crea dos necesidades', () => {
 });
 
 describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin título»', () => {
-  it('al pulsar «Guardar borrador» con el formulario vacío, no crea y muestra el diálogo de confirmación', async () => {
+  it('sin comuna ni sector, el formulario vacío no crea ni abre el diálogo: pide la comuna', async () => {
+    render(<NewNeedPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    expect(createNeed).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toMatch(/comuna del catálogo/i);
+  });
+
+  it('con comuna y sector, título vacío pide confirmación antes de crear «Sin título»', async () => {
     const { container } = render(<NewNeedPage />);
+    await elegirComunaYSector();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
     expect(createNeed).not.toHaveBeenCalled();
@@ -373,7 +386,7 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
     const dialogo = await screen.findByRole('dialog');
     expect(dialogo).toBeDefined();
     expect(screen.getByText('¿Guardar borrador sin contenido?')).toBeDefined();
-    expect(screen.getByText(/El formulario está completamente vacío/)).toBeDefined();
+    expect(screen.getByText(/Todavía no hay título ni descripción/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Guardar como «Sin título»' })).toBeDefined();
 
     expect(await axe(container)).toHaveNoViolations();
@@ -386,6 +399,7 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
 
   it('al confirmar en el diálogo, crea el borrador «Sin título» y navega a la ficha', async () => {
     render(<NewNeedPage />);
+    await elegirComunaYSector();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
     const confirmar = await screen.findByRole('button', { name: 'Guardar como «Sin título»' });
@@ -393,10 +407,14 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
     expect(createNeed).toHaveBeenCalledTimes(1);
+    expect(createNeed).toHaveBeenCalledWith(
+      expect.objectContaining({ communeCut: '16101', sectorCode: 'salud' }),
+    );
   });
 
-  it('al pulsar «Guardar y revisar con el asistente» con todo vacío, pide confirmación y al confirmar navega con asistente=1', async () => {
+  it('al pulsar «Guardar y revisar con el asistente» con título vacío, pide confirmación y al confirmar navega con asistente=1', async () => {
     render(<NewNeedPage />);
+    await elegirComunaYSector();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar y revisar con el asistente' }));
 
     expect(createNeed).not.toHaveBeenCalled();
@@ -415,9 +433,7 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() =>
-      expect(screen.getByText(/comuna del catálogo|sector/i)).toBeTruthy(),
-    );
+    expect(screen.getByRole('alert').textContent).toMatch(/comuna del catálogo/i);
     expect(createNeed).not.toHaveBeenCalled();
   });
 });

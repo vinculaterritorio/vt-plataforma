@@ -200,19 +200,22 @@ export function CifrasDelTerritorio() {
   if (estado.tipo === 'sin_sesion') {
     return (
       <EmptyState
+        headingLevel={2}
         icon={<LogIn aria-hidden />}
         title="Inicia sesión"
         description="Para ver las cifras del territorio necesitas una sesión activa."
-        action={
-          <Link href="/login" {...buttonLinkProps({ variant: 'primary' })}>Ir al ingreso</Link>
-        }
-      />
+      >
+        <Link href="/login" {...buttonLinkProps({ variant: 'primary' })}>
+          Ir al ingreso
+        </Link>
+      </EmptyState>
     );
   }
 
   if (estado.tipo === 'sin_contexto') {
     return (
       <EmptyState
+        headingLevel={2}
         icon={<MapPinned aria-hidden />}
         title="Elige un contexto"
         description="Las cifras se calculan con el contexto activo del gobierno regional o de la plataforma."
@@ -223,6 +226,7 @@ export function CifrasDelTerritorio() {
   if (estado.tipo === 'no_observa') {
     return (
       <EmptyState
+        headingLevel={2}
         icon={<Eye aria-hidden />}
         title="Vista del gobierno regional"
         description={

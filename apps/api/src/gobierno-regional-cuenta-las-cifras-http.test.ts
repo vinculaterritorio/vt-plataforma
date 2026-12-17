@@ -357,23 +357,23 @@ describe("#332 C · el gobierno regional cuenta las cifras de su región (0117, 
   });
 
   describe("P · la plataforma, por su camino (6.7)", () => {
-    it("P1 · 200 sin contexto: 16 regiones y «Sin ubicar», 612 celdas, con las mismas invariantes", async () => {
+    it("P1 · 200 sin contexto: 16 regiones y «Sin ubicar», 612 celdas, sin blankear por k", async () => {
       const c = await cifras(SID_ADMIN);
       expect(c.ambito).toEqual({ tipo: "plataforma", region: null });
-      expect(c.umbralSmallN).toBe(K_SMALL_N);
+      expect(c.umbralSmallN).toBe(0);
+      expect(c.propuesta).toBe(false);
       expect(c.celdas).toHaveLength(3 * 17 * 12);
       expect(new Set(c.celdas.map((x) => x.regionCodigo)).size).toBe(17);
       expect(c.celdas.filter((x) => x.regionCodigo === null).every((x) => x.region === "Sin ubicar")).toBe(true);
       for (const x of c.celdas) {
-        expect(x.suprimida).toBe(x.valor === null);
-        if (!x.suprimida) {
-          expect(x.nCasos!).toBeGreaterThanOrEqual(K_SMALL_N);
-          expect(x.nOrganizaciones!).toBeGreaterThanOrEqual(K_SMALL_N);
-        }
+        expect(x.suprimida).toBe(false);
+        expect(x.valor).not.toBeNull();
+        expect(x.nCasos!).toBeGreaterThanOrEqual(0);
+        expect(x.nOrganizaciones!).toBeGreaterThanOrEqual(0);
       }
-      // La partida está dentro: Aysén del mes en curso tiene al menos sus 5 casos (o está escondida).
+      // La partida de Aysén del mes en curso sigue visible con su conteo real.
       const aysen = celda(c, "M-03", CODIGO, 0)!;
-      expect(aysen.suprimida || (aysen.nCasos ?? 0) >= 5).toBe(true);
+      expect(aysen.nCasos ?? 0).toBeGreaterThanOrEqual(5);
     });
   });
 

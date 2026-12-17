@@ -94,15 +94,22 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
       headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json", ...(init.headers ?? {}) },
     });
 
+  /** Sector válido del catálogo: calidad en origen (dueño 17-12-2026). */
+  const SECTOR = "salud";
   const crear = async (cuerpo: Record<string, unknown>, sid = SID) => {
     const res = await pedir("/needs", sid, {
       method: "POST",
-      body: JSON.stringify({ title: `${RUN} necesidad`, description: "texto de origen", ...cuerpo }),
+      body: JSON.stringify({
+        title: `${RUN} necesidad`,
+        description: "texto de origen",
+        ...cuerpo,
+      }),
     });
     return res;
   };
-  const crearBien = async (cuerpo: Record<string, unknown>) => {
-    const res = await crear(cuerpo);
+  /** Alta válida de empresa: comuna del catálogo + sector (salvo que el cuerpo los anule a propósito). */
+  const crearBien = async (cuerpo: Record<string, unknown> = {}) => {
+    const res = await crear({ communeCut: sanCarlos.cut, sectorCode: SECTOR, ...cuerpo });
     expect(res.status, await res.clone().text()).toBe(201);
     const n = (await res.json()) as Necesidad;
     creadas.push(n.id);
@@ -269,7 +276,9 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
 
     it("POST con un CUT bien formado que no está en el catálogo", async () => {
       const antes = (await migrador.query(`SELECT count(*)::int AS n FROM need`)).rows[0]!.n;
-      const cuerpo = await esperar400(await crear({ communeCut: cutInexistente }));
+      const cuerpo = await esperar400(
+        await crear({ communeCut: cutInexistente, sectorCode: SECTOR }),
+      );
       // El valor rechazado no se devuelve: sería darle al cliente un sitio donde pintarse.
       expect(JSON.stringify(cuerpo)).not.toContain(cutInexistente);
       const despues = (await migrador.query(`SELECT count(*)::int AS n FROM need`)).rows[0]!.n;
@@ -290,7 +299,7 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
       ["un nombre de comuna", "San Carlos"],
     ] as const) {
       it(`POST con ${nombre}`, async () => {
-        await esperar400(await crear({ communeCut: valor }));
+        await esperar400(await crear({ communeCut: valor, sectorCode: SECTOR }));
       });
     }
   });
@@ -310,7 +319,9 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
     });
 
     it("una necesidad antigua SIN comuna conserva su texto libre: null no borra lo que no puso", async () => {
-      const n = await crearBien({ territory: "Valle del Itata" });
+      // Histórico: se crea con calidad en origen y luego se deja como texto libre.
+      const n = await crearBien();
+      await guardar(n.id, { communeCut: null, territory: "Valle del Itata" });
       const res = await guardar(n.id, { communeCut: null });
 
       expect(res.status).toBe(200);
@@ -326,14 +337,23 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
     });
   });
 
-  describe("T-4: el cliente antiguo, que sólo manda territory, sigue funcionando", () => {
-    it("POST sólo con territory: texto libre tal cual y sin comuna", async () => {
+  describe("T-4: calidad en origen y cliente que aún manda territory", () => {
+    it("POST sin communeCut: 400 con el campo (calidad en origen)", async () => {
+      const cuerpo = await esperar400(await crear({ sectorCode: SECTOR, territory: "Chillan" }));
+      expect(cuerpo.error.details?.[0]?.field).toBe("communeCut");
+    });
+
+    it("POST sin sectorCode: 400 con el campo (calidad en origen)", async () => {
+      const cuerpo = await esperar400(await crear({ communeCut: sanCarlos.cut }));
+      expect(cuerpo.error.details?.[0]?.field).toBe("sectorCode");
+    });
+
+    it("POST con comuna y sector: territory libre no sustituye el nombre oficial del CUT", async () => {
       const n = await crearBien({ territory: "  Chillan  " });
 
-      expect(n.territory).toBe("Chillan");
-      expect(n.communeCut).toBeNull();
-      expect(n.communeName).toBeNull();
-      expect(await enBase(n.id)).toEqual({ territory: "Chillan", commune_cut: null });
+      expect(n.communeCut).toBe(sanCarlos.cut);
+      expect(n.territory).toBe(sanCarlos.nombre);
+      expect(await enBase(n.id)).toEqual({ territory: sanCarlos.nombre, commune_cut: sanCarlos.cut });
     });
 
     it("PATCH sólo con un texto DISTINTO: cambia el texto y suelta el código, que ya no lo describe", async () => {
@@ -365,7 +385,12 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
 
   describe("el título cumple el tope que promete el contrato (dictamen BE, H-01)", () => {
     it("301 caracteres: 400 con el campo, y no se crea nada", async () => {
-      const res = await crear({ title: "x".repeat(301), description: `${RUN} título largo` });
+      const res = await crear({
+        title: "x".repeat(301),
+        description: `${RUN} título largo`,
+        communeCut: sanCarlos.cut,
+        sectorCode: SECTOR,
+      });
       expect(res.status).toBe(400);
       const cuerpo = (await res.json()) as { error: { code: string; details?: { field?: string }[] } };
       expect(cuerpo.error.code).toBe("VT_VALIDATION_FAILED");
@@ -373,8 +398,17 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
     });
 
     it("300 caracteres exactos sí entran", async () => {
-      const res = await crear({ title: "y".repeat(300), description: `${RUN} título justo` });
+      const res = await crear({
+        title: "y".repeat(300),
+        description: `${RUN} título justo`,
+        communeCut: sanCarlos.cut,
+        sectorCode: SECTOR,
+      });
       expect(res.status).toBe(201);
+      if (res.status === 201) {
+        const n = (await res.json()) as Necesidad;
+        creadas.push(n.id);
+      }
     });
   });
 
@@ -394,7 +428,8 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
     });
 
     it("GET /needs/:id sin comuna: los cuatro en null y territory como estaba", async () => {
-      const n = await crearBien({ territory: "Valle del Itata" });
+      const n = await crearBien();
+      await guardar(n.id, { communeCut: null, territory: "Valle del Itata" });
       expect(await (await pedir(`/needs/${n.id}`, SID)).json()).toMatchObject({
         territory: "Valle del Itata",
         communeCut: null,
@@ -406,7 +441,8 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
 
     it("el listado trae los mismos campos en cada fila", async () => {
       const conComuna = await crearBien({ communeCut: chillan.cut });
-      const sinComuna = await crearBien({ territory: "Valle del Itata" });
+      const sinComuna = await crearBien();
+      await guardar(sinComuna.id, { communeCut: null, territory: "Valle del Itata" });
       const res = await pedir(`/needs?limit=200`, SID);
 
       expect(res.status).toBe(200);
@@ -496,8 +532,12 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
     beforeAll(async () => {
       conComuna = await crearBien({ title: `${RUN} filtro san carlos`, communeCut: sanCarlos.cut });
       otraComuna = await crearBien({ title: `${RUN} filtro chillan`, communeCut: chillan.cut });
-      texto = await crearBien({ title: `${RUN} filtro texto`, territory: "Valle del Itata" });
+      texto = await crearBien({ title: `${RUN} filtro texto` });
+      await guardar(texto.id, { communeCut: null, territory: "Valle del Itata" });
+      texto = { ...texto, communeCut: null, territory: "Valle del Itata" };
       sinNada = await crearBien({ title: `${RUN} filtro nada` });
+      await guardar(sinNada.id, { communeCut: null, territory: null });
+      sinNada = { ...sinNada, communeCut: null, territory: null };
     });
 
     const listar = async (consulta: string) => {
@@ -571,7 +611,8 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
 
     it("la fila con comuna trae su CUT y su región; la de texto libre, las tres vacías", async () => {
       const conComuna = await crearBien({ title: `${RUN} csv comuna`, communeCut: sanCarlos.cut });
-      const texto = await crearBien({ title: `${RUN} csv texto`, territory: "Valle del Itata" });
+      const texto = await crearBien({ title: `${RUN} csv texto` });
+      await guardar(texto.id, { communeCut: null, territory: "Valle del Itata" });
       const { filas } = await descargar();
 
       const deComuna = filas.find((l) => l.startsWith(conComuna.id))!;
