@@ -1241,5 +1241,7 @@ confirma implementación lista.
 
 **L-263** | 2026-12-16 | Cursor (orden del dueño: validar plataforma como súper admin) | **Membresía UnACh corregida para herrera.jara.cristobal@gmail.com.** Había `representante_empresarial` activo en universidad (fuera de regla I-4) y el empty-state D25 bloqueaba Oferta/Estudiantes. Acción vía API plataforma: alta `gestor_institucional` (`aa697a3c…`, resultado `creada`) y revocación de la membresía ilegal `representante_empresarial` (`175f2a64…`). `platform_admin` intacto. Sin cambio de código. | assign-organization 200; revoke 200; listado UnACh con gestor activo.
 
-**L-264** | 2026-12-17 | Cursor (orden del due�o: integrar PR #482 + puerta verde + despliegue) | **PR #482 (M07 UX) en main via squash GitHub eb74cf15.** Fix e2e posterior: sin 
-ew RegExp din�mico en plataforma-funciones. Puerta local lint/typecheck/tokens/RLS OK. API producci�n a�n 76ccbebd hasta despliegue Railway de este HEAD. | squash #482; Vercel SUCCESS; SESSION_STATE SHA completo.
+**L-264** | 2026-12-17 | Cursor (orden del due�o: integrar PR #482 + puerta verde + despliegue) | **PR #482 (M07 UX) en main via squash GitHub eb74cf15.** Fix e2e posterior: sin 
+ew RegExp din�mico en plataforma-funciones. Puerta local lint/typecheck/tokens/RLS OK. API producci�n a�n 76ccbebd hasta despliegue Railway de este HEAD. | squash #482; Vercel SUCCESS; SESSION_STATE SHA completo.
+
+**L-265** | 2026-12-17 | Cursor (orden del dueño: puerta verde + despliegue) | **API Railway en `8f2378dd`.** Tras squash #482 y L-264, `railway up` subió tip `8f2378dd`; `/health` publica `commit=8f2378dd`. Vigía: 63 rutas OK; comparación gh→main y cierres NO MEDIDO (Bad credentials). Sin migraciones nuevas. | health API `8f2378dd`.

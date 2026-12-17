@@ -1,6 +1,6 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "2026-12-17 · PR #482 en main (squash eb74cf15; L-264). Fix e2e RegExp. API prod 76ccbebd hasta desplegar.",
+ "actualizado": "2026-12-17 · PR #482 + API Railway 8f2378dd (L-264/L-265). Vigía: health OK; gh NO MEDIDO.",
  "pendientes_arranque_2026_11_02": {
   "instruccion": "PRÓXIMA APERTURA (lunes 2026-11-02): lo PRIMERO es presentar al dueño este checklist completo y pedirle que decida por dónde empezar. Nada de esto se trabaja sin su luz verde; WIP=1. Todo está medido: cierres en gobernanza/LEDGER.md (L-249 a L-255) y actas del concilio del 15-10.",
   "cierres_rapidos": [
@@ -29,13 +29,13 @@
  },
  "previo_2026-10-30": "2026-10-30 noche (L-252 · PRODUCCIÓN ACTUALIZADA por orden expresa del dueño: migraciones 0099–0127 aplicadas (114/114, conteos intactos) y API desplegada c7381213; las 6 rutas rotas se sirven, 57/57; el 404 de /regional-observation/indicators es ahora 401 con sesión inválida. Respaldo en ~/.vinculaterritorio/respaldos/ sha256 25bad83d. Quedan 2 rojos ajenos: #335 sin '## Evidencia' y el chequeo Vercel del vigía)",
  "rama": "main",
- "sha": "eb74cf1545fdbd788b8358e6d931b6ff1a084ffc",
+ "sha": "8f2378ddfc8191e470021ef41c379d137608d88e",
  "pr": null,
- "modulo_en_curso": "M07 UX (#482) en main. WIP libre.",
- "fase_actual": "main incluye #482. Siguiente: desplegar API Railway + vigilar; triaje pnpm audit high o PR #471.",
+ "modulo_en_curso": "M07 UX (#482) en prod. WIP libre.",
+ "fase_actual": "Producción API 8f2378dd. Siguiente: triaje pnpm audit o PR #471; renovar credencial gh del vigía.",
  "wip": 0,
  "bounded_loop_max": 3,
- "estado_fase": "2026-12-17: #482 MERGED (squash GitHub). L-264 + fix e2e encima. Despliegue API pendiente.",
+ "estado_fase": "2026-12-17: #482 en main; API 8f2378dd en prod (L-265). Vigía exit 2 por gh Bad credentials (API commit sí leído).",
  "fuentes": [
   "gobernanza/LEDGER.md",
   "gobernanza/PLAN_SPRINTS_2026-10.md",
