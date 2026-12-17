@@ -69,6 +69,8 @@ export default defineConfig({
     "**/m07-recorrido-funcional.spec.ts",
     "**/m08-formacion.spec.ts",
     "**/m10-indicadores.spec.ts",
+    // Tableros ECharts: cifras del territorio, indicadores por rol, admin e internships.
+    "**/analitica-dashboards.spec.ts",
     "**/m11-conocimiento.spec.ts",
     "**/m12-ia.spec.ts",
     "**/m13-financiamiento.spec.ts",

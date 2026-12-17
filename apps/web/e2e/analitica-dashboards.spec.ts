@@ -108,7 +108,7 @@ test.describe("Analítica · dashboards ECharts", () => {
     await page.getByLabel("Título").fill("Necesidad e2e calidad");
     await page.getByRole("button", { name: "Guardar borrador" }).click();
 
-    await expect(page.getByRole("alert")).toContainText(/comuna del catálogo/i);
+    await expect(page.getByText(/Elige la comuna del catálogo antes de guardar/i)).toBeVisible();
     await expect(page.getByLabel("Sector")).toBeVisible();
   });
 });
