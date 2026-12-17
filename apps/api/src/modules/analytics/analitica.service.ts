@@ -141,6 +141,20 @@ function filtraBundle(b: RawBundle, f: FiltrosAnalitica): RawBundle {
   };
 }
 
+const ETIQUETA_ESTADO_DESAFIO: Record<string, string> = {
+  draft: "Borrador",
+  submitted: "Enviado",
+  admissible: "Admitido",
+  published: "Publicado",
+  closed: "Cerrado",
+  rejected: "Rechazado",
+  withdrawn: "Retirado",
+};
+
+function etiquetaEstadoDesafio(codigo: string): string {
+  return ETIQUETA_ESTADO_DESAFIO[codigo] ?? codigo;
+}
+
 function mesDe(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso).slice(0, 7);
@@ -394,7 +408,8 @@ function armaTablero(b: RawBundle, ventanaMeta: Fila | undefined) {
       return {
         desafioId: c.id,
         comuna: c.comuna,
-        estado: c.status,
+        estado: etiquetaEstadoDesafio(c.status),
+        estadoCodigo: c.status,
         puntaje: p.puntaje,
         factores: p.factores,
       };
@@ -569,38 +584,13 @@ export async function analiticaRol(tx: Tx, ctx: RequestContext, filtros: Filtros
       ),
     ) as unknown as RawCap[];
 
-    // Prácticas (si existen tablas)
-    let practicas: { etapa: string; valor: number }[] = [];
-    let notas: number[] = [];
-    try {
-      const apps = filasDe(
-        await t.query(
-          `SELECT status, count(*)::int AS n
-             FROM internship_application
-            WHERE organization_id = vt_current_org()
-            GROUP BY status`,
-        ),
-      );
-      practicas = apps.map((a) => ({ etapa: String(a.status), valor: Number(a.n) || 0 }));
-      notas = filasDe(
-        await t.query(
-          `SELECT grade::float AS nota
-             FROM internship_report
-            WHERE organization_id = vt_current_org() AND grade IS NOT NULL`,
-        ),
-      )
-        .map((r) => num(r.nota))
-        .filter((x): x is number => x != null);
-    } catch {
-      practicas = [];
-      notas = [];
-    }
-
     const bundle = filtraBundle(
       { needs, challenges, invites: invitesRecibidas, projects, agreements, caps },
       filtros,
     );
     const base = armaTablero(bundle, { meses, desde: "", hasta: "", zona: "America/Santiago" });
+
+    const practicas = await analiticaPracticasDeOrg(t, desde);
 
     const kind = ctx.organizationKind;
     return {
@@ -613,15 +603,7 @@ export async function analiticaRol(tx: Tx, ctx: RequestContext, filtros: Filtros
           : kind === "empresa"
             ? "Tablero de tu empresa: estado de necesidades, tiempos de respuesta y convenios."
             : "Tablero de tu organización.",
-      practicas: {
-        embudo: practicas,
-        notas: {
-          p50: p50(notas),
-          p90: p90(notas),
-          histograma: histograma(notas, 6),
-          n: notas.length,
-        },
-      },
+      practicas,
       capacidadesVsDemanda: {
         capacidades: caps.length,
         necesidadesCompatibles: needs.length,
@@ -631,6 +613,211 @@ export async function analiticaRol(tx: Tx, ctx: RequestContext, filtros: Filtros
           invitesRecibidas.map((i) => num(i.dias_respuesta)).filter((x): x is number => x != null),
         ),
       },
+    };
+  });
+}
+
+const ETIQUETA_ESTADO_PRACTICA: Record<string, string> = {
+  borrador: "Borrador",
+  publicada: "Publicada",
+  cerrada: "Cerrada",
+  postulada: "Postulada",
+  seleccionada: "Seleccionada",
+  descartada: "Descartada",
+  retirada: "Retirada",
+  en_curso: "En curso",
+  completada: "Completada",
+  interrumpida: "Interrumpida",
+};
+
+/** Embudo y notas/horas de prácticas de la organización activa. */
+export async function analiticaPracticasDeOrg(tx: Tx, desde: unknown) {
+  const vacio = {
+    embudo: [
+      { etapa: "Ofertas", valor: 0 },
+      { etapa: "Postulaciones", valor: 0 },
+      { etapa: "Asignaciones", valor: 0 },
+      { etapa: "Cerradas", valor: 0 },
+    ],
+    tasaTermino: null as number | null,
+    notas: { p50: null as number | null, p90: null as number | null, histograma: [] as ReturnType<typeof histograma>, n: 0 },
+    horas: { p50: null as number | null, p90: null as number | null, histograma: [] as ReturnType<typeof histograma>, n: 0 },
+  };
+  try {
+    const ofertas = Number(
+      filasDe(
+        await tx.query(
+          `SELECT count(*)::int AS n
+             FROM internship_opportunity o
+            WHERE o.organization_id = vt_current_org()
+              AND o.created_at >= $1::timestamptz`,
+          [desde],
+        ),
+      )[0]?.n,
+    ) || 0;
+
+    const postulaciones = Number(
+      filasDe(
+        await tx.query(
+          `SELECT count(*)::int AS n
+             FROM internship_application a
+             JOIN internship_opportunity o ON o.id = a.opportunity_id
+            WHERE (o.organization_id = vt_current_org()
+                   OR a.applicant_organization_id = vt_current_org())
+              AND a.created_at >= $1::timestamptz`,
+          [desde],
+        ),
+      )[0]?.n,
+    ) || 0;
+
+    const asignaciones = Number(
+      filasDe(
+        await tx.query(
+          `SELECT count(*)::int AS n
+             FROM internship_assignment asg
+             JOIN internship_application a ON a.id = asg.application_id
+             JOIN internship_opportunity o ON o.id = a.opportunity_id
+            WHERE (o.organization_id = vt_current_org()
+                   OR a.applicant_organization_id = vt_current_org())
+              AND asg.created_at >= $1::timestamptz`,
+          [desde],
+        ),
+      )[0]?.n,
+    ) || 0;
+
+    const cerradas = Number(
+      filasDe(
+        await tx.query(
+          `SELECT count(*)::int AS n
+             FROM internship_assignment asg
+             JOIN internship_application a ON a.id = asg.application_id
+             JOIN internship_opportunity o ON o.id = a.opportunity_id
+            WHERE (o.organization_id = vt_current_org()
+                   OR a.applicant_organization_id = vt_current_org())
+              AND asg.status IN ('completada', 'interrumpida')
+              AND asg.created_at >= $1::timestamptz`,
+          [desde],
+        ),
+      )[0]?.n,
+    ) || 0;
+
+    const completadas = Number(
+      filasDe(
+        await tx.query(
+          `SELECT count(*)::int AS n
+             FROM internship_assignment asg
+             JOIN internship_application a ON a.id = asg.application_id
+             JOIN internship_opportunity o ON o.id = a.opportunity_id
+            WHERE (o.organization_id = vt_current_org()
+                   OR a.applicant_organization_id = vt_current_org())
+              AND asg.status = 'completada'
+              AND asg.created_at >= $1::timestamptz`,
+          [desde],
+        ),
+      )[0]?.n,
+    ) || 0;
+
+    const notas = filasDe(
+      await tx.query(
+        `SELECT r.final_grade::float AS nota
+           FROM internship_report r
+           JOIN internship_assignment asg ON asg.id = r.assignment_id
+           JOIN internship_application a ON a.id = asg.application_id
+           JOIN internship_opportunity o ON o.id = a.opportunity_id
+          WHERE (o.organization_id = vt_current_org()
+                 OR a.applicant_organization_id = vt_current_org()
+                 OR r.author_organization_id = vt_current_org())
+            AND r.final_grade IS NOT NULL
+            AND r.created_at >= $1::timestamptz`,
+        [desde],
+      ),
+    )
+      .map((r) => num(r.nota))
+      .filter((x): x is number => x != null);
+
+    const horas = filasDe(
+      await tx.query(
+        `SELECT r.attended_hours::float AS horas
+           FROM internship_report r
+           JOIN internship_assignment asg ON asg.id = r.assignment_id
+           JOIN internship_application a ON a.id = asg.application_id
+           JOIN internship_opportunity o ON o.id = a.opportunity_id
+          WHERE (o.organization_id = vt_current_org()
+                 OR a.applicant_organization_id = vt_current_org()
+                 OR r.author_organization_id = vt_current_org())
+            AND r.attended_hours IS NOT NULL
+            AND r.created_at >= $1::timestamptz`,
+        [desde],
+      ),
+    )
+      .map((r) => num(r.horas))
+      .filter((x): x is number => x != null);
+
+    return {
+      embudo: [
+        { etapa: "Ofertas", valor: ofertas },
+        { etapa: "Postulaciones", valor: postulaciones },
+        { etapa: "Asignaciones", valor: asignaciones },
+        { etapa: "Cerradas", valor: cerradas },
+      ],
+      tasaTermino:
+        asignaciones === 0 ? null : Math.round((completadas / asignaciones) * 1000) / 10,
+      notas: {
+        p50: p50(notas),
+        p90: p90(notas),
+        histograma: histograma(notas, 6),
+        n: notas.length,
+      },
+      horas: {
+        p50: p50(horas),
+        p90: p90(horas),
+        histograma: histograma(horas, 6),
+        n: horas.length,
+      },
+      detalleEstados: filasDe(
+        await tx.query(
+          `SELECT a.status, count(*)::int AS n
+             FROM internship_application a
+             JOIN internship_opportunity o ON o.id = a.opportunity_id
+            WHERE (o.organization_id = vt_current_org()
+                   OR a.applicant_organization_id = vt_current_org())
+              AND a.created_at >= $1::timestamptz
+            GROUP BY a.status`,
+          [desde],
+        ),
+      ).map((r) => ({
+        etapa: ETIQUETA_ESTADO_PRACTICA[String(r.status)] ?? String(r.status),
+        valor: Number(r.n) || 0,
+      })),
+    };
+  } catch {
+    return vacio;
+  }
+}
+
+/** Solo prácticas: endpoint /analytics/practicas y tablero de /internships. */
+export async function analiticaPracticas(tx: Tx, ctx: RequestContext, filtros: FiltrosAnalitica = {}) {
+  const meses = mesesDeVentana(filtros.ventana ?? "12m");
+  return withTenantContext(tx, ctx, async (t) => {
+    const desde = filasDe(
+      await t.query(
+        `SELECT (date_trunc('month', now() AT TIME ZONE 'America/Santiago')
+                 - make_interval(months => $1 - 1))::timestamptz AS desde`,
+        [meses],
+      ),
+    )[0]?.desde;
+    const practicas = await analiticaPracticasDeOrg(t, desde);
+    return {
+      kind: "analitica_practicas" as const,
+      aviso: "Embudo de prácticas y tesis de tu organización: ofertas, postulaciones, asignaciones y cierres.",
+      ventana: {
+        tipo: "meses" as const,
+        desde: "",
+        hasta: "",
+        meses,
+        zona: "America/Santiago",
+      },
+      ...practicas,
     };
   });
 }

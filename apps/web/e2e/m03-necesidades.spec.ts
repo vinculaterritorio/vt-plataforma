@@ -159,6 +159,8 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await page
       .getByRole("textbox", { name: "Descripción" })
       .fill("El canal pierde caudal entre la bocatoma y el predio.");
+    const { elegirTerritorioYSector } = await import("./territorio-calidad");
+    await elegirTerritorioYSector(page, { comuna: "San Carlos", sector: "medioambiente" });
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
@@ -212,11 +214,8 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await page
       .getByRole("textbox", { name: "Descripción" })
       .fill("El territorio de la necesidad tiene que leerse como una comuna.");
-    await page.getByRole("combobox", { name: /Región/ }).fill("Ñuble");
-    await page.getByRole("option", { name: /Ñuble/ }).click();
-    await page.getByRole("combobox", { name: /Comuna/ }).fill("Chillán");
-    // Exacto: «Chillán Viejo» también contiene «Chillán».
-    await page.getByRole("option", { name: "Chillán", exact: true }).click();
+    const { elegirTerritorioYSector } = await import("./territorio-calidad");
+    await elegirTerritorioYSector(page, { comuna: "Chillán", sector: "salud" });
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
 
@@ -244,6 +243,8 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await page
       .getByRole("textbox", { name: "Descripción" })
       .fill("Descripción con la que nace la necesidad.");
+    const { elegirTerritorioYSector } = await import("./territorio-calidad");
+    await elegirTerritorioYSector(page, { comuna: "Bulnes", sector: "educacion" });
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
     const id = page.url().split("/").pop()!;
@@ -400,6 +401,10 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await page
       .getByRole("textbox", { name: "Descripción" })
       .fill("Descripción con la que nace la necesidad.");
+    {
+      const { elegirTerritorioYSector } = await import("./territorio-calidad");
+      await elegirTerritorioYSector(page, { comuna: "Coihueco", sector: "vivienda" });
+    }
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
     const id = page.url().split("/").pop()!;

@@ -88,11 +88,35 @@ test.describe("Analítica · dashboards ECharts", () => {
     await captura(page, "admin-dashboard", 390);
   });
 
-  test("universidad: /internships con sección de prácticas", async ({ context, page }) => {
+  test("GORE: /territorio/cifras con datos reales (> 0)", async ({ context, page }) => {
+    await entrarComo(context, "patriciaGore");
+    await page.goto("/territorio/cifras", { waitUntil: "networkidle" });
+
+    await expect(page.getByRole("heading", { name: /Indicadores ejecutivos/i })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.getByText(/PROPUESTA|warehouse/i)).toHaveCount(0);
+
+    const kpis = page.locator('[class*="kpiValor"]');
+    await expect(kpis.first()).toBeVisible({ timeout: 15_000 });
+    const textos = await kpis.allTextContents();
+    const numeros = textos.map((t) => Number(String(t).replace(/[^\d.,-]/g, "").replace(",", ".")));
+    expect(numeros.some((n) => Number.isFinite(n) && n > 0)).toBeTruthy();
+
+    await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
+    await captura(page, "territorio-cifras-gore", 1440);
+    await captura(page, "territorio-cifras-gore", 390);
+  });
+
+  test("universidad: /internships con embudo de prácticas", async ({ context, page }) => {
     await entrarComo(context, "maria");
     await page.goto("/internships", { waitUntil: "networkidle" });
 
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: /Embudo de prácticas|Resumen de prácticas/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/PROPUESTA|FÓRMULA PROPUESTA/i)).toHaveCount(0);
 
     await captura(page, "internships", 1440);
     await captura(page, "internships", 390);

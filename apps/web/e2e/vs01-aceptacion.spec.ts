@@ -109,10 +109,8 @@ test.describe("VS-01 · registrar es de quien tiene el problema", () => {
     // El territorio ya no se teclea: se elige región y comuna del catálogo
     // oficial (VT-06, 09aed41). El campo «Territorio (opcional)» no existe desde
     // entonces y este paso esperaba 30 s a un rótulo que no iba a llegar (#234).
-    await page.getByRole("combobox", { name: "Región (opcional)" }).fill("Ñuble");
-    await page.getByRole("option", { name: "Ñuble", exact: true }).click();
-    await page.getByRole("combobox", { name: "Comuna (opcional)" }).fill("Bulnes");
-    await page.getByRole("option", { name: "Bulnes", exact: true }).click();
+    const { elegirTerritorioYSector } = await import("./territorio-calidad");
+    await elegirTerritorioYSector(page, { comuna: "Bulnes", sector: "salud" });
     await page.getByRole("button", { name: "Guardar borrador" }).click();
 
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}/i, { timeout: 20_000 });

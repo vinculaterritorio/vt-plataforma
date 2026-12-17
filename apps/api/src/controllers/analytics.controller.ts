@@ -12,11 +12,11 @@ import { requireCtx } from "./support";
 import {
   analiticaCalidad,
   analiticaEmbudo,
+  analiticaPracticas,
   analiticaRol,
   analiticaTerritorio,
   analiticaTiempos,
   type FiltrosAnalitica,
-  type VentanaAnalitica,
 } from "../modules/analytics/analitica.service";
 
 function filtrosDe(q: Record<string, string | undefined>): FiltrosAnalitica {
@@ -91,5 +91,13 @@ export class AnalyticsController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return enTransaccion((tx) => analiticaRol(tx, ctx, filtrosDe(q)));
+  }
+
+  @Get("practicas")
+  @RequirePolicy("internship.view")
+  async practicas(@Req() req: Request, @Query() q: Record<string, string | undefined>) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return enTransaccion((tx) => analiticaPracticas(tx, ctx, filtrosDe(q)));
   }
 }

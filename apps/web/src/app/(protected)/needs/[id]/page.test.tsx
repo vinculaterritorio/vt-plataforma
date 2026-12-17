@@ -66,6 +66,10 @@ vi.mock('@/services/territorio', () => ({
     { cut: '16301', nombre: 'San Carlos', region: '16' },
     { cut: '16101', nombre: 'Chillán', region: '16' },
   ]),
+  getSectoresDelCanal: vi.fn(async () => [
+    { code: 'medioambiente', name: 'Medioambiente' },
+    { code: 'salud', name: 'Salud' },
+  ]),
 }));
 
 vi.mock('@/contexts/SessionContext', () => ({
@@ -577,8 +581,8 @@ describe('medida del rediseño: cuadros de texto y botones', () => {
     expect(cuadros()).toEqual(['need-title', 'need-description', 'edit-sug-1', 'objetivo-sug-2']);
     expect(cuadros().length).toBeLessThanOrEqual(4);
 
-    // Lo que NO son cuadros de texto libre: los dos selectores de territorio.
-    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    // Región, comuna y sector (calidad en origen): tres combobox, no cuadros libres.
+    expect(screen.getAllByRole('combobox')).toHaveLength(3);
   });
 
   it('con las cuatro sugerencias a la vista hay 11 botones (eran 19)', async () => {

@@ -93,4 +93,72 @@ INSERT INTO challenge (
    '00000000-0000-4000-8000-000000000031', timestamptz '2026-08-10 08:00:00-03')
 ON CONFLICT (id) DO NOTHING;
 
+-- ── Gobierno Regional de Ñuble (e2e /tableros como GORE) ─────────────────────
+-- kind=estado + gestor_regional + regional_observation vigente sobre «Ñuble».
+-- Las necesidades de arriba tienen commune_cut de Ñuble; la 0143 filtra por
+-- comuna aunque organization.region de la empresa esté vacía.
+INSERT INTO organization (id, legal_name, kind, region, comuna_cut) VALUES
+  ('00000000-0000-4000-8000-0000000000a0',
+   'Gobierno Regional de Ñuble', 'estado', 'Ñuble', '16101')
+ON CONFLICT (id) DO UPDATE
+  SET region = EXCLUDED.region,
+      legal_name = EXCLUDED.legal_name,
+      kind = EXCLUDED.kind,
+      comuna_cut = EXCLUDED.comuna_cut;
+
+INSERT INTO person (id, full_name) VALUES
+  ('00000000-0000-4000-8000-0000000000b0', 'Patricia Gore Ñuble')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO vt_identity (id, person_id) VALUES
+  ('00000000-0000-4000-8000-0000000000c0',
+   '00000000-0000-4000-8000-0000000000b0')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO authentication_identity (id, vt_identity_id, provider, subject, email_verified) VALUES
+  ('00000000-0000-4000-8000-0000000000c1',
+   '00000000-0000-4000-8000-0000000000c0',
+   'mock-oidc', 'user-patricia-gore', true)
+ON CONFLICT (id) DO NOTHING;
+
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-0000000000a0', true);
+INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
+  ('00000000-0000-4000-8000-0000000000d0',
+   '00000000-0000-4000-8000-0000000000c0',
+   '00000000-0000-4000-8000-0000000000a0',
+   'gestor_regional', 'active')
+ON CONFLICT (id) DO NOTHING;
+
+-- Otorga la observación con el sello de identidad (disparador 0112).
+-- FORCE RLS + política de plataforma: el dueño afloja el forzado sólo para
+-- este INSERT del seed (mismo patrón que ensayos con copia de producción).
+SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-0000000000c0', true);
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-0000000000a0', true);
+ALTER TABLE regional_observation NO FORCE ROW LEVEL SECURITY;
+INSERT INTO regional_observation (observer_organization_id, region, granted_by)
+SELECT '00000000-0000-4000-8000-0000000000a0',
+       'Ñuble',
+       vt_current_identity()
+ WHERE NOT EXISTS (
+   SELECT 1 FROM regional_observation
+    WHERE observer_organization_id = '00000000-0000-4000-8000-0000000000a0'
+      AND revoked_at IS NULL
+ );
+ALTER TABLE regional_observation FORCE ROW LEVEL SECURITY;
+
+-- Semilla mínima de prácticas (embudo /internships).
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000001', true);
+SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true);
+INSERT INTO internship_opportunity (
+  id, organization_id, kind, title, description, vacancies,
+  applications_close_on, status, created_by, created_at, updated_at
+) VALUES
+  ('a1a10000-0000-4000-8000-000000000201',
+   '00000000-0000-4000-8000-000000000001',
+   'practica', 'Práctica de riego Ñuble', 'Cupos de temporada',
+   2, current_date + 30, 'publicada',
+   '00000000-0000-4000-8000-000000000031',
+   timestamptz '2026-06-01 10:00:00-03', timestamptz '2026-06-01 10:00:00-03')
+ON CONFLICT (id) DO NOTHING;
+
 COMMIT;

@@ -103,9 +103,9 @@ export function CifrasDelTerritorio() {
     const s = estado.datos.serie;
     return {
       tooltip: { trigger: 'axis' },
-      legend: { data: ['Necesidades', 'Desafíos'] },
-      grid: { left: 40, right: 16, top: 40, bottom: 40 },
-      xAxis: { type: 'category', data: s.map((p) => p.periodo) },
+      legend: { data: ['Necesidades', 'Desafíos'], top: 0, left: 'center' },
+      grid: { left: 48, right: 16, top: 48, bottom: 56 },
+      xAxis: { type: 'category', data: s.map((p) => p.periodo), axisLabel: { hideOverlap: true } },
       yAxis: { type: 'value', minInterval: 1 },
       series: [
         { name: 'Necesidades', type: 'line', smooth: true, data: s.map((p) => p.necesidades) },
@@ -149,8 +149,8 @@ export function CifrasDelTerritorio() {
           return `${comunasU[val[1]!] ?? ''} × ${sectoresU[val[0]!] ?? ''}<br/>Índice de brecha: ${val[2]}`;
         },
       },
-      grid: { left: 100, right: 24, top: 16, bottom: 80 },
-      xAxis: { type: 'category', data: sectoresU, axisLabel: { rotate: 30 } },
+      grid: { left: 100, right: 24, top: 16, bottom: 96 },
+      xAxis: { type: 'category', data: sectoresU, axisLabel: { rotate: 30, margin: 12 } },
       yAxis: { type: 'category', data: comunasU },
       visualMap: {
         min: 0,
@@ -158,7 +158,9 @@ export function CifrasDelTerritorio() {
         calculable: true,
         orient: 'horizontal',
         left: 'center',
-        bottom: 0,
+        bottom: 8,
+        itemWidth: 12,
+        itemHeight: 120,
       },
       series: [{ type: 'heatmap', data, label: { show: false } }],
     };
@@ -409,7 +411,7 @@ export function CifrasDelTerritorio() {
           <h2 id="prio-titulo" className={styles.seccionTitulo}>
             Priorización de desafíos
           </h2>
-          <table className={styles.tabla}>
+          <table className={`${styles.tabla} ${styles.tablaPriorizacion}`}>
             <caption>Puntaje explicable por urgencia, antigüedad, beneficiarios y afinidad</caption>
             <thead>
               <tr>
@@ -423,7 +425,7 @@ export function CifrasDelTerritorio() {
                 <tr key={p.desafioId}>
                   <td>{p.comuna}</td>
                   <td>{p.estado}</td>
-                  <td>{RECUENTO.format(p.puntaje)}</td>
+                  <td className={styles.cifra}>{RECUENTO.format(p.puntaje)}</td>
                 </tr>
               ))}
             </tbody>

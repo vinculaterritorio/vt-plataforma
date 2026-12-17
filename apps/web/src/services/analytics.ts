@@ -63,11 +63,44 @@ export interface TableroTerritorio {
   }[];
 }
 
+export interface TableroPracticas {
+  kind: string;
+  aviso: string;
+  ventana: { tipo: string; desde: string; hasta: string; meses: number; zona?: string };
+  embudo: { etapa: string; valor: number }[];
+  tasaTermino: number | null;
+  notas: {
+    p50: number | null;
+    p90: number | null;
+    n: number;
+    histograma: { etiqueta: string; cantidad: number }[];
+  };
+  horas: {
+    p50: number | null;
+    p90: number | null;
+    n: number;
+    histograma: { etiqueta: string; cantidad: number }[];
+  };
+  detalleEstados?: { etapa: string; valor: number }[];
+}
+
 export interface TableroRol extends TableroTerritorio {
   rol: string;
   practicas?: {
     embudo: { etapa: string; valor: number }[];
-    notas: { p50: number | null; p90: number | null; n: number; histograma: { etiqueta: string; cantidad: number }[] };
+    tasaTermino?: number | null;
+    notas: {
+      p50: number | null;
+      p90: number | null;
+      n: number;
+      histograma: { etiqueta: string; cantidad: number }[];
+    };
+    horas?: {
+      p50: number | null;
+      p90: number | null;
+      n: number;
+      histograma: { etiqueta: string; cantidad: number }[];
+    };
   };
   capacidadesVsDemanda?: {
     capacidades: number;
@@ -84,4 +117,8 @@ export function obtenerAnaliticaTerritorio(f?: FiltrosAnalitica): Promise<Tabler
 
 export function obtenerAnaliticaRol(f?: FiltrosAnalitica): Promise<TableroRol> {
   return apiClient.get<TableroRol>(`/analytics/rol${qs(f)}`);
+}
+
+export function obtenerAnaliticaPracticas(f?: FiltrosAnalitica): Promise<TableroPracticas> {
+  return apiClient.get<TableroPracticas>(`/analytics/practicas${qs(f)}`);
 }

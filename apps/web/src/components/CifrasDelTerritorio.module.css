@@ -215,6 +215,11 @@
   font-size: var(--vt-type-caption);
   font-weight: 600;
   color: var(--vt-sem-text-secondary);
+  text-align: left;
+}
+
+.tablaPriorizacion thead th:last-child,
+.tablaPriorizacion tbody td:last-child {
   text-align: right;
 }
 

@@ -916,6 +916,21 @@ paths:
         "200": {description: "Tablero del rol"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
+  /analytics/practicas:
+    get:
+      tags: [indicators]
+      operationId: getAnalyticsPracticas
+      summary: "Analítica de prácticas y tesis del contexto activo — internship.view"
+      x-vt-policy: internship.view
+      description: >-
+        Embudo oferta → postulaciones → asignaciones → cerradas, tasa de término
+        e histogramas de notas y horas. Sólo la organización del contexto.
+      parameters:
+        - {name: ventana, in: query, schema: {type: string, enum: [3m, 6m, 12m, todo], default: 12m}}
+      responses:
+        "200": {description: "Tablero de prácticas"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
   /regional-observation/indicators:
     get:
       tags: [indicators]

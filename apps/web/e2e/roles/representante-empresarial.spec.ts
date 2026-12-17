@@ -144,12 +144,9 @@ test.describe("Rol · representante empresarial (Rodrigo, Agrícola Las Vegas)",
     await page
       .getByRole("textbox", { name: "Descripción", exact: true })
       .fill("Necesitamos rastrear el origen de cada lote de miel antes de exportar.");
-    // El territorio se elige del catálogo oficial (región → comuna), no se
-    // escribe a mano: así lo pide el formulario desde VT-06 (09aed41).
-    await page.getByRole("combobox", { name: "Región (opcional)" }).fill("Ñuble");
-    await page.getByRole("option", { name: "Ñuble", exact: true }).click();
-    await page.getByRole("combobox", { name: "Comuna (opcional)" }).fill("Quill");
-    await page.getByRole("option", { name: "Quillón", exact: true }).click();
+    // Comuna + sector obligatorios (calidad en origen).
+    const { elegirTerritorioYSector } = await import("../territorio-calidad");
+    await elegirTerritorioYSector(page, { comuna: "Quillón", sector: "medioambiente" });
     await page.getByRole("button", { name: "Guardar borrador" }).click();
 
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
