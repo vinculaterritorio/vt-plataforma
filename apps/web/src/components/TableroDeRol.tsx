@@ -49,27 +49,30 @@ export function TableroDeRol() {
   }, [ventana]);
 
   const serieOpt: EChartsOption | null = useMemo(() => {
-    if (!datos) return null;
+    const serie = datos?.serie;
+    if (!serie || serie.length === 0) return null;
     return {
       tooltip: { trigger: 'axis' },
-      legend: { data: ['Necesidades', 'Desafíos'] },
-      xAxis: { type: 'category', data: datos.serie.map((s) => s.periodo) },
+      legend: { data: ['Necesidades', 'Desafíos'], top: 0 },
+      grid: { left: 48, right: 16, top: 48, bottom: 56 },
+      xAxis: { type: 'category', data: serie.map((s) => s.periodo) },
       yAxis: { type: 'value', minInterval: 1 },
       series: [
-        { name: 'Necesidades', type: 'line', data: datos.serie.map((s) => s.necesidades) },
-        { name: 'Desafíos', type: 'bar', data: datos.serie.map((s) => s.desafios) },
+        { name: 'Necesidades', type: 'line', data: serie.map((s) => s.necesidades) },
+        { name: 'Desafíos', type: 'bar', data: serie.map((s) => s.desafios) },
       ],
     };
   }, [datos]);
 
   const embudoOpt: EChartsOption | null = useMemo(() => {
-    if (!datos) return null;
+    const embudo = datos?.embudo;
+    if (!embudo || embudo.length === 0) return null;
     return {
       series: [
         {
           type: 'funnel',
           label: { formatter: '{b}: {c}' },
-          data: datos.embudo.map((e) => ({ name: e.etapa, value: e.valor })),
+          data: embudo.map((e) => ({ name: e.etapa, value: e.valor })),
         },
       ],
     };

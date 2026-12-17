@@ -113,9 +113,10 @@ test.describe("Analítica · dashboards ECharts", () => {
     await page.goto("/internships", { waitUntil: "networkidle" });
 
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("heading", { name: /Embudo de prácticas|Resumen de prácticas/i })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Resumen de prácticas" })).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.getByRole("heading", { name: "Embudo de prácticas" })).toBeVisible();
     await expect(page.getByText(/PROPUESTA|FÓRMULA PROPUESTA/i)).toHaveCount(0);
 
     await captura(page, "internships", 1440);
