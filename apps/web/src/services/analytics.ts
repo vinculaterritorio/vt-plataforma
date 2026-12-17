@@ -52,10 +52,16 @@ export interface TableroTerritorio {
     brecha: number;
   }[];
   rankingBrecha: { comuna: string; sector?: string; indice: number }[];
-  calidad: { indicador: string; porcentaje: number; incompletos: number }[];
+  calidad: {
+    indicador: string;
+    porcentaje: number | null;
+    incompletos: number;
+    sinRegistros?: boolean;
+  }[];
   alertas: { tipo: string; mensaje: string }[];
   priorizacion?: {
     desafioId: string;
+    titulo?: string;
     comuna: string;
     estado: string;
     puntaje: number;

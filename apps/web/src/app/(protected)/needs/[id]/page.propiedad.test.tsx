@@ -64,6 +64,7 @@ vi.mock('@/services/territorio', () => ({
   getRegiones: vi.fn(async () => [{ codigo: '16', nombre: 'Ñuble', nombreCorto: 'Ñuble', orden: 10 }]),
   getComunas: vi.fn(async () => [{ cut: '16301', nombre: 'San Carlos', region: '16' }]),
   getComunasParaCombobox: vi.fn(async () => [{ cut: '16301', nombre: 'San Carlos', region: '16' }]),
+  getSectoresDelCanal: vi.fn(async () => [{ code: 'agro', name: 'Agroindustria' }]),
 }));
 
 /*

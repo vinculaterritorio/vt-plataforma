@@ -195,6 +195,7 @@ export function NeedForm({
           onCambio={onCambio}
           modo="edicion"
           campoRechazado={campoRechazado}
+          comunaObligatoria
         />
       )}
 

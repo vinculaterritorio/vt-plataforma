@@ -37,7 +37,18 @@ export interface BinHistograma {
   cantidad: number;
 }
 
-/** Histograma equiespaciado. Si no hay datos, bins vacíos con cantidad 0. */
+function fmtNum(n: number, decimales: number): string {
+  const f = new Intl.NumberFormat("es-CL", {
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
+  });
+  return f.format(n);
+}
+
+/**
+ * Histograma equiespaciado con bordes enteros (tiempos en días).
+ * Evita etiquetas colapsadas del tipo «2–4, 4–5, 5–7».
+ */
 export function histograma(valores: readonly number[], bins = 8): BinHistograma[] {
   const limpios = valores.filter((v) => Number.isFinite(v));
   const nBins = Math.max(1, Math.min(24, Math.floor(bins)));
@@ -49,27 +60,73 @@ export function histograma(valores: readonly number[], bins = 8): BinHistograma[
       cantidad: 0,
     }));
   }
-  const min = Math.min(...limpios);
-  const max = Math.max(...limpios);
-  const ancho = max === min ? 1 : (max - min) / nBins;
+  const minRaw = Math.min(...limpios);
+  const maxRaw = Math.max(...limpios);
+  const min = Math.floor(minRaw);
+  const max = Math.ceil(maxRaw);
+  const span = Math.max(1, max - min);
+  const ancho = Math.max(1, Math.ceil(span / nBins));
+  const binsReales = Math.max(1, Math.ceil(span / ancho));
   const out: BinHistograma[] = [];
-  for (let i = 0; i < nBins; i += 1) {
+  for (let i = 0; i < binsReales; i += 1) {
     const desde = min + i * ancho;
     const hasta = min + (i + 1) * ancho;
     out.push({
       desde,
       hasta,
-      etiqueta: `${Math.round(desde)}–${Math.round(hasta)}`,
+      etiqueta: `${desde}–${hasta}`,
       cantidad: 0,
     });
   }
   for (const v of limpios) {
     let idx = Math.floor((v - min) / ancho);
-    if (idx >= nBins) idx = nBins - 1;
+    if (idx >= out.length) idx = out.length - 1;
     if (idx < 0) idx = 0;
     out[idx]!.cantidad += 1;
   }
   return out;
+}
+
+/**
+ * Tramos fijos de notas chilenas (1,0–7,0). Evita bins redondeados a «6–6».
+ */
+export function histogramaNotas(valores: readonly number[]): BinHistograma[] {
+  const tramos: [number, number, string][] = [
+    [1.0, 3.9, "1,0–3,9"],
+    [4.0, 4.9, "4,0–4,9"],
+    [5.0, 5.9, "5,0–5,9"],
+    [6.0, 7.0, "6,0–7,0"],
+  ];
+  const out: BinHistograma[] = tramos.map(([desde, hasta, etiqueta]) => ({
+    desde,
+    hasta,
+    etiqueta,
+    cantidad: 0,
+  }));
+  for (const v of valores) {
+    if (!Number.isFinite(v)) continue;
+    let elegido = out.length - 1;
+    for (let i = 0; i < out.length; i += 1) {
+      const b = out[i]!;
+      if (v >= b.desde && v <= b.hasta) {
+        elegido = i;
+        break;
+      }
+      if (v < b.desde) {
+        elegido = i === 0 ? 0 : i - 1;
+        break;
+      }
+    }
+    if (v < 1) elegido = 0;
+    if (v > 7) elegido = out.length - 1;
+    out[elegido]!.cantidad += 1;
+  }
+  return out;
+}
+
+/** Etiqueta de histograma con 1 decimal (fallback genérico). */
+export function etiquetaBinDecimal(desde: number, hasta: number): string {
+  return `${fmtNum(desde, 1)}–${fmtNum(hasta, 1)}`;
 }
 
 /**

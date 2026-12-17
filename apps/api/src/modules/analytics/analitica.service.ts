@@ -11,6 +11,7 @@ import { conLecturaDeLaRegion } from "../needs/lectura-de-la-region";
 import {
   detectarAnomalias,
   histograma,
+  histogramaNotas,
   indiceBrecha,
   mesesDeVentana,
   p50,
@@ -55,6 +56,7 @@ interface RawNeed {
 
 interface RawChallenge {
   id: string;
+  title?: string | null;
   status: string;
   need_id: string | null;
   created_at: string;
@@ -65,6 +67,21 @@ interface RawChallenge {
   region_codigo: string | null;
   comuna: string;
   dias_need_a_desafio: number | null;
+}
+
+/** Catálogo need_sector → nombre legible. Códigos desconocidos quedan tal cual. */
+const ETIQUETA_SECTOR: Record<string, string> = {
+  salud: "Salud",
+  educacion: "Educación",
+  vivienda: "Vivienda",
+  medioambiente: "Medioambiente",
+  personas_mayores: "Personas mayores",
+  juventud: "Juventud",
+};
+
+function etiquetaSector(code: string | null | undefined): string {
+  if (!code || code === "Sin sector") return "Sin sector";
+  return ETIQUETA_SECTOR[code] ?? code;
 }
 
 interface RawInvite {
@@ -260,7 +277,8 @@ function armaTablero(b: RawBundle, ventanaMeta: Fila | undefined) {
     }))
     .sort((a, b) => b.p90 - a.p90);
 
-  const totalNeeds = needs.length || 1;
+  const pctONull = (ok: number, total: number): number | null =>
+    total === 0 ? null : Math.round((ok / total) * 1000) / 10;
   const conComuna = needs.filter((n) => n.commune_cut).length;
   const conSector = needs.filter((n) => n.sector_code).length;
   const conUrgencia = needs.filter((n) => n.urgency).length;
@@ -269,36 +287,44 @@ function armaTablero(b: RawBundle, ventanaMeta: Fila | undefined) {
   const calidad = [
     {
       indicador: "Necesidades con comuna del catálogo",
-      porcentaje: Math.round((conComuna / totalNeeds) * 1000) / 10,
+      porcentaje: pctONull(conComuna, needs.length),
       incompletos: needs.length - conComuna,
+      sinRegistros: needs.length === 0,
     },
     {
       indicador: "Necesidades con sector",
-      porcentaje: Math.round((conSector / totalNeeds) * 1000) / 10,
+      porcentaje: pctONull(conSector, needs.length),
       incompletos: needs.length - conSector,
+      sinRegistros: needs.length === 0,
     },
     {
       indicador: "Necesidades con urgencia",
-      porcentaje: Math.round((conUrgencia / totalNeeds) * 1000) / 10,
+      porcentaje: pctONull(conUrgencia, needs.length),
       incompletos: needs.length - conUrgencia,
+      sinRegistros: needs.length === 0,
     },
     {
       indicador: "Desafíos vinculados a una necesidad",
-      porcentaje:
-        challenges.length === 0
-          ? 100
-          : Math.round((desafiosConNeed / challenges.length) * 1000) / 10,
+      porcentaje: pctONull(desafiosConNeed, challenges.length),
       incompletos: challenges.length - desafiosConNeed,
+      sinRegistros: challenges.length === 0,
     },
     {
       indicador: "Capacidades con taxonomía",
-      porcentaje: caps.length === 0 ? 100 : Math.round((capsConTax / caps.length) * 1000) / 10,
+      porcentaje: pctONull(capsConTax, caps.length),
       incompletos: caps.length - capsConTax,
+      sinRegistros: caps.length === 0,
     },
   ];
 
   const alertasCalidad = calidad
-    .filter((c) => c.incompletos > 0 && c.porcentaje < 80)
+    .filter(
+      (c) =>
+        !c.sinRegistros &&
+        c.porcentaje != null &&
+        c.incompletos > 0 &&
+        c.porcentaje < 80,
+    )
     .map((c) => ({
       tipo: "calidad" as const,
       mensaje: `${c.indicador}: ${c.porcentaje} % completo (${c.incompletos} registros por mejorar)`,
@@ -312,10 +338,11 @@ function armaTablero(b: RawBundle, ventanaMeta: Fila | undefined) {
     { comuna: string; sector: string; necesidades: number; desafios: number; capacidades: number }
   >();
   for (const n of needs) {
-    const key = `${n.comuna}||${n.sector_code ?? "Sin sector"}`;
+    const sector = etiquetaSector(n.sector_code);
+    const key = `${n.comuna}||${sector}`;
     const cur = heatMap.get(key) ?? {
       comuna: n.comuna,
-      sector: n.sector_code ?? "Sin sector",
+      sector,
       necesidades: 0,
       desafios: 0,
       capacidades: 0,
@@ -324,10 +351,11 @@ function armaTablero(b: RawBundle, ventanaMeta: Fila | undefined) {
     heatMap.set(key, cur);
   }
   for (const c of challenges) {
-    const key = `${c.comuna}||${c.sector_code ?? "Sin sector"}`;
+    const sector = etiquetaSector(c.sector_code);
+    const key = `${c.comuna}||${sector}`;
     const cur = heatMap.get(key) ?? {
       comuna: c.comuna,
-      sector: c.sector_code ?? "Sin sector",
+      sector,
       necesidades: 0,
       desafios: 0,
       capacidades: 0,
@@ -387,7 +415,7 @@ function armaTablero(b: RawBundle, ventanaMeta: Fila | undefined) {
     {
       id: "calidad_comuna",
       nombre: "Completitud de comuna",
-      valor: calidad[0]!.porcentaje,
+      valor: calidad[0]!.porcentaje ?? 0,
       variacionPct: null,
       unidad: "%",
     },
@@ -405,8 +433,10 @@ function armaTablero(b: RawBundle, ventanaMeta: Fila | undefined) {
         beneficiarios: c.beneficiaries,
         afinidadMatching: null,
       });
+      const titulo = (c.title ?? "").trim() || "Desafío sin título";
       return {
         desafioId: c.id,
+        titulo,
         comuna: c.comuna,
         estado: etiquetaEstadoDesafio(c.status),
         estadoCodigo: c.status,
@@ -521,7 +551,7 @@ export async function analiticaRol(tx: Tx, ctx: RequestContext, filtros: Filtros
 
     const challenges = filasDe(
       await t.query(
-        `SELECT c.id, c.status, c.need_id, c.created_at,
+        `SELECT c.id, c.title, c.status, c.need_id, c.created_at,
                 n.commune_cut, n.sector_code, n.urgency, n.estimated_beneficiaries AS beneficiaries,
                 cm.region_codigo, COALESCE(cm.nombre, 'Sin ubicar') AS comuna,
                 CASE WHEN n.id IS NULL THEN NULL
@@ -765,7 +795,7 @@ export async function analiticaPracticasDeOrg(tx: Tx, desde: unknown) {
       notas: {
         p50: p50(notas),
         p90: p90(notas),
-        histograma: histograma(notas, 6),
+        histograma: histogramaNotas(notas),
         n: notas.length,
       },
       horas: {

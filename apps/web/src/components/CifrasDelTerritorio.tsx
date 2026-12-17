@@ -122,9 +122,16 @@ export function CifrasDelTerritorio() {
       series: [
         {
           type: 'funnel',
-          left: '8%',
-          width: '84%',
-          label: { formatter: '{b}: {c}' },
+          sort: 'none',
+          left: '4%',
+          width: '72%',
+          label: {
+            show: true,
+            position: 'inside',
+            formatter: '{b}: {c}',
+            overflow: 'truncate',
+          },
+          labelLine: { show: false },
           data: e.map((x) => ({ name: x.etapa, value: x.valor })),
         },
       ],
@@ -169,19 +176,50 @@ export function CifrasDelTerritorio() {
   const calidadOpt: EChartsOption | null = useMemo(() => {
     if (estado.tipo !== 'listo') return null;
     const c = estado.datos.calidad;
+    const etiquetasCortas = c.map((x) => {
+      if (x.indicador.includes('comuna')) return 'Comuna';
+      if (x.indicador.includes('sector')) return 'Sector';
+      if (x.indicador.includes('urgencia')) return 'Urgencia';
+      if (x.indicador.includes('Desafíos')) return 'Vínculo';
+      if (x.indicador.includes('Capacidades')) return 'Taxonomía';
+      return x.indicador;
+    });
     return {
-      tooltip: { trigger: 'axis' },
-      grid: { left: 48, right: 16, top: 24, bottom: 80 },
-      xAxis: { type: 'category', data: c.map((x) => x.indicador), axisLabel: { rotate: 25, interval: 0 } },
-      yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value} %' } },
+      tooltip: {
+        trigger: 'axis',
+        formatter: (params: unknown) => {
+          const arr = params as { dataIndex?: number; value?: number | null }[];
+          const i = arr[0]?.dataIndex ?? 0;
+          const fila = c[i];
+          if (!fila) return '';
+          if (fila.sinRegistros || fila.porcentaje == null) {
+            return `${fila.indicador}<br/>Sin registros`;
+          }
+          return `${fila.indicador}<br/>${fila.porcentaje} %`;
+        },
+      },
+      grid: { left: 72, right: 16, top: 24, bottom: 24, containLabel: true },
+      // Barras horizontales: en 390 px las etiquetas del eje no se pisan.
+      yAxis: {
+        type: 'category',
+        data: etiquetasCortas,
+        axisLabel: { interval: 0, width: 88, overflow: 'truncate' },
+      },
+      xAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value} %' } },
       series: [
         {
           type: 'bar',
           data: c.map((x) => ({
-            value: x.porcentaje,
+            value: x.sinRegistros || x.porcentaje == null ? 0 : x.porcentaje,
             itemStyle: {
               color:
-                x.porcentaje >= 90 ? '#0f766e' : x.porcentaje >= 70 ? '#b45309' : '#b91c1c',
+                x.sinRegistros || x.porcentaje == null
+                  ? '#94a3b8'
+                  : x.porcentaje >= 90
+                    ? '#0f766e'
+                    : x.porcentaje >= 70
+                      ? '#b45309'
+                      : '#b91c1c',
             },
           })),
         },
@@ -415,6 +453,7 @@ export function CifrasDelTerritorio() {
             <caption>Puntaje explicable por urgencia, antigüedad, beneficiarios y afinidad</caption>
             <thead>
               <tr>
+                <th scope="col">Desafío</th>
                 <th scope="col">Comuna</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Puntaje</th>
@@ -423,6 +462,9 @@ export function CifrasDelTerritorio() {
             <tbody>
               {datos.priorizacion.slice(0, 10).map((p) => (
                 <tr key={p.desafioId}>
+                  <td>
+                    <Link href={`/challenges/${p.desafioId}`}>{p.titulo ?? 'Desafío'}</Link>
+                  </td>
                   <td>{p.comuna}</td>
                   <td>{p.estado}</td>
                   <td className={styles.cifra}>{RECUENTO.format(p.puntaje)}</td>

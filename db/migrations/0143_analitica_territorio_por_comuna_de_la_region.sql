@@ -251,7 +251,7 @@ BEGIN
       ), '[]'::jsonb),
       'challenges', COALESCE((
         SELECT jsonb_agg(jsonb_build_object(
-          'id', c.id, 'status', c.status, 'need_id', c.need_id,
+          'id', c.id, 'title', c.title, 'status', c.status, 'need_id', c.need_id,
           'created_at', c.created_at,
           'commune_cut', n.commune_cut, 'sector_code', n.sector_code,
           'urgency', n.urgency, 'beneficiaries', n.estimated_beneficiaries,

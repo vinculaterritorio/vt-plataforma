@@ -16,6 +16,16 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import OrganizationsDirectoryPage from './page';
 import { listarDirectorio } from '@/services/organizations';
 
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => ({
+    session: {
+      activeContext: { organizationId: 'org-1', organizationName: 'Universidad' },
+      platformAdmin: false,
+    },
+    loading: false,
+  }),
+}));
+
 vi.mock('@/services/organizations', () => ({
   listarDirectorio: vi.fn(),
 }));

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   detectarAnomalias,
   histograma,
+  histogramaNotas,
   indiceBrecha,
   mesesDeVentana,
   p50,
@@ -49,9 +50,21 @@ describe("histograma", () => {
     expect(h.every((b) => b.cantidad === 0)).toBe(true);
   });
 
-  it("reparte valores", () => {
+  it("reparte valores en tramos enteros uniformes", () => {
     const h = histograma([1, 2, 3, 4, 5, 6, 7, 8], 4);
     expect(h.reduce((a, b) => a + b.cantidad, 0)).toBe(8);
+    // Bordes enteros: no colapsan a «6–6»
+    expect(h.every((b) => Number.isInteger(b.desde) && Number.isInteger(b.hasta))).toBe(true);
+    expect(h.every((b) => b.hasta > b.desde)).toBe(true);
+  });
+});
+
+describe("histogramaNotas", () => {
+  it("usa tramos chilenos fijos", () => {
+    const h = histogramaNotas([3.5, 4.2, 5.5, 6.1, 6.8, 7]);
+    expect(h.map((b) => b.etiqueta)).toEqual(["1,0–3,9", "4,0–4,9", "5,0–5,9", "6,0–7,0"]);
+    expect(h.reduce((a, b) => a + b.cantidad, 0)).toBe(6);
+    expect(h[3]!.cantidad).toBe(3);
   });
 });
 

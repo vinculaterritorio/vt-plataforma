@@ -47,7 +47,6 @@ const ESPERADO: Record<string, 2 | 3> = {
   'app/(protected)/canal-territorial/candidatas/page.tsx': 2, // PageHeader
   'app/(protected)/canal-territorial/validacion/page.tsx': 3, // <h2>Pendientes de decidir</h2>
   'app/(protected)/funding/page.tsx': 2, // PageHeader
-  'app/(protected)/indicators/page.tsx': 2, // PageHeader
   'app/(protected)/memberships/page.tsx': 2, // PageHeader
   'app/(protected)/mi-trabajo/page.tsx': 2, // PageHeader
   'app/(protected)/organizations/page.tsx': 2, // PageHeader

@@ -55,9 +55,16 @@ export function TableroDePracticas() {
       series: [
         {
           type: 'funnel',
-          left: '8%',
-          width: '84%',
-          label: { formatter: '{b}: {c}' },
+          sort: 'none',
+          left: '4%',
+          width: '72%',
+          label: {
+            show: true,
+            position: 'inside',
+            formatter: '{b}: {c}',
+            overflow: 'truncate',
+          },
+          labelLine: { show: false },
           data: datos.embudo.map((e) => ({ name: e.etapa, value: e.valor })),
         },
       ],

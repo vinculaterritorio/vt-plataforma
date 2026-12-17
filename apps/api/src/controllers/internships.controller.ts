@@ -19,6 +19,7 @@ import {
   Res,
   Query,
   Injectable,
+  UseGuards,
   type CanActivate,
 } from "@nestjs/common";
 import { DomainError, ErrorCodes } from "@vt/contracts";

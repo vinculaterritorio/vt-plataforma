@@ -71,7 +71,16 @@ export function TableroDeRol() {
       series: [
         {
           type: 'funnel',
-          label: { formatter: '{b}: {c}' },
+          sort: 'none',
+          left: '4%',
+          width: '72%',
+          label: {
+            show: true,
+            position: 'inside',
+            formatter: '{b}: {c}',
+            overflow: 'truncate',
+          },
+          labelLine: { show: false },
           data: embudo.map((e) => ({ name: e.etapa, value: e.valor })),
         },
       ],
@@ -87,6 +96,7 @@ export function TableroDeRol() {
         {
           type: 'pie',
           radius: ['35%', '65%'],
+          label: { formatter: '{b}: {c}' },
           data: p.map((x) => ({ name: x.etapa, value: x.valor })),
         },
       ],
@@ -129,7 +139,10 @@ export function TableroDeRol() {
         {datos.kpis.slice(0, 4).map((k) => (
           <li key={k.id} className={styles.kpi}>
             <h3>{k.nombre}</h3>
-            <p className={styles.kpiValor}>{RECUENTO.format(k.valor)}</p>
+            <p className={styles.kpiValor}>
+              {RECUENTO.format(k.valor)}
+              {k.unidad === '%' ? ' %' : ''}
+            </p>
           </li>
         ))}
       </ul>
@@ -199,8 +212,13 @@ export function TableroDeRol() {
           <ul className={styles.alertas}>
             {datos.calidad.map((c) => (
               <li key={c.indicador}>
-                {c.indicador}: {RECUENTO.format(c.porcentaje)} %
-                {c.incompletos > 0 ? ` (${c.incompletos} incompletos)` : ''}
+                {c.indicador}:{' '}
+                {c.sinRegistros || c.porcentaje == null
+                  ? 'Sin registros'
+                  : `${RECUENTO.format(c.porcentaje)} %`}
+                {!c.sinRegistros && c.incompletos > 0
+                  ? ` (${c.incompletos} incompletos)`
+                  : ''}
               </li>
             ))}
           </ul>
