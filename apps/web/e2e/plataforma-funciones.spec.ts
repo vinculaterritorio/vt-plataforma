@@ -3,30 +3,105 @@
  * canal territorial, procesos, cifras del territorio, admin prácticas e
  * indicadores. Por rol; no sólo montaje.
  */
-import { test, expect } from "@playwright/test";
+import { test, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { entrarComo, SEMILLA } from "./sesion";
-import { sentarEnPlataforma, soltarDePlataforma } from "./oraculo";
+import { sentarEnPlataforma, soltarDePlataforma, consultar, valor, lit } from "./oraculo";
+import { URL_WEB } from "./entorno";
 
 const ART = "/opt/cursor/artifacts";
 const CARLA = SEMILLA.carla.identityId;
 const TERRITORIAL = "00000000-0000-4000-8000-000000000006";
+const CUT_CHILLAN = "16101";
+const SECTOR = "salud";
+const CORREO = "canal.e2e@example.com";
+const CABECERA_CSV =
+  "communeCut;sectorCode;title;description;contactEmail;consent;beneficiaryKind;urgency";
+const MARCA = `e2e-fn-${Date.now().toString(36)}`;
 
 let puestoSentadoAqui = false;
+const indicadoresSembrados: string[] = [];
 
 test.beforeAll(() => {
   puestoSentadoAqui = sentarEnPlataforma(CARLA);
 });
 
 test.afterAll(() => {
+  if (indicadoresSembrados.length) {
+    for (const code of indicadoresSembrados) {
+      consultar(`DELETE FROM indicator_definition WHERE code = ${lit(code)}`);
+    }
+  }
   if (puestoSentadoAqui) soltarDePlataforma(CARLA);
 });
 
-async function captura(page: import("@playwright/test").Page, nombre: string) {
+async function captura(page: Page, nombre: string) {
   await page.screenshot({
     path: path.join(ART, `m07-fn-${nombre}.png`),
     fullPage: false,
   });
+}
+
+function sidDe(context: BrowserContext): Promise<string> {
+  return context.cookies().then((cs) => {
+    const sid = cs.find((c) => c.name === "vt_sid")?.value;
+    if (!sid) throw new Error("sin cookie vt_sid");
+    return sid;
+  });
+}
+
+async function apiPost(
+  request: APIRequestContext,
+  sid: string,
+  ruta: string,
+  cuerpo: unknown,
+  extras: Record<string, string> = {},
+) {
+  return request.post(`${URL_WEB}/api/v1${ruta}`, {
+    headers: {
+      cookie: `vt_sid=${sid}`,
+      "content-type": "application/json",
+      ...extras,
+    },
+    data: cuerpo,
+  });
+}
+
+/** Carla territorial deja un borrador del canal por el API. */
+async function sembrarBorrador(
+  context: BrowserContext,
+  titulo: string,
+): Promise<string> {
+  const sid = await sidDe(context);
+  const res = await apiPost(context.request, sid, "/needs", {
+    title: titulo,
+    description: `Texto del borrador «${titulo}».`,
+    communeCut: CUT_CHILLAN,
+    sectorCode: SECTOR,
+    contactEmail: CORREO,
+    beneficiaryKind: "personas",
+    urgency: "media",
+    consent: true,
+  }, { "Idempotency-Key": randomUUID() });
+  expect(res.status(), await res.text()).toBe(201);
+  const { id } = (await res.json()) as { id: string };
+  return id;
+}
+
+function estadoEnBase(id: string): string {
+  return valor(`SELECT status FROM need WHERE id = ${lit(id)}`);
+}
+
+/** Escucha 4xx/5xx de /api/v1 durante la navegación. */
+function escucharFallosDeRed(page: Page): string[] {
+  const fallos: string[] = [];
+  page.on("response", (r) => {
+    if (r.url().includes("/api/v1") && r.status() >= 400) {
+      fallos.push(`${r.status()} ${r.url()}`);
+    }
+  });
+  return fallos;
 }
 
 test.describe("funciones · canal territorial", () => {
@@ -41,13 +116,16 @@ test.describe("funciones · canal territorial", () => {
     await page.goto("/canal-territorial/nueva", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
 
-    const marca = `e2e-canal-${Date.now().toString(36)}`;
+    const marca = `${MARCA}-nueva`;
     await page.getByLabel("Título", { exact: true }).fill(marca);
 
-    // Comuna es obligatoria para enviar (aunque el rótulo diga opcional).
-    await page.getByRole("combobox", { name: /Región/ }).fill("Ñuble");
+    // Comuna es obligatoria: el rótulo ya no dice «(opcional)».
+    await expect(page.getByRole("combobox", { name: /^Comuna$/ })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: /Comuna \(opcional\)/ })).toHaveCount(0);
+
+    await page.getByRole("combobox", { name: /^Región$/ }).fill("Ñuble");
     await page.getByRole("option", { name: "Ñuble", exact: true }).click();
-    await page.getByRole("combobox", { name: /Comuna/ }).fill("Chillán");
+    await page.getByRole("combobox", { name: /^Comuna$/ }).fill("Chillán");
     await page.getByRole("option", { name: "Chillán", exact: true }).click();
 
     await page.getByRole("combobox", { name: "Sector" }).click();
@@ -60,22 +138,41 @@ test.describe("funciones · canal territorial", () => {
     await page.getByLabel("El problema, con tus palabras").fill(
       "Necesidad de prueba del canal territorial para e2e.",
     );
-    await page.getByLabel("Correo de tu organización").fill("canal.e2e@example.com");
+    await page.getByLabel("Correo de tu organización").fill(CORREO);
     await page.getByRole("checkbox", { name: /Declaro que esta información/i }).check();
 
     const enviar = page.getByRole("button", { name: "Enviar borrador" });
     await expect(enviar).toBeEnabled({ timeout: 10_000 });
     await enviar.click();
-    await expect(
-      page.getByText(new RegExp(marca, "i")).or(page.getByRole("status")).first(),
-    ).toBeVisible({ timeout: 20_000 });
+    // Tras el envío real se navega a la ficha de la necesidad creada.
+    await page.waitForURL(/\/needs\/[0-9a-f-]{36}/, { timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(marca, {
+      timeout: 15_000,
+    });
     await captura(page, "canal-nueva-escritorio");
   });
 
-  test("María (validadora UnACh) abre validación y puede archivar o ver la cola", async ({
+  test("María admite y archiva borradores sembrados y queda el estado guardado", async ({
     page,
     context,
   }) => {
+    test.setTimeout(90_000);
+
+    // Siembra con Carla territorial.
+    await entrarComo(context, {
+      identityId: SEMILLA.carla.identityId,
+      organizationId: TERRITORIAL,
+      role: "gestor_regional",
+      nombre: "carlaTerritorial",
+    });
+    const tituloAdmitir = `${MARCA}-admitir`;
+    const tituloArchivar = `${MARCA}-archivar`;
+    const idAdmitir = await sembrarBorrador(context, tituloAdmitir);
+    const idArchivar = await sembrarBorrador(context, tituloArchivar);
+    expect(estadoEnBase(idAdmitir)).toBe("draft");
+    expect(estadoEnBase(idArchivar)).toBe("draft");
+
+    // Valida como María (mandato UnACh).
     await entrarComo(context, "maria");
     await page.goto("/canal-territorial/validacion", { waitUntil: "networkidle" });
     await expect(
@@ -86,68 +183,131 @@ test.describe("funciones · canal territorial", () => {
     await captura(page, "canal-validacion-390");
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    const pendientes = page.getByRole("button", { name: /pendientes/i });
-    if (await pendientes.count()) await pendientes.click();
+    // —— Admitir ——
+    const filaAdmitir = page.getByRole("row", { name: new RegExp(tituloAdmitir, "i") });
+    await expect(filaAdmitir).toBeVisible({ timeout: 15_000 });
+    // La fila no es clicable: abre el título o el botón de la última celda.
+    await filaAdmitir.getByRole("button").first().click();
+    await expect(page.getByRole("button", { name: /^Admitir$/ })).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.getByRole("button", { name: /^Admitir$/ }).click();
+    await expect(page.getByText(/Borrador admitido/i)).toBeVisible({ timeout: 15_000 });
+    expect(estadoEnBase(idAdmitir)).toBe("structured");
 
-    const algunaFila = page.locator("table tbody tr, [class*='fila']").first();
-    if (await algunaFila.count()) {
-      await algunaFila.click();
-      const archivar = page.getByRole("button", { name: /^Archivar$/i });
-      if (await archivar.count()) {
-        await archivar.click();
-        const confirmar = page.getByRole("button", { name: /^Archivar$/i }).last();
-        if (await confirmar.count()) await confirmar.click();
-      }
-    }
-    await expect(page.locator("main")).not.toContainText(/TypeError|Internal Server/i);
+    // —— Archivar ——
+    const filaArchivar = page.getByRole("row", { name: new RegExp(tituloArchivar, "i") });
+    await expect(filaArchivar).toBeVisible({ timeout: 15_000 });
+    await filaArchivar.getByRole("button").first().click();
+    await page.getByRole("button", { name: /^Archivar$/ }).click();
+    const dialogo = page.locator("dialog").filter({ hasText: /Archivar este borrador/i });
+    await expect(dialogo).toBeVisible({ timeout: 10_000 });
+    await dialogo.getByRole("button", { name: /^Archivar$/ }).click();
+    await expect(page.getByText(/Borrador archivado/i)).toBeVisible({ timeout: 15_000 });
+    expect(estadoEnBase(idArchivar)).toBe("archived");
   });
 
-  test("María abre candidatas a fusionar y ve actos o vacío", async ({ page, context }) => {
+  test("María fusiona una candidata sembrada", async ({ page, context }) => {
+    test.setTimeout(90_000);
+
+    await entrarComo(context, {
+      identityId: SEMILLA.carla.identityId,
+      organizationId: TERRITORIAL,
+      role: "gestor_regional",
+      nombre: "carlaTerritorial",
+    });
+    const tituloBase = `${MARCA}-fusion-base`;
+    await sembrarBorrador(context, tituloBase);
+
     await entrarComo(context, "maria");
+    const sid = await sidDe(context);
+    const tituloRepetida = `${MARCA}-fusion-rep`;
+    const csv = [
+      CABECERA_CSV,
+      `${CUT_CHILLAN};${SECTOR};${tituloRepetida};Misma comuna y sector que el borrador;${CORREO};true;personas;media`,
+    ].join("\n");
+    const carga = await apiPost(context.request, sid, "/canal-territorial/imports?aplicar=1", {
+      csv,
+    });
+    expect(carga.status(), await carga.text()).toBe(200);
+
     await page.goto("/canal-territorial/candidatas", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
-    const fusionar = page.getByRole("button", { name: /fusionar/i });
-    const vacio = page.getByText(/no hay|ninguna candidat/i);
-    await expect(fusionar.or(vacio).first()).toBeVisible({ timeout: 15_000 });
+
+    const fila = page.locator("li, article, [class*='fila']").filter({
+      hasText: tituloRepetida,
+    });
+    await expect(fila.first()).toBeVisible({ timeout: 15_000 });
+    await fila.first().getByRole("button", { name: /Es la misma: fusionar/i }).click();
+    await expect(page.getByText(/vinculada al borrador/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(tituloRepetida)).toHaveCount(0);
     await captura(page, "canal-candidatas-escritorio");
   });
 });
 
 test.describe("funciones · procesos y cifras (GORE)", () => {
-  test("gobierno regional abre Procesos con datos o vacío honesto", async ({
-    page,
-    context,
-  }) => {
+  test("gobierno regional abre Procesos sin 4xx/5xx de API", async ({ page, context }) => {
     await entrarComo(context, "gore");
+    const fallos = escucharFallosDeRed(page);
     await page.goto("/procesos", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1, name: /procesos/i })).toBeVisible({
       timeout: 20_000,
     });
-    await expect(page.locator("main")).not.toContainText(/403|TypeError/i);
+    expect(fallos, fallos.join(" | ")).toEqual([]);
     await captura(page, "procesos-gore-escritorio");
   });
 
-  test("gobierno regional abre Cifras del territorio", async ({ page, context }) => {
+  test("gobierno regional abre Cifras del territorio sin 4xx/5xx de API", async ({
+    page,
+    context,
+  }) => {
     await entrarComo(context, "gore");
+    const fallos = escucharFallosDeRed(page);
     await page.goto("/territorio/cifras", { waitUntil: "networkidle" });
     await expect(
       page.getByRole("heading", { level: 1, name: /cifras|territorio/i }),
     ).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator("main")).not.toContainText(/403|VT_AUTH_FORBIDDEN/i);
+    expect(fallos, fallos.join(" | ")).toEqual([]);
     await captura(page, "cifras-gore-escritorio");
     await page.setViewportSize({ width: 390, height: 844 });
     await captura(page, "cifras-gore-390");
   });
 
-  test("universidad en cifras ve denegación sin ensuciar by-region de /red", async ({
+  test("universidad en cifras/procesos no pide regional-observation (consola limpia de 403)", async ({
     page,
     context,
   }) => {
     await entrarComo(context, "maria");
+    const fallos: string[] = [];
+    page.on("response", (r) => {
+      if (
+        r.url().includes("/regional-observation/") &&
+        r.status() >= 400
+      ) {
+        fallos.push(`${r.status()} ${r.url()}`);
+      }
+    });
     await page.goto("/territorio/cifras", { waitUntil: "networkidle" });
-    const denegado = page.getByText(/no observa|sin permiso|no puede|403|gobierno regional/i);
-    const h1 = page.getByRole("heading", { level: 1 });
-    await expect(denegado.or(h1).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
+    await page.goto("/procesos", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
+    expect(fallos, fallos.join(" | ")).toEqual([]);
+  });
+});
+
+test.describe("funciones · financiamiento (captura)", () => {
+  test("lista con fecha comprobada sin partir", async ({ page, context }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/funding", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Financiamiento" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/comprobadas el \d{2}-\d{2}-\d{4}/).first()).toBeVisible({
+      timeout: 10_000,
+    });
+    await captura(page, "funding-escritorio");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await captura(page, "funding-390");
   });
 });
 
@@ -162,8 +322,13 @@ test.describe("funciones · admin con platform_admin", () => {
       page.getByRole("heading", { level: 1, name: /pr[aá]cticas|pol[ií]ticas/i }),
     ).toBeVisible({ timeout: 20_000 });
 
-    await expect(page.getByRole("list", { name: "Políticas M07" })).toBeVisible();
-    const caja = page.getByRole("checkbox", { name: "Universidad postula (canal B)" });
+    await expect(page.getByRole("list", { name: "Políticas de prácticas" })).toBeVisible();
+    // Sin jerga de canales A/B/C ni «assignment».
+    await expect(page.locator("main")).not.toContainText(/canal [ABC]|assignment|El API/i);
+
+    const caja = page.getByRole("checkbox", {
+      name: "La universidad postula en nombre del estudiante",
+    });
     await expect(caja).toBeVisible();
     const antes = await caja.isChecked();
     const patch = page.waitForResponse(
@@ -187,26 +352,43 @@ test.describe("funciones · admin con platform_admin", () => {
     await captura(page, "admin-practicas-390");
   });
 
-  test("Carla opera /admin/indicadores (lista y diálogo de firma)", async ({
-    page,
-    context,
-  }) => {
+  test("Carla firma un indicador sembrado y queda firmado", async ({ page, context }) => {
+    test.setTimeout(60_000);
+    const code = `ZQ-E2E-${Date.now().toString(36).toUpperCase()}`;
+    const nombre = `Fórmula e2e ${code}`;
+    indicadoresSembrados.push(code);
+    consultar(
+      `INSERT INTO indicator_definition
+         (code, name, formula_numerator, formula_denominator, exclusions, window_label,
+          freshness_hours, unit, scope_level, source_ref)
+       VALUES (${lit(code)}, ${lit(nombre)}, 'nº de cosas', 'nº de casos',
+               'exclusiones de prueba', 'Mes', 24, 'tasa', 'organizacion',
+               'fuente e2e plataforma-funciones')`,
+    );
+
     await entrarComo(context, "carla");
     await page.goto("/admin/indicadores", { waitUntil: "networkidle" });
     await expect(
       page.getByRole("heading", { level: 1, name: /indicador/i }),
     ).toBeVisible({ timeout: 20_000 });
 
-    await expect(page.locator("main")).toContainText(/definiciones|propuestas|firmar/i);
+    // Sin códigos M-0x a la vista en la lista.
+    await expect(page.locator("main")).not.toContainText(/\bM-0\d\b/);
 
-    const firmar = page.getByRole("button", { name: /Firmar la fórmula de/ }).first();
-    await expect(firmar).toBeVisible({ timeout: 15_000 });
-    await firmar.click();
+    const tarjeta = page.getByTestId(`firma-${code}`);
+    await expect(tarjeta).toBeVisible({ timeout: 15_000 });
+    await tarjeta.getByRole("button", { name: /Firmar la fórmula/ }).click();
     const dialogo = page.locator("dialog").filter({ hasText: /Firmar la fórmula/ });
     await expect(dialogo).toBeVisible({ timeout: 10_000 });
-    await expect(dialogo.getByRole("button", { name: "Sí, firmar la fórmula" })).toBeVisible();
-    await dialogo.getByRole("button", { name: "Cancelar" }).click();
-    await expect(dialogo).toBeHidden({ timeout: 10_000 });
+    await expect(dialogo).not.toContainText(/\bM-0\d\b/);
+    await dialogo.getByRole("button", { name: "Sí, firmar la fórmula" }).click();
+    await expect(page.getByRole("status")).toContainText(new RegExp(`Firmada:.*${nombre}`), {
+      timeout: 15_000,
+    });
+    await expect(tarjeta).toContainText(/Firmada/i);
+    expect(valor(`SELECT status FROM indicator_definition WHERE code = ${lit(code)}`)).toBe(
+      "firmada",
+    );
 
     await captura(page, "admin-indicadores-escritorio");
     await page.setViewportSize({ width: 390, height: 844 });

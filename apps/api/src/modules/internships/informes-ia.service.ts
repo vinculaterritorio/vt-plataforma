@@ -49,7 +49,7 @@ export type IdentidadesParaAnon = {
  */
 export const sinIdentidades = (
   texto: string,
-  identidades: IdentidadesParaAnon | string[] = {},
+  identidades: IdentidadesParaAnon | string[] = { persona: "", organizacion: "" },
   /** Contador/mapa compartido entre varios seguimientos del mismo borrador. */
   estado?: { siguientePersona: number; terceros: Record<string, string> },
 ): { texto: string; terceros: Record<string, string> } => {

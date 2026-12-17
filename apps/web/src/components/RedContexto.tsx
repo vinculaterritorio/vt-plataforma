@@ -51,24 +51,10 @@ import { CoropletaRegiones } from './CoropletaRegiones';
 import { crearCanon } from '@/lib/regionesChile';
 import { getRegiones, type RegionDelCatalogo } from '@/services/territorio';
 import { useSession } from '@/contexts/SessionContext';
+import { puedePedirObservacionRegional } from '@/services/permiso-regional';
 import styles from './RedContexto.module.css';
 import { Cargando } from './Cargando';
 import { ResumenCifras } from './ResumenCifras';
-
-/**
- * ¿Puede esta sesión siquiera pedir `regional.analytics.view`?
- * El guard del API sólo admite organismo del Estado o administración de
- * plataforma (#332). Pedir by-region sin eso es un 403 esperado que ensucia
- * la consola; aquí no se llama.
- */
-function puedePedirTerritorio(session: {
-  platformAdmin?: boolean;
-  activeContext?: { organizationKind?: string | null } | null;
-} | null): boolean {
-  if (!session) return false;
-  if (session.platformAdmin === true) return true;
-  return session.activeContext?.organizationKind === 'estado';
-}
 
 /** Una tarjeta del pie: etiqueta, dato y una línea que lo explica. */
 function Lectura({
@@ -116,7 +102,7 @@ export function RedContexto() {
   // cualquiera de los dos. Vive aquí porque ninguno es dueño del otro.
   const [regionActiva, setRegionActiva] = useState<string | null>(null);
 
-  const pideTerritorio = puedePedirTerritorio(session);
+  const pideTerritorio = puedePedirObservacionRegional(session);
 
   useEffect(() => {
     let vivo = true;

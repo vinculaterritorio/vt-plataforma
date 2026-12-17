@@ -59,16 +59,24 @@
   width: 100%;
 }
 
+/* Título necesita más ancho: con 6 columnas fijas se partía palabra a palabra. */
+.cola :global(th:first-child),
+.cola :global(td:first-child) {
+  width: 38%;
+  min-width: 12rem;
+}
+
 .cola :global(td),
 .cola :global(th) {
   overflow-wrap: break-word;
   word-break: normal;
-  hyphens: auto;
+  hyphens: manual;
 }
 
 .filaTitulo {
   overflow-wrap: break-word;
   word-break: normal;
+  hyphens: manual;
 }
 
 .seccionTitulo {

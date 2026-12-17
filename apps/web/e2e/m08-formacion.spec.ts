@@ -374,9 +374,8 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
     // vacía con ese rol y la comprobación pasaría o fallaría por otra cosa.)
     await expect(fila.locator(`#brecha-${idOferta}`)).toHaveValue("");
 
-    // --- RF-004: la caja de búsqueda manda q -------------------------------
+    // --- RF-004: búsqueda en vivo manda q (sin botón Buscar) ---------------
     await page.locator("#offer-buscar").fill(titulo);
-    await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(page.locator('li[data-testid^="offer-"]')).toHaveCount(1);
     await expect(
       page.locator('li[data-testid^="offer-"]').filter({ hasText: titulo }),
@@ -384,7 +383,6 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
 
     // Y vaciarla devuelve la lista entera: sin esto, el filtro se queda pegado.
     await page.locator("#offer-buscar").fill("");
-    await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(page.locator('li[data-testid^="offer-"]').first()).toBeVisible();
   });
 });

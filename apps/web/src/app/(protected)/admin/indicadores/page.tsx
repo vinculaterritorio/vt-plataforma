@@ -141,6 +141,7 @@ export default function FirmaDeIndicadoresPage() {
     <CatalogoParaFirmar
       firmante={session.displayName}
       organizacionId={org.organizationId}
+      organizacionNombre={org.organizationName}
     />
   );
 }
@@ -148,9 +149,11 @@ export default function FirmaDeIndicadoresPage() {
 function CatalogoParaFirmar({
   firmante,
   organizacionId,
+  organizacionNombre,
 }: {
   firmante: string;
   organizacionId: string;
+  organizacionNombre?: string;
 }) {
   const [defs, setDefs] = useState<IndicatorDefinition[] | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -222,7 +225,7 @@ function CatalogoParaFirmar({
 
   if (cargando && !defs) {
     return (
-      <Marco>
+      <Marco organizacion={organizacionNombre}>
         <Cargando>Cargando el catálogo de indicadores…</Cargando>
       </Marco>
     );
@@ -230,7 +233,7 @@ function CatalogoParaFirmar({
 
   if (fallo && !defs) {
     return (
-      <Marco>
+      <Marco organizacion={organizacionNombre}>
         <FalloDeCarga
           que="No se pudo cargar el catálogo de indicadores."
           detalle={fallo.detalle}
@@ -247,7 +250,7 @@ function CatalogoParaFirmar({
   const retiradas = lista.filter((d) => d.status === 'retirada').length;
 
   return (
-    <Marco>
+    <Marco organizacion={organizacionNombre}>
       <div ref={avisoRef} tabIndex={-1} className={propio.aviso}>
         {aviso && (
           <Alert
@@ -322,10 +325,17 @@ function CatalogoParaFirmar({
 }
 
 /** Cabecera común: qué es esta pantalla, quién ve el resultado. */
-function Marco({ children }: { children: ReactNode }) {
+function Marco({
+  organizacion,
+  children,
+}: {
+  organizacion?: string;
+  children: ReactNode;
+}) {
   return (
     <div className={styles.page}>
       <PageHeader
+        organizacion={organizacion}
         titulo={TITULO}
         bajada="Firmar fija la fórmula de un indicador para todo el ecosistema: sólo quien administra la plataforma lo hace, y la firma lleva su identidad, no la de una organización. Quién lo ve: el estado «firmada» y su fecha aparecen en el catálogo de indicadores de todas las organizaciones; el nombre de quien firmó no se muestra ahí."
       />
@@ -350,7 +360,7 @@ function Tarjeta({
   return (
     <li className={propio.tarjeta} data-testid={`firma-${def.code}`}>
       <div className={propio.cabecera}>
-        <span className={propio.codigo}>{def.code}</span>
+        {/* El código técnico (M-01…) no se muestra: es jerga interna. data-testid lo conserva para las pruebas. */}
         {def.status === 'propuesta' && <Badge status="warning">Propuesta, sin firmar</Badge>}
         {def.status === 'firmada' && (
           <Badge status="converted">

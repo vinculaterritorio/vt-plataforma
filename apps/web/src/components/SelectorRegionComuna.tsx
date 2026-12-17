@@ -42,6 +42,12 @@ export interface SelectorRegionComunaProps {
    * necesidad); `alta` arranca vacío (el canal siempre registra algo nuevo).
    */
   modo: 'alta' | 'edicion';
+  /**
+   * Si es true, los rótulos no dicen «(opcional)» y el formulario que lo usa
+   * exige comuna (canal territorial). Si es false/omitido, región y comuna
+   * quedan opcionales —necesidades de plataforma, ficha de organización—.
+   */
+  comunaObligatoria?: boolean;
   /** Campo que el servidor rechazó (`error.details[0].field`), si lo hubo (#219). */
   campoRechazado?: string | null;
 }
@@ -59,6 +65,7 @@ export function SelectorRegionComuna({
   value,
   onCambio,
   modo,
+  comunaObligatoria = false,
   campoRechazado = null,
 }: SelectorRegionComunaProps) {
   const [regiones, setRegiones] = useState<Opcion[]>([]);
@@ -228,7 +235,7 @@ export function SelectorRegionComuna({
       <div className={styles.campo}>
         <Combobox
           id={`${id}-region`}
-          label="Región (opcional)"
+          label={comunaObligatoria ? 'Región' : 'Región (opcional)'}
           placeholder="Selecciona una región"
           value={region}
           onValueChange={alCambiarRegion}
@@ -238,14 +245,16 @@ export function SelectorRegionComuna({
         />
         <p id={`${id}-region-ayuda`} className={styles.ayuda}>
           {sinCatalogo
-            ? 'No se pudo cargar el listado de regiones. Puedes guardar igual y elegir el territorio más tarde.'
+            ? comunaObligatoria
+              ? 'No se pudo cargar el listado de regiones. Reinténtalo antes de enviar.'
+              : 'No se pudo cargar el listado de regiones. Puedes guardar igual y elegir el territorio más tarde.'
             : 'Elige la región para poder elegir la comuna.'}
         </p>
       </div>
       <div className={styles.campo}>
         <Combobox
           id={`${id}-commune`}
-          label="Comuna (opcional)"
+          label={comunaObligatoria ? 'Comuna' : 'Comuna (opcional)'}
           placeholder={region ? 'Selecciona una comuna' : 'Elige antes la región'}
           value={elegida?.cut ?? ''}
           onValueChange={alCambiarComuna}

@@ -37,6 +37,8 @@ import {
 } from '@/services/procesos';
 import { challengeStatusLabel } from '@/services/labels';
 import { diaDeInstante } from '@/lib/fechaLegible';
+import { useSession } from '@/contexts/SessionContext';
+import { puedePedirObservacionRegional } from '@/services/permiso-regional';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import { Badge } from './Badge';
@@ -193,17 +195,32 @@ function FilaDeProceso({ proceso }: { proceso: RegionalObservedProcess }) {
 }
 
 export function ProcesosObservadosList() {
+  const { session } = useSession();
   const [estado, setEstado] = useState<EstadoDeLaLista>({ tipo: 'cargando' });
+  const pide = puedePedirObservacionRegional(session);
 
   const leer = useCallback(async () => {
     setEstado({ tipo: 'cargando' });
+    /*
+     * Sin candidato a regional.analytics.view no se llama: un 403 esperado
+     * no debe aparecer en la consola (#332, mismo patrón que RedContexto).
+     * `pide` es booleano estable: no depender del objeto `session` entero
+     * (cada render del mock de prueba devolvería otra referencia y entraría
+     * en bucle de setState).
+     */
+    if (!pide) {
+      setEstado({
+        tipo: 'no_observa',
+        mensaje:
+          'Esta vista es del gobierno regional que observa su región. Si tu organización debería tenerla, pídeselo a la administración de la plataforma.',
+      });
+      return;
+    }
     try {
       const procesos = await listarProcesosObservados();
       setEstado(procesos.length === 0 ? { tipo: 'vacia' } : { tipo: 'lista', procesos });
     } catch (err) {
-      // 403: no es un fallo — es que esta organización no observa ninguna
-      // región (o no es un organismo del Estado con el rol de su tipo). La
-      // frase la redacta el servidor y ya dice a quién pedírselo.
+      // 403 residual: organismo estado sin relación de observación vigente.
       if ((err as { status?: number } | null)?.status === 403) {
         setEstado({
           tipo: 'no_observa',
@@ -213,7 +230,7 @@ export function ProcesosObservadosList() {
         setEstado({ tipo: 'fallo', detalle: detalleDelFallo(err) });
       }
     }
-  }, []);
+  }, [pide]);
 
   useEffect(() => {
     void leer();

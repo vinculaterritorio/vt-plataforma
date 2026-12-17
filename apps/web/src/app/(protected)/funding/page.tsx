@@ -360,7 +360,8 @@ export default function FundingPage() {
                 >
                   Bases oficiales
                 </a>
-                {` · comprobadas el ${formatDay(c.verifiedOn)}`}
+                {' · '}
+                <span className={lista.date}>{`comprobadas el ${formatDay(c.verifiedOn)}`}</span>
                 {mantieneElCatalogo && abierto !== `editar:${c.id}` && (
                   <>
                     {' · '}

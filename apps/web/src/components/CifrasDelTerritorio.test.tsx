@@ -28,6 +28,17 @@ vi.mock('@/services/cifrasDelTerritorio', () => ({ obtenerCifrasDelTerritorio: v
 let claveDeContexto = 'm-1';
 vi.mock('@/contexts/clave-de-contexto', () => ({ useClaveDeContexto: () => claveDeContexto }));
 
+const sesionMock = vi.fn(() => ({
+  session: {
+    platformAdmin: false,
+    activeContext: { organizationKind: 'estado', organizationName: 'GORE' },
+  },
+  loading: false,
+}));
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => sesionMock(),
+}));
+
 const pedir = vi.mocked(obtenerCifrasDelTerritorio);
 
 const AVISO = 'Fórmulas en propuesta (P-03): no es un resultado atribuible.';
@@ -74,6 +85,13 @@ const error = (status: number, message: string, code?: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   claveDeContexto = 'm-1';
+  sesionMock.mockImplementation(() => ({
+    session: {
+      platformAdmin: false,
+      activeContext: { organizationKind: 'estado', organizationName: 'GORE' },
+    },
+    loading: false,
+  }));
 });
 
 describe('CifrasDelTerritorio — la tabla', () => {
@@ -266,5 +284,20 @@ describe('formato', () => {
     expect(cifraLegible(0, 'porcentaje')).toBe('0,0\u00a0%');
     expect(cifraLegible(33.333, 'porcentaje')).toBe('33,3\u00a0%');
     expect(cifraLegible(1234, 'necesidades')).toBe('1.234');
+  });
+});
+
+describe('sin permiso regional', () => {
+  it('universidad: no pide /regional-observation/indicators', async () => {
+    sesionMock.mockImplementation(() => ({
+      session: {
+        platformAdmin: false,
+        activeContext: { organizationKind: 'universidad', organizationName: 'UnACh' },
+      },
+      loading: false,
+    }));
+    render(<CifrasDelTerritorio />);
+    expect(await screen.findByRole('heading', { name: /no ve las cifras/i })).not.toBeNull();
+    expect(pedir).not.toHaveBeenCalled();
   });
 });

@@ -164,8 +164,6 @@ describe("TrainingOffers", () => {
     await screen.findByTestId("offer-o-1");
 
     fireEvent.change(screen.getByLabelText(/buscar/i), { target: { value: "cadena de frío" } });
-    fireEvent.click(screen.getByRole("button", { name: /^buscar$/i }));
-
     await waitFor(() => expect(ofertas).toHaveBeenCalledWith("cadena de frío"));
   });
 
@@ -177,11 +175,9 @@ describe("TrainingOffers", () => {
     await screen.findByTestId("offer-o-1");
 
     fireEvent.change(screen.getByLabelText(/buscar/i), { target: { value: "frío" } });
-    fireEvent.click(screen.getByRole("button", { name: /^buscar$/i }));
     await waitFor(() => expect(ofertas).toHaveBeenCalledWith("frío"));
 
     fireEvent.change(screen.getByLabelText(/buscar/i), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: /^buscar$/i }));
     await waitFor(() => expect(ofertas).toHaveBeenLastCalledWith(undefined));
   });
 
@@ -230,13 +226,20 @@ describe("TrainingOffers", () => {
   });
 });
 
+async function abrirAlta() {
+  fireEvent.click(await screen.findByRole("button", { name: /\+ Nueva oferta/i }));
+  return screen.findByLabelText("Nombre de la oferta");
+}
+
 describe("#223 — obligatorio en el alta de oferta", () => {
   it("el nombre sí (training.service «La oferta necesita un título»); la búsqueda no", async () => {
     ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
-    const nombre = await screen.findByLabelText("Nombre de la oferta");
+    esperaOpcional(await screen.findByLabelText("Buscar en la oferta"));
+    // Sin botón «Buscar»: la consulta va en vivo al escribir.
+    expect(screen.queryByRole("button", { name: /^Buscar$/ })).toBeNull();
+    const nombre = await abrirAlta();
     esperaObligatorio(nombre);
-    esperaOpcional(screen.getByLabelText("Buscar en la oferta"));
     expect(leyendaEn(nombre.closest("section")!)).not.toBeNull();
   });
 });
@@ -247,7 +250,7 @@ describe("#274 — el mínimo del nombre de la oferta es el del API", () => {
   it("lo anuncia y no deja guardar por debajo; en el mínimo, sí", async () => {
     ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
-    const nombre = await screen.findByLabelText("Nombre de la oferta");
+    const nombre = await abrirAlta();
     const guardar = screen.getByRole("button", { name: "Guardar oferta" }) as HTMLButtonElement;
 
     fireEvent.change(nombre, { target: { value: corto } });
@@ -265,7 +268,7 @@ describe("#274 — el mínimo del nombre de la oferta es el del API", () => {
     vi.mocked(createOffer).mockClear();
     ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
-    const nombre = await screen.findByLabelText("Nombre de la oferta");
+    const nombre = await abrirAlta();
     fireEvent.change(nombre, { target: { value: corto } });
     fireEvent.submit(nombre.closest("form")!);
     const aviso = await screen.findByRole("alert");
@@ -277,7 +280,7 @@ describe("#274 — el mínimo del nombre de la oferta es el del API", () => {
   it("pasa axe con el alta por debajo del mínimo", async () => {
     ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
     const { container } = render(<TrainingOffers organizationId={MI_ORG} />);
-    fireEvent.change(await screen.findByLabelText("Nombre de la oferta"), {
+    fireEvent.change(await abrirAlta(), {
       target: { value: corto },
     });
     expect(await axe(container)).toHaveNoViolations();
@@ -288,7 +291,7 @@ describe("#276 — la nota del mínimo se ata al campo, no sólo al botón", () 
   it("el campo apunta a la nota mientras falta, y deja de hacerlo al llegar", async () => {
     ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
-    const nombre = await screen.findByLabelText("Nombre de la oferta");
+    const nombre = await abrirAlta();
 
     fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_OFERTA - 1) } });
     expect(nombre.getAttribute("aria-describedby")).toBe("offer-crear-motivo");
@@ -298,5 +301,20 @@ describe("#276 — la nota del mínimo se ata al campo, no sólo al botón", () 
 
     fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_OFERTA) } });
     expect(nombre.getAttribute("aria-describedby")).toBeNull();
+  });
+});
+
+describe("búsqueda en vivo", () => {
+  it("al escribir pide de nuevo con q, sin botón Buscar", async () => {
+    ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+    await screen.findByLabelText("Buscar en la oferta");
+    expect(ofertas).toHaveBeenCalledWith(undefined);
+    ofertas.mockClear();
+    fireEvent.change(screen.getByLabelText("Buscar en la oferta"), {
+      target: { value: "frío" },
+    });
+    await waitFor(() => expect(ofertas).toHaveBeenCalledWith("frío"));
+    expect(screen.queryByRole("button", { name: /^Buscar$/ })).toBeNull();
   });
 });

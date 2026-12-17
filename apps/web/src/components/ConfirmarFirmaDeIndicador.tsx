@@ -127,10 +127,6 @@ export function ConfirmarFirmaDeIndicador({
         <div>
           <p className={css.subtitulo}>Queda fijo lo que ves aquí:</p>
           <dl className={css.piezas}>
-            <div className={css.pieza}>
-              <dt>Código</dt>
-              <dd>{definicion.code}</dd>
-            </div>
             {PIEZAS_DE_LA_FIRMA.map((p) => (
               <div key={p.campo} className={css.pieza}>
                 <dt>{p.rotulo}</dt>

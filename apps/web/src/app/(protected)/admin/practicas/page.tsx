@@ -26,17 +26,17 @@ type Politicas = {
 const FLAGS: { key: keyof Omit<Politicas, 'updatedAt'>; label: string; help: string }[] = [
   {
     key: 'allowUniversityApply',
-    label: 'Universidad postula (canal B)',
+    label: 'La universidad postula en nombre del estudiante',
     help: 'El gestor institucional registra postulaciones con inscripción y consentimiento.',
   },
   {
     key: 'allowCompanyRegister',
-    label: 'Empresa registra alumno (canal C)',
-    help: 'La empresa da de alta a quien ya tomó, para assignment e informe.',
+    label: 'La empresa registra al estudiante que ya tomó',
+    help: 'La empresa da de alta a quien ya empezó, para la asignación y el informe.',
   },
   {
     key: 'allowStudentApply',
-    label: 'Estudiante solicita (canal A)',
+    label: 'El estudiante postula por su cuenta',
     help: 'Postulación directa del alumno. Por defecto apagado.',
   },
   {
@@ -47,7 +47,7 @@ const FLAGS: { key: keyof Omit<Politicas, 'updatedAt'>; label: string; help: str
   {
     key: 'requireFrameworkForDirectedSlots',
     label: 'Cupos dirigidos exigen marco',
-    help: 'Los cupos regulares dirigidos requieren convenio univ↔empresa.',
+    help: 'Los cupos regulares dirigidos requieren un convenio entre la universidad y la empresa.',
   },
 ];
 
@@ -98,14 +98,18 @@ export default function AdminPracticasPage() {
     }
   };
 
+  const orgNombre = session.activeContext?.organizationName;
+
   return (
     <div className={styles.page}>
       <PageHeader
+        organizacion={orgNombre}
         titulo="Políticas de prácticas"
         bajada={
           <>
-            Interruptores M07 (canales A/B/C y mercado). El API los lee en cada
-            postulación o alta. <Link href="/admin">Volver a plataforma</Link>
+            Quién puede postular o registrar una práctica, y si el mercado exige
+            convenio. Cada cambio vale de inmediato en las altas y postulaciones.{' '}
+            <Link href="/admin">Volver a plataforma</Link>
           </>
         }
       />
@@ -119,7 +123,7 @@ export default function AdminPracticasPage() {
       {!politicas ? (
         <Cargando />
       ) : (
-        <ul className={lista.listaPlana} aria-label="Políticas M07">
+        <ul className={lista.listaPlana} aria-label="Políticas de prácticas">
           {FLAGS.map((f) => (
             <li key={f.key} className={lista.filaPolitica}>
               <Checkbox

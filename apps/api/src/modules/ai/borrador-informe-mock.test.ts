@@ -211,7 +211,7 @@ describe("arnés mock · borrador de informe", () => {
     expect(aprendizajes).toMatch(/\[persona:2\]/);
     expect(aprendizajes).not.toMatch(/aprendió a de\b/i);
     expect(aprendizajes).not.toMatch(/aprendió a la universidad revisó/i);
-    expect(aprendizajes).toMatch(/aprendió de lo que/i);
+    expect(aprendizajes).toMatch(/aprendió a partir de/i);
   });
 
   it("Aprendizajes: «buen desempeño, se recomienda…» no vira a «aprendió a buen desempeño»", () => {
@@ -234,6 +234,6 @@ describe("arnés mock · borrador de informe", () => {
     const sugs = sugerenciasBorradorInformeDesdePrompt(prompt);
     const evaluacion = sugs!.find((s) => /evalu/i.test(s.kind))!.text!;
     expect(evaluacion).not.toMatch(/muestra elaboración de informes/i);
-    expect(evaluacion).toMatch(/desempeño|contrastó|documentó|aplicación práctica/i);
+    expect(evaluacion).toMatch(/desempeño|sostuvo|documentó|aplicación práctica|constancia/i);
   });
 });

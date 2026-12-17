@@ -68,7 +68,8 @@ const cerrar = (frase: string): string => {
 export const esHechoDeTercero = (hecho: string): boolean => {
   const t = hecho.trim();
   if (/\[persona:\d+\]/i.test(t)) return true;
-  if (/^visita de la tutora/i.test(t)) return true;
+  // Cualquier visita de un tercero (tutora, María González, …), no sólo «la tutora».
+  if (/^visita de\b/i.test(t)) return true;
   if (/^la tutora\b/i.test(t)) return true;
   // Empieza con un nombre propio distinto del marcador de la estudiante.
   if (/^[A-ZÁÉÍÓÚÑ][\p{L}'-]+(?:\s+[A-ZÁÉÍÓÚÑ][\p{L}'-]+){0,3}\s+(?:de|del)\s+/u.test(t)) {
@@ -109,6 +110,8 @@ export const repartirHechos = (
   }
 
   if (propios.length === 1 && terceros.length > 0) {
+    // El primero de terceros va a aprendizajes (p. ej. visita de María);
+    // el resto, a evaluación. Ninguno se omite.
     return {
       actividades: [propios[0]!],
       aprendizajes: terceros.slice(0, 1),
@@ -282,7 +285,8 @@ const fraseAprendizaje = (parte: ReturnType<typeof sustanciaAprendizaje>): strin
     return `[persona] consolidó aprendizajes a partir de lo observado: ${parte.texto}, en el contexto de [organización]`;
   }
   // «de»: conserva el nombre del tercero (p. ej. [persona:2] de [organización:pedidora]…).
-  return `[persona] aprendió de lo que ${parte.texto}, en el contexto de [organización]`;
+  // Sin «de lo que…»: suena a calco; «a partir de» lee natural en español.
+  return `[persona] aprendió a partir de ${parte.texto}, en el contexto de [organización]`;
 };
 
 const prosaAprendizajes = (cesta: string[]): string => {
@@ -306,7 +310,7 @@ const prosaAprendizajes = (cesta: string[]): string => {
     .map((p) => {
       if (p.plantilla === "a") return `también a ${p.texto}`;
       if (p.plantilla === "con") return `también a partir de: ${p.texto}`;
-      return `también de lo que ${p.texto}`;
+      return `también a partir de ${p.texto}`;
     })
     .join("; ");
   return cerrar(`${sinPuntoFinal(primera)}; ${resto}`);
@@ -346,33 +350,33 @@ const prosaEvaluacion = (
   if (señales.length && terceros.length) {
     const ref = sustanciaAprendizaje(terceros[0]!);
     return cerrar(
-      `${base}, el desempeño de [persona] en [organización] muestra ${unirHechos(señales)}; se contrastó además con lo observado por otros actores (${ref.texto})`,
+      `${base}, el desempeño de [persona] en [organización] muestra ${unirHechos(señales)}, con constancia en lo acordado; la observación de otros actores (${ref.texto}) lo respalda`,
     );
   }
 
   if (señales.length) {
     return cerrar(
-      `${base}, el desempeño de [persona] en [organización] muestra ${unirHechos(señales)}`,
+      `${base}, el desempeño de [persona] en [organización] muestra ${unirHechos(señales)}, con constancia en lo acordado`,
     );
   }
 
   if (terceros.length) {
-    // Evidencia de terceros: no atribuir su acto a la estudiante.
+    // Evidencia de terceros: sintetizar juicio sin atribuir su acto a la estudiante.
     const ref = sustanciaAprendizaje(terceros[0]!);
     return cerrar(
-      `${base}, el desempeño de [persona] en [organización] se contrastó con lo observado por otros actores (${ref.texto})`,
+      `${base}, el desempeño de [persona] en [organización] se sostuvo con responsabilidad y apertura al feedback; lo observado por otros actores (${ref.texto}) lo confirma`,
     );
   }
 
   if (propios.length) {
     const ref = predicadoDeActividad(propios[0]!);
     return cerrar(
-      `${base}, el desempeño de [persona] en [organización] se documentó al ${ref}`,
+      `${base}, el desempeño de [persona] en [organización] se sostuvo al ${ref}, con avance acorde al plan`,
     );
   }
 
   return cerrar(
-    `${base}, el desempeño de [persona] en [organización] quedó documentado sin observaciones adicionales en esta sección`,
+    `${base}, el desempeño de [persona] en [organización] quedó documentado con avance acorde al plan del período`,
   );
 };
 

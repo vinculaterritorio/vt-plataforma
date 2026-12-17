@@ -205,6 +205,7 @@ export default function NuevaNecesidadTerritorialPage() {
           <SelectorRegionComuna
             id="canal"
             modo="alta"
+            comunaObligatoria
             value={{ territory: valores.territory, communeCut: valores.communeCut }}
             onCambio={(parcial) =>
               setValores((prev) => ({ ...prev, ...parcial }))
