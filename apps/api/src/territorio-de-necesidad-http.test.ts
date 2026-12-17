@@ -107,6 +107,15 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
     });
     return res;
   };
+  /** 400 de validación que nombra la comuna (compartido por T-2 y T-4). */
+  const esperar400 = async (res: Response, campo = "communeCut") => {
+    const cuerpo = (await res.json()) as CuerpoDeError;
+    expect(res.status, JSON.stringify(cuerpo)).toBe(400);
+    expect(cuerpo.error.code).toBe("VT_VALIDATION_FAILED");
+    expect(cuerpo.error.details?.[0]?.field).toBe(campo);
+    return cuerpo;
+  };
+
   /** Alta válida de empresa: comuna del catálogo + sector (salvo que el cuerpo los anule a propósito). */
   const crearBien = async (cuerpo: Record<string, unknown> = {}) => {
     const res = await crear({ communeCut: sanCarlos.cut, sectorCode: SECTOR, ...cuerpo });
@@ -266,13 +275,6 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
   });
 
   describe("T-2: un CUT que no vale es un 400 con el campo, nunca un 500", () => {
-    const esperar400 = async (res: Response) => {
-      const cuerpo = (await res.json()) as CuerpoDeError;
-      expect(res.status, JSON.stringify(cuerpo)).toBe(400);
-      expect(cuerpo.error.code).toBe("VT_VALIDATION_FAILED");
-      expect(cuerpo.error.details?.[0]?.field).toBe("communeCut");
-      return cuerpo;
-    };
 
     it("POST con un CUT bien formado que no está en el catálogo", async () => {
       const antes = (await migrador.query(`SELECT count(*)::int AS n FROM need`)).rows[0]!.n;
@@ -344,7 +346,7 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
     });
 
     it("POST sin sectorCode: 400 con el campo (calidad en origen)", async () => {
-      const cuerpo = await esperar400(await crear({ communeCut: sanCarlos.cut }));
+      const cuerpo = await esperar400(await crear({ communeCut: sanCarlos.cut }), "sectorCode");
       expect(cuerpo.error.details?.[0]?.field).toBe("sectorCode");
     });
 

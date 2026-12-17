@@ -149,7 +149,9 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
       body: JSON.stringify({
         title: `[${RUN}] Trazabilidad de la miel`,
         description: `Marcador ${RUN}: las colmenas pierden trazabilidad del origen floral.`,
-        territory: "Quillón",
+        // Calidad en origen (17-12-2026): comuna del catálogo (Quillón) y sector.
+        communeCut: "16107",
+        sectorCode: "salud",
       }),
     });
     expect(creada.status).toBe(201);

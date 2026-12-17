@@ -116,6 +116,9 @@ describe("#219: texto de usuario sin marcas ejecutables, en todas las rutas", ()
     const res = await enviar("POST", "/needs", SID_RODRIGO, {
       title: `${RUN} necesidad limpia`,
       description: "texto de origen",
+      // Calidad en origen (17-12-2026): la empresa registra con comuna del catálogo y sector.
+      communeCut: "16301",
+      sectorCode: "salud",
       ...over,
     });
     expect(res.status, "el fixture tiene que poder crear su necesidad").toBe(201);
@@ -491,7 +494,7 @@ describe("#219: texto de usuario sin marcas ejecutables, en todas las rutas", ()
     const titulo = `${RUN} Riego en «Ñuble», O'Higgins y "San Carlos"`;
     const descripcion =
       "Superficie <5 ha y >3 ha; si a < b, once = 11 personas; el script de riego corre a las 20:00 & se revisa.";
-    const n = await crearNecesidad({ title: titulo, description: descripcion, territory: "Ñiquén" });
+    const n = await crearNecesidad({ title: titulo, description: descripcion, communeCut: "16303" });
     expect(n.title).toBe(titulo);
     expect(n.description).toBe(descripcion);
     expect(n.territory).toBe("Ñiquén");

@@ -101,6 +101,9 @@ describe("Aceptación Seguridad/Privacidad — VT-SEC-DAT-001 · FILE-001 · PRI
         await api.enviar("/needs", SID_RODRIGO, {
           title: `${MARCA} orden de la bodega`,
           description: "La bodega del packing pierde trazabilidad.",
+          // Calidad en origen (17-12-2026): comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301",
+          sectorCode: "salud",
         }),
         201,
       )
@@ -261,6 +264,9 @@ describe("Aceptación Seguridad/Privacidad — VT-SEC-DAT-001 · FILE-001 · PRI
       await api.enviar("/needs", SID_RODRIGO, {
         title: `${MARCA} minimización`,
         description: "Probar que lo que el contrato no pide no se guarda.",
+        // Calidad en origen (17-12-2026): comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301",
+        sectorCode: "salud",
         ...extras,
       }),
       201,

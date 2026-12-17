@@ -118,6 +118,9 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
     const res = await enviar("/needs", p.sid.empresa, {
       title: titulo,
       description: "Se pierde fruta por falta de frío en el packing.",
+      // Calidad en origen (17-12-2026): comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301",
+      sectorCode: "salud",
     });
     expect(res.status, await res.clone().text()).toBe(201);
     return (await json<{ id: string }>(res)).id;
@@ -426,7 +429,9 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
     // #331 (0116): también los procesos que cuenta el gobierno regional, que
     // declaran el alcance de observación por la MISMA función (no lo fijan solos).
     // Las cifras del territorio entran por la misma función.
+    // #483: el tablero de analítica también cuenta por esa función (no fija alcance propio).
     expect(lasQue(/\bconLecturaDeLaRegion\b/)).toEqual([
+      "modules/analytics/analitica.service.ts",
       "modules/needs/indicadores-del-territorio.ts",
       "modules/needs/lectura-de-la-region.ts",
       "modules/needs/need.service.ts",
