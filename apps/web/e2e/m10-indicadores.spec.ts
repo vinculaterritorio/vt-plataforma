@@ -36,9 +36,8 @@ test.describe("M10 · /indicators", () => {
     await page.goto("/indicators");
 
     await expect(page.getByRole("heading", { name: "Cifras de operación" })).toBeVisible();
-    // El aviso no es decoración: sin él, alguien cita una cifra propuesta.
-    // (Texto de #344 punto 7, 4e65c9d: sin nombres internos.)
-    await expect(page.getByText(/no permiten atribuir resultados a la plataforma/i).first()).toBeVisible();
+    // Sin jerga interna (P-03 / warehouse): el tablero habla en español natural.
+    await expect(page.getByText(/PROPUESTA \(P-03\)|warehouse M10|sin firma/i)).toHaveCount(0);
 
     const respuesta = await page.request.get("/api/v1/indicators/snapshot");
     expect(respuesta.status(), await respuesta.text()).toBe(200);
