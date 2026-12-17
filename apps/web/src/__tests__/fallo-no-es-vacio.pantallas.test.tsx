@@ -17,11 +17,11 @@ import type { ReactElement } from 'react';
 import * as organizations from '@/services/organizations';
 import * as funding from '@/services/funding';
 import * as units from '@/services/units';
-import * as indicators from '@/services/indicators';
 import * as memberships from '@/services/memberships';
 import * as platform from '@/services/platform';
 import * as territorio from '@/services/territorio';
 import * as capabilities from '@/services/capabilities';
+import * as analytics from '@/services/analytics';
 
 import OrganizationsDirectoryPage from '@/app/(protected)/organizations/page';
 import FundingPage from '@/app/(protected)/funding/page';
@@ -36,7 +36,7 @@ import NewCapabilityPage from '@/app/(protected)/capabilities/new/page';
 expect.extend(toHaveNoViolations);
 
 /* La MISMA sesión en cada render, como el `useState` del SessionContext real. */
-const { SESION } = vi.hoisted(() => ({
+const { SESION, TABLERO_ROL } = vi.hoisted(() => ({
   SESION: {
     session: {
       identityId: 'id-carla',
@@ -51,8 +51,24 @@ const { SESION } = vi.hoisted(() => ({
     },
     loading: false,
   },
+  TABLERO_ROL: {
+    kind: 'analitica_rol',
+    rol: 'gestor_regional',
+    aviso: 'Cifras de la organización seleccionada.',
+    ventana: { tipo: 'meses', desde: '2026-01', hasta: '2026-12', meses: 12 },
+    kpis: [],
+    serie: [],
+    embudo: [],
+    tiempos: [],
+    cuellosDeBotella: [],
+    calor: [],
+    rankingBrecha: [],
+    calidad: [],
+    alertas: [],
+  },
 }));
 vi.mock('@/contexts/SessionContext', () => ({ useSession: () => SESION }));
+vi.mock('@/contexts/clave-de-contexto', () => ({ useClaveDeContexto: () => 'm-carla' }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'org-42' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -72,10 +88,6 @@ vi.mock('@/services/funding', async (o) => ({
 vi.mock('@/services/units', async (o) => ({
   ...((await o()) as object),
   listUnits: vi.fn(),
-}));
-vi.mock('@/services/indicators', async (o) => ({
-  ...((await o()) as object),
-  getIndicatorSnapshot: vi.fn(),
 }));
 vi.mock('@/services/memberships', async (o) => ({
   ...((await o()) as object),
@@ -98,6 +110,12 @@ vi.mock('@/services/platform', async (o) => ({
 vi.mock('@/services/territorio', () => ({
   getRegiones: vi.fn(),
   getComunas: vi.fn(),
+  getSectoresDelCanal: vi.fn(),
+}));
+vi.mock('@/services/analytics', () => ({
+  obtenerAnaliticaTerritorio: vi.fn(),
+  obtenerAnaliticaRol: vi.fn(),
+  obtenerAnaliticaPracticas: vi.fn(),
 }));
 vi.mock('@/services/capabilities', async (o) => ({
   ...((await o()) as object),
@@ -107,6 +125,9 @@ vi.mock('@/services/capabilities', async (o) => ({
 // No son el sujeto: llaman al API por su cuenta y tienen su propia prueba.
 vi.mock('@/components/IndicatorCatalog', () => ({ IndicatorCatalog: () => null }));
 vi.mock('@/components/ImportarOrganizaciones', () => ({ ImportarOrganizaciones: () => null }));
+vi.mock('@/components/charts/EChart', () => ({
+  EChart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+}));
 
 /** El error tal como lo entrega el cliente HTTP: ya redactado para la persona. */
 const CAIDO = Object.assign(
@@ -140,13 +161,6 @@ beforeEach(() => {
   vi.mocked(funding.listSources).mockReset().mockResolvedValue([]);
   vi.mocked(funding.listInstruments).mockReset().mockResolvedValue([]);
   vi.mocked(units.listUnits).mockReset().mockResolvedValue([]);
-  vi.mocked(indicators.getIndicatorSnapshot).mockReset().mockResolvedValue({
-    kind: 'operacional',
-    propuesta: true,
-    aviso: 'Lectura de operación.',
-    ventana: { tipo: 'mes', desde: '2026-09-01', hasta: '2026-09-30' },
-    indicators: [],
-  });
   vi.mocked(memberships.listMemberships).mockReset().mockResolvedValue([]);
   vi.mocked(platform.listOrganizations).mockReset().mockResolvedValue([]);
   vi.mocked(platform.getMetrics).mockReset().mockResolvedValue({
@@ -159,6 +173,12 @@ beforeEach(() => {
   vi.mocked(platform.listMembershipsAudit).mockReset().mockResolvedValue({ data: [] } as never);
   vi.mocked(territorio.getRegiones).mockReset().mockResolvedValue([]);
   vi.mocked(territorio.getComunas).mockReset().mockResolvedValue([]);
+  vi.mocked(territorio.getSectoresDelCanal).mockReset().mockResolvedValue([]);
+  vi.mocked(analytics.obtenerAnaliticaTerritorio).mockReset().mockResolvedValue({
+    ...TABLERO_ROL,
+    kind: 'analitica_territorio',
+  } as never);
+  vi.mocked(analytics.obtenerAnaliticaRol).mockReset().mockResolvedValue(TABLERO_ROL as never);
   vi.mocked(capabilities.listTaxonomy).mockReset().mockResolvedValue([]);
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.open = true;
@@ -219,21 +239,6 @@ const PANTALLAS: Pantalla[] = [
     recuperar: () => vi.mocked(memberships.listMemberships).mockResolvedValue([]),
     vacio: /No hay membresías en Universidad del Biobío aún/,
     fallo: /No se pudieron cargar las membresías de Universidad del Biobío/,
-  },
-  {
-    nombre: '/indicators',
-    monta: () => <IndicatorsPage />,
-    romper: () => vi.mocked(indicators.getIndicatorSnapshot).mockRejectedValue(CAIDO),
-    recuperar: () =>
-      vi.mocked(indicators.getIndicatorSnapshot).mockResolvedValue({
-        kind: 'operacional',
-        propuesta: true,
-        aviso: 'Lectura de operación.',
-        ventana: { tipo: 'mes', desde: '2026-09-01', hasta: '2026-09-30' },
-        indicators: [],
-      }),
-    vacio: /Todavía no hay cifras de operación/,
-    fallo: /No se pudieron cargar las cifras de operación/,
   },
   {
     nombre: '/admin/dashboard',
@@ -298,6 +303,44 @@ describe.each(PANTALLAS)('$nombre — error O vacío, nunca los dos', (p) => {
     p.romper();
     const { container } = render(<main>{p.monta()}</main>);
     await screen.findByText(p.fallo);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/**
+ * `/indicators` ya no pinta snapshot ni EmptyState de «todavía no hay cifras»:
+ * es PageHeader + TableroDeRol (ECharts vía `/analytics/rol`).
+ */
+describe('/indicators — tablero de rol, no snapshot', () => {
+  const fallo = /No se pudo cargar el tablero de tu organización/;
+
+  it('con la consulta FALLANDO dice que no se pudo cargar y no pinta PROPUESTA', async () => {
+    vi.mocked(analytics.obtenerAnaliticaRol).mockRejectedValue(CAIDO);
+    const { container } = render(<IndicatorsPage />);
+    await cargado();
+    expect(await screen.findByText(fallo)).toBeDefined();
+    expect(container.textContent ?? '').not.toMatch(/PROPUESTA|Todavía no hay cifras de operación/);
+    expect(container.textContent ?? '').toContain('Espera un momento e inténtalo de nuevo');
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeDefined();
+  });
+
+  it('con respuesta OK muestra el tablero y no habla de fallo', async () => {
+    const { container } = render(<IndicatorsPage />);
+    await cargado();
+    expect(await screen.findByLabelText('Ventana')).toBeDefined();
+    expect(container.textContent ?? '').toMatch(/Cifras de la organización seleccionada/);
+    expect(container.textContent ?? '').not.toMatch(fallo);
+    expect(container.textContent ?? '').not.toMatch(/PROPUESTA/);
+  });
+
+  it('axe sin violaciones con el fallo a la vista', async () => {
+    vi.mocked(analytics.obtenerAnaliticaRol).mockRejectedValue(CAIDO);
+    const { container } = render(
+      <main>
+        <IndicatorsPage />
+      </main>,
+    );
+    await screen.findByText(fallo);
     expect(await axe(container)).toHaveNoViolations();
   });
 });

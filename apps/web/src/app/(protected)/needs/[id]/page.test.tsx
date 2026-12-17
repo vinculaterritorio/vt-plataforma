@@ -66,6 +66,10 @@ vi.mock('@/services/territorio', () => ({
     { cut: '16301', nombre: 'San Carlos', region: '16' },
     { cut: '16101', nombre: 'Chillán', region: '16' },
   ]),
+  getSectoresDelCanal: vi.fn(async () => [
+    { code: 'medioambiente', name: 'Medioambiente' },
+    { code: 'salud', name: 'Salud' },
+  ]),
 }));
 
 vi.mock('@/contexts/SessionContext', () => ({
@@ -182,7 +186,7 @@ describe('ficha de necesidad: rechazo del servidor por marcas HTML (#219)', () =
     expect(aviso.textContent).toContain('no se guardó nada');
     await waitFor(() => expect(document.activeElement).toBe(aviso));
 
-    expect(screen.getByLabelText('Comuna (opcional)').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Comuna').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('Título').getAttribute('aria-invalid')).toBe('false');
   });
 
@@ -193,7 +197,7 @@ describe('ficha de necesidad: rechazo del servidor por marcas HTML (#219)', () =
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     const aviso = await screen.findByRole('alert');
     await waitFor(() => expect(document.activeElement).toBe(aviso));
-    expect(screen.getByLabelText('Comuna (opcional)').getAttribute('aria-invalid')).toBe('false');
+    expect(screen.getByLabelText('Comuna').getAttribute('aria-invalid')).toBe('false');
   });
 });
 
@@ -202,8 +206,8 @@ describe('paso 1 · el mismo formulario que al registrar', () => {
     render(<NeedDetailPage />);
     await screen.findByLabelText('Título');
     expect(screen.getByLabelText('Descripción')).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Región (opcional)' })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Comuna (opcional)' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Región' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Comuna' })).toBeTruthy();
     expect(screen.queryByLabelText('Organización')).toBeNull();
     expect(screen.queryByLabelText('Territorio')).toBeNull();
     expect(screen.queryByLabelText('Texto original')).toBeNull();
@@ -212,10 +216,10 @@ describe('paso 1 · el mismo formulario que al registrar', () => {
 
   it('precarga Región y Comuna desde el territorio guardado', async () => {
     render(<NeedDetailPage />);
-    const comuna = await screen.findByRole('combobox', { name: 'Comuna (opcional)' });
+    const comuna = await screen.findByRole('combobox', { name: 'Comuna' });
     await waitFor(() => expect((comuna as HTMLInputElement).value).toBe('San Carlos'));
     expect(
-      (screen.getByRole('combobox', { name: 'Región (opcional)' }) as HTMLInputElement).value,
+      (screen.getByRole('combobox', { name: 'Región' }) as HTMLInputElement).value,
     ).toBe('Ñuble');
   });
 
@@ -233,7 +237,7 @@ describe('paso 1 · el mismo formulario que al registrar', () => {
   it('#296 · una necesidad con código guarda el CÓDIGO, no el nombre', async () => {
     vi.mocked(getNeed).mockResolvedValue({ ...necesidad, communeCut: '16301' } as never);
     render(<NeedDetailPage />);
-    const comuna = await screen.findByRole('combobox', { name: 'Comuna (opcional)' });
+    const comuna = await screen.findByRole('combobox', { name: 'Comuna' });
     await waitFor(() => expect((comuna as HTMLInputElement).value).toBe('San Carlos'));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     await waitFor(() => expect(updateNeed).toHaveBeenCalled());
@@ -270,7 +274,7 @@ describe('paso 1 · el mismo formulario que al registrar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     const aviso = await screen.findByRole('alert');
     expect(aviso.textContent).toContain('Vuelve a elegir la comuna de la lista');
-    expect(screen.getByLabelText('Comuna (opcional)').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Comuna').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('Título').getAttribute('aria-invalid')).toBe('false');
   });
 
@@ -577,8 +581,8 @@ describe('medida del rediseño: cuadros de texto y botones', () => {
     expect(cuadros()).toEqual(['need-title', 'need-description', 'edit-sug-1', 'objetivo-sug-2']);
     expect(cuadros().length).toBeLessThanOrEqual(4);
 
-    // Lo que NO son cuadros de texto libre: los dos selectores de territorio.
-    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    // Región, comuna y sector (calidad en origen): tres combobox, no cuadros libres.
+    expect(screen.getAllByRole('combobox')).toHaveLength(3);
   });
 
   it('con las cuatro sugerencias a la vista hay 11 botones (eran 19)', async () => {
@@ -605,7 +609,7 @@ describe('accesibilidad', () => {
     const { container } = await fichaConSugerencias();
     await waitFor(() =>
       expect(
-        (screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement).value,
+        (screen.getByRole('combobox', { name: 'Comuna' }) as HTMLInputElement).value,
       ).toBe('San Carlos'),
     );
     expect(await axe(container)).toHaveNoViolations();
@@ -627,7 +631,7 @@ describe('accesibilidad', () => {
     await fichaConSugerencias();
     await waitFor(() =>
       expect(
-        (screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement).value,
+        (screen.getByRole('combobox', { name: 'Comuna' }) as HTMLInputElement).value,
       ).toBe('San Carlos'),
     );
     const recorrido: string[] = [];
@@ -652,8 +656,8 @@ describe('accesibilidad', () => {
     const esperado = [
       'Título',
       'Descripción',
-      'Región (opcional)',
-      'Comuna (opcional)',
+      'Región',
+      'Comuna',
       'Guardar borrador',
       'Pedir una nueva revisión',
       'Aplicar',
@@ -1309,7 +1313,7 @@ describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pi
     await screen.findByLabelText('Título');
     await waitFor(() =>
       expect(
-        (screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement).value,
+        (screen.getByRole('combobox', { name: 'Comuna' }) as HTMLInputElement).value,
       ).toBe('San Carlos'),
     );
     vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION, 'version_mismatch'));

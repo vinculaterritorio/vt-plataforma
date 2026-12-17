@@ -23,7 +23,7 @@
  */
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
-import { agruparBajoUmbral, umbralSmallN } from "../../common/small-n";
+import { umbralSmallN } from "../../common/small-n";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -113,7 +113,7 @@ export const porcentaje = (parte: number, total: number): number | null =>
   total > 0 ? Math.round((parte / total) * 1000) / 10 : null;
 
 const aviso =
-  "Lectura de operación del contexto activo. No es warehouse M10 ni resultado atribuible. Fórmulas PROPUESTA (P-03).";
+  "Cifras de operación de tu organización. Sirven para seguir el trabajo del mes en curso.";
 
 /**
  * Un instante de la base como texto ISO al segundo (UTC), o `null` si no hay.
@@ -511,21 +511,13 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         [desde, hasta],
       ),
     );
-    const grupos = agruparBajoUmbral(
-      terrRows.map((r) => ({
-        territorio: String(r.territorio),
-        communeCut: r.commune_cut == null ? null : String(r.commune_cut),
-        total: n(r.total),
-      })),
-      k,
-    );
-    const porTerritorio: SnapshotWire["porTerritorio"] = [
-      ...grupos.visibles,
-      // El grupo no es una comuna: su código es null aunque dentro haya comunas.
-      ...(grupos.resto
-        ? [{ territorio: OTROS_TERRITORIOS, communeCut: null, total: grupos.resto.total }]
-        : []),
-    ];
+    // Vista interna de la propia organización (decisión 17-12-2026): se muestran
+    // los totales reales por comuna, sin blankear ni agrupar por k=5.
+    const porTerritorio: SnapshotWire["porTerritorio"] = terrRows.map((r) => ({
+      territorio: String(r.territorio),
+      communeCut: r.commune_cut == null ? null : String(r.commune_cut),
+      total: n(r.total),
+    }));
 
     const m03 = n(needRow?.mes);
     const m03Activas = n(needRow?.mes_sin_archivadas);

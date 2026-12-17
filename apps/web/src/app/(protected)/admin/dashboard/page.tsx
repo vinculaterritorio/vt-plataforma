@@ -41,6 +41,7 @@ import {
 } from '@/services/platform';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { CifrasDelTerritorio } from '@/components/CifrasDelTerritorio';
 import styles from './page.module.css';
 import { ROLE_LABELS, rolesQueSePuedenDar } from '@/services/roles';
 
@@ -251,6 +252,14 @@ export default function AdminDashboardPage() {
           </div>
         </section>
       )}
+
+      <section className={styles.section} aria-labelledby="titulo-analitica-plataforma">
+        <h2 id="titulo-analitica-plataforma">Analítica del ecosistema</h2>
+        <p className={styles.subtitle}>
+          Evolución, embudo, tiempos, brecha territorial y calidad de datos.
+        </p>
+        <CifrasDelTerritorio />
+      </section>
 
       {/* Organizations Table */}
       <div className={styles.section}>

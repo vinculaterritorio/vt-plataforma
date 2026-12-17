@@ -21,11 +21,12 @@
 
 'use client';
 
-import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
-import { Button, Input, Textarea } from '@vt/ui';
+import { FormEvent, ReactNode, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Button, Input, Select, Textarea } from '@vt/ui';
 import { SelectorRegionComuna } from './SelectorRegionComuna';
 import { FalloDeCarga } from './FalloDeCarga';
 import { FORMATOS_ADMITIDOS, TIPOS_DE_ARCHIVO, pesoLegible, revisarAdjunto } from '@/lib/adjuntos';
+import { getSectoresDelCanal, type SectorDelCanal } from '@/services/territorio';
 import styles from './NeedForm.module.css';
 
 export interface ValoresDeNecesidad {
@@ -38,6 +39,8 @@ export interface ValoresDeNecesidad {
    * antiguo en texto libre, aún sin casar con el catálogo): no se manda.
    */
   communeCut?: string | null;
+  /** Sector del catálogo (`need_sector`). Obligatorio en altas nuevas. */
+  sectorCode?: string | null;
 }
 
 export interface DocumentoDelFormulario {
@@ -106,11 +109,25 @@ export function NeedForm({
    * guardar, sin nombre ni motivo.
    */
   const [archivoRechazado, setArchivoRechazado] = useState<string | null>(null);
+  const [sectores, setSectores] = useState<SectorDelCanal[]>([]);
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
     return () => {
       vivo.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    let activo = true;
+    getSectoresDelCanal()
+      .then((lista) => {
+        if (activo) setSectores(lista);
+      })
+      .catch(() => {
+        if (activo) setSectores([]);
+      });
+    return () => {
+      activo = false;
     };
   }, []);
 
@@ -178,6 +195,34 @@ export function NeedForm({
           onCambio={onCambio}
           modo="edicion"
           campoRechazado={campoRechazado}
+          comunaObligatoria
+        />
+      )}
+
+      {soloLectura ? (
+        <Input
+          id="need-sector"
+          label="Sector"
+          value={
+            sectores.find((s) => s.code === valores.sectorCode)?.name ||
+            valores.sectorCode ||
+            'No indicado'
+          }
+          readOnly
+        />
+      ) : (
+        <Select
+          id="need-sector"
+          label="Sector"
+          value={valores.sectorCode ?? ''}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+            onCambio({ sectorCode: e.target.value || null })
+          }
+          error={campoRechazado === 'sectorCode' ? AVISO_DEL_CAMPO : undefined}
+          options={[
+            { value: '', label: 'Elige un sector' },
+            ...sectores.map((s) => ({ value: s.code, label: s.name })),
+          ]}
         />
       )}
 

@@ -157,6 +157,7 @@ vi.mock('@/services/territorio', () => ({
   getComunasParaCombobox: vi.fn(async () => {
     throw new Error('El servidor no pudo atender la solicitud en este momento.');
   }),
+  getSectoresDelCanal: vi.fn(async () => [{ code: 'agro', name: 'Agroindustria' }]),
 }));
 
 /** El error tal como lo entrega el cliente HTTP: ya redactado para la persona. */

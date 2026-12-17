@@ -33,6 +33,10 @@ vi.mock('@/services/territorio', () => ({
     { cut: '16101', nombre: 'Chillán', region: '16' },
     { cut: '16103', nombre: 'Chillán Viejo', region: '16' },
   ]),
+  getSectoresDelCanal: vi.fn(async () => [
+    { code: 'salud', name: 'Salud' },
+    { code: 'educacion', name: 'Educación' },
+  ]),
 }));
 vi.mock('@/contexts/SessionContext', () => ({
   useSession: () => ({
@@ -65,18 +69,24 @@ beforeEach(() => {
   vi.mocked(attachNeedDocument).mockReset().mockResolvedValue({} as never);
 });
 
+async function elegirComunaYSector() {
+  const region = screen.getByRole('combobox', { name: 'Región' });
+  await waitFor(() => expect((region as HTMLInputElement).disabled).toBe(false));
+  fireEvent.focus(region);
+  fireEvent.click(await screen.findByRole('option', { name: 'Ñuble' }));
+  const comuna = screen.getByRole('combobox', { name: 'Comuna' });
+  await waitFor(() => expect((comuna as HTMLInputElement).disabled).toBe(false));
+  fireEvent.focus(comuna);
+  fireEvent.click(await screen.findByRole('option', { name: 'Chillán' }));
+  await waitFor(() => expect(screen.getByLabelText('Sector')).toBeTruthy());
+  fireEvent.change(screen.getByLabelText('Sector'), { target: { value: 'salud' } });
+}
+
 async function rellenar() {
   render(<NewNeedPage />);
   fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Riego' } });
   fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Se pierde agua.' } });
-  const region = screen.getByRole('combobox', { name: 'Región (opcional)' });
-  await waitFor(() => expect((region as HTMLInputElement).disabled).toBe(false));
-  fireEvent.focus(region);
-  fireEvent.click(await screen.findByRole('option', { name: 'Ñuble' }));
-  const comuna = screen.getByRole('combobox', { name: 'Comuna (opcional)' });
-  await waitFor(() => expect((comuna as HTMLInputElement).disabled).toBe(false));
-  fireEvent.focus(comuna);
-  fireEvent.click(await screen.findByRole('option', { name: 'Chillán' }));
+  await elegirComunaYSector();
 }
 
 describe('registrar necesidad · paso 1 del flujo', () => {
@@ -87,15 +97,16 @@ describe('registrar necesidad · paso 1 del flujo', () => {
       'need-title',
       'need-description',
     ]);
-    expect(screen.getByRole('combobox', { name: 'Región (opcional)' })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Comuna (opcional)' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Región' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Comuna' })).toBeTruthy();
+    expect(screen.getByLabelText('Sector')).toBeTruthy();
     expect(screen.getByLabelText('Adjuntar archivo')).toBeTruthy();
     expect(
       screen.getByText(/Se guarda como borrador privado: sólo Agrícola Las Vegas lo ve/),
     ).toBeTruthy();
     await waitFor(() =>
       expect(
-        (screen.getByRole('combobox', { name: 'Región (opcional)' }) as HTMLInputElement).disabled,
+        (screen.getByRole('combobox', { name: 'Región' }) as HTMLInputElement).disabled,
       ).toBe(false),
     );
     expect(await axe(container)).toHaveNoViolations();
@@ -110,6 +121,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
       description: 'Se pierde agua.',
       // El nombre lo deriva el servidor del catálogo; aquí viaja el código.
       communeCut: '16101',
+      sectorCode: 'salud',
     });
   });
 
@@ -128,7 +140,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
 
   it('si un adjunto no sube, el borrador no se duplica: va a la ficha y lo dice', async () => {
     vi.mocked(attachNeedDocument).mockRejectedValue(new Error('413'));
-    render(<NewNeedPage />);
+    await rellenar();
     fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
       target: { files: [new File(['x'], 'grande.pdf', { type: 'application/pdf' })] },
     });
@@ -146,7 +158,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
       .mockRejectedValueOnce(
         new Error('Ese PDF lleva acciones automáticas dentro y no se admite.'),
       );
-    render(<NewNeedPage />);
+    await rellenar();
     for (const nombre of ['ficha.pdf', 'contrato firmado.pdf']) {
       fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
         target: { files: [new File(['%PDF-1.4'], nombre, { type: 'application/pdf' })] },
@@ -165,7 +177,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
   it('un Word se rechaza AL ELEGIRLO, con su nombre y qué hacer: no entra a la lista ni se intenta subir', async () => {
     // El recorrido que falló el 02-10-2026: el Word entraba a «pendientes», el
     // borrador se creaba y el rechazo llegaba después, sin nombre ni motivo.
-    render(<NewNeedPage />);
+    await rellenar();
     fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
       target: {
         files: [
@@ -206,7 +218,7 @@ describe('registrar necesidad · paso 1 del flujo', () => {
     render(<NewNeedPage />);
     await waitFor(() =>
       expect(
-        (screen.getByRole('combobox', { name: 'Región (opcional)' }) as HTMLInputElement).disabled,
+        (screen.getByRole('combobox', { name: 'Región' }) as HTMLInputElement).disabled,
       ).toBe(false),
     );
     fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
@@ -356,8 +368,17 @@ describe('#338 · guardar no crea dos necesidades', () => {
 });
 
 describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin título»', () => {
-  it('al pulsar «Guardar borrador» con el formulario vacío, no crea y muestra el diálogo de confirmación', async () => {
+  it('sin comuna ni sector, el formulario vacío no crea ni abre el diálogo: pide la comuna', async () => {
+    render(<NewNeedPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    expect(createNeed).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toMatch(/comuna del catálogo/i);
+  });
+
+  it('con comuna y sector, título vacío pide confirmación antes de crear «Sin título»', async () => {
     const { container } = render(<NewNeedPage />);
+    await elegirComunaYSector();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
     expect(createNeed).not.toHaveBeenCalled();
@@ -365,7 +386,7 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
     const dialogo = await screen.findByRole('dialog');
     expect(dialogo).toBeDefined();
     expect(screen.getByText('¿Guardar borrador sin contenido?')).toBeDefined();
-    expect(screen.getByText(/El formulario está completamente vacío/)).toBeDefined();
+    expect(screen.getByText(/Todavía no hay título ni descripción/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Guardar como «Sin título»' })).toBeDefined();
 
     expect(await axe(container)).toHaveNoViolations();
@@ -378,6 +399,7 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
 
   it('al confirmar en el diálogo, crea el borrador «Sin título» y navega a la ficha', async () => {
     render(<NewNeedPage />);
+    await elegirComunaYSector();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
     const confirmar = await screen.findByRole('button', { name: 'Guardar como «Sin título»' });
@@ -385,10 +407,14 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
     expect(createNeed).toHaveBeenCalledTimes(1);
+    expect(createNeed).toHaveBeenCalledWith(
+      expect.objectContaining({ communeCut: '16101', sectorCode: 'salud' }),
+    );
   });
 
-  it('al pulsar «Guardar y revisar con el asistente» con todo vacío, pide confirmación y al confirmar navega con asistente=1', async () => {
+  it('al pulsar «Guardar y revisar con el asistente» con título vacío, pide confirmación y al confirmar navega con asistente=1', async () => {
     render(<NewNeedPage />);
+    await elegirComunaYSector();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar y revisar con el asistente' }));
 
     expect(createNeed).not.toHaveBeenCalled();
@@ -401,15 +427,13 @@ describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin t�
     expect(createNeed).toHaveBeenCalledTimes(1);
   });
 
-  it('si el título tiene texto, guarda directamente sin diálogo', async () => {
+  it('sin comuna o sector no crea: pide completar calidad en origen', async () => {
     render(<NewNeedPage />);
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Nueva necesidad' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
-    expect(createNeed).toHaveBeenCalledWith({
-      title: 'Nueva necesidad',
-    });
+    expect(screen.getByRole('alert').textContent).toMatch(/comuna del catálogo/i);
+    expect(createNeed).not.toHaveBeenCalled();
   });
 });

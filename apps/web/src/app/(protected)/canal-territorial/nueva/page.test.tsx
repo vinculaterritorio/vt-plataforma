@@ -80,8 +80,8 @@ async function rellenarSinDeclarar(omitir?: 'Título' | 'Tipo de beneficiario' |
   if (omitir !== 'Título') {
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Agua en el canal' } });
   }
-  await elegir('Región (opcional)', 'Ñuble');
-  await elegir('Comuna (opcional)', 'Chillán');
+  await elegir('Región', 'Ñuble');
+  await elegir('Comuna', 'Chillán');
   await elegir('Sector', 'Salud');
   if (omitir !== 'Tipo de beneficiario') await elegir('Tipo de beneficiario', 'Personas');
   if (omitir !== 'Urgencia') await elegir('Urgencia', 'Media');

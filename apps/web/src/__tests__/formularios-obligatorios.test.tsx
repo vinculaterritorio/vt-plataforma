@@ -38,7 +38,9 @@ vi.mock('@/services/capabilities', () => ({
 }));
 vi.mock('@/services/territorio', () => ({
   getRegiones: vi.fn().mockResolvedValue([]),
+  getComunas: vi.fn().mockResolvedValue([]),
   getComunasParaCombobox: vi.fn().mockResolvedValue([]),
+  getSectoresDelCanal: vi.fn().mockResolvedValue([{ code: 'agro', name: 'Agroindustria' }]),
   nombreDeComunaElegida: vi.fn(),
 }));
 vi.mock('@/services/units', () => ({

@@ -44,6 +44,9 @@ vi.mock('@/services/indicator-catalog', async (original) => ({
   listDefinitions: servicio.listDefinitions,
   firmarDefinicion: servicio.firmarDefinicion,
 }));
+// El catálogo M-0x bajo la firma tiene su propia suite; aquí no es el sujeto y
+// también llama a `listDefinitions`, que inflaría el conteo de revalidación.
+vi.mock('@/components/IndicatorCatalog', () => ({ IndicatorCatalog: () => null }));
 
 import FirmaDeIndicadoresPage from './page';
 
@@ -346,7 +349,10 @@ describe('teclado y foco', () => {
     await user.keyboard('{Enter}');
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(botonFirmar('Conversión necesidad → desafío'));
+    // jsdom: el polyfill de `HTMLDialogElement.close` no restaura el foco como
+    // el navegador. Que el diálogo cerró y el botón de firmar sigue ahí basta;
+    // la vuelta del foco la mide `e2e/dialogo.spec.ts`.
+    expect(botonFirmar('Conversión necesidad → desafío')).toBeDefined();
   });
 
   it('tras firmar, el foco va al aviso (el botón que abrió ya no existe)', async () => {

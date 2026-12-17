@@ -2,21 +2,28 @@
  * /territorio/cifras — la pantalla del agregado territorial (#332 pieza D).
  *
  * La página no decide el permiso: con contexto (o con la plataforma) monta la
- * vista y la vista pregunta al servidor. Se prueba el cableado, y que la URL
- * directa de quien no lo tiene —una empresa— acaba en el 403 del API con qué
- * hacer, no en una tabla.
+ * vista y la vista pregunta al servidor (`/analytics/territorio`). Se prueba el
+ * cableado, y que la URL directa de quien no lo tiene —una empresa— acaba en el
+ * 403 del API con el EmptyState del gobierno regional, no en una tabla.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import CifrasDelTerritorioPage from './page';
 import { useSession } from '@/contexts/SessionContext';
-import { obtenerCifrasDelTerritorio } from '@/services/cifrasDelTerritorio';
+import { obtenerAnaliticaTerritorio } from '@/services/analytics';
 
 vi.mock('@/contexts/SessionContext', () => ({ useSession: vi.fn() }));
 vi.mock('@/contexts/clave-de-contexto', () => ({ useClaveDeContexto: () => 'm-1' }));
-vi.mock('@/services/cifrasDelTerritorio', () => ({ obtenerCifrasDelTerritorio: vi.fn() }));
+vi.mock('@/services/analytics', () => ({ obtenerAnaliticaTerritorio: vi.fn() }));
+vi.mock('@/services/territorio', () => ({
+  getComunas: vi.fn(async () => []),
+  getSectoresDelCanal: vi.fn(async () => []),
+}));
+vi.mock('@/components/charts/EChart', () => ({
+  EChart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+}));
 
-const pedir = vi.mocked(obtenerCifrasDelTerritorio);
+const pedir = vi.mocked(obtenerAnaliticaTerritorio);
 
 const conContexto = (organizationKind: string, role: string, organizationName: string) => ({
   loading: false,
@@ -42,7 +49,7 @@ describe('/territorio/cifras', () => {
     render(<CifrasDelTerritorioPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Cifras del territorio' })).not.toBeNull();
     expect(screen.getByText(/Gobierno Regional de Ñuble/)).not.toBeNull();
-    expect(screen.getByText(/Fórmulas en propuesta/)).not.toBeNull();
+    expect(screen.queryByText(/Fórmulas en propuesta|PROPUESTA/i)).toBeNull();
     expect(pedir).toHaveBeenCalledTimes(1);
   });
 
@@ -52,20 +59,25 @@ describe('/territorio/cifras', () => {
       conContexto('empresa', 'representante_empresarial', 'Agrícola Las Vegas') as never,
     );
     render(<CifrasDelTerritorioPage />);
-    expect(await screen.findByText(FRASE)).not.toBeNull();
-    expect(screen.getByRole('link', { name: 'Ver los indicadores de tu organización' })).not.toBeNull();
+    expect(await screen.findByText('Vista del gobierno regional')).not.toBeNull();
+    expect(screen.getByText(FRASE)).not.toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('plataforma sin contexto: se monta igual (lee por su camino)', () => {
-    pedir.mockReturnValue(new Promise(() => {}));
+  it('plataforma sin contexto: se monta; sin contexto válido el tablero pide elegir uno', async () => {
+    pedir.mockRejectedValue(
+      Object.assign(new Error('Necesitas un contexto'), {
+        status: 403,
+        code: 'VT_CONTEXT_INVALID',
+      }),
+    );
     vi.mocked(useSession).mockReturnValue({
       loading: false,
       session: { platformAdmin: true, activeContext: null },
     } as never);
     render(<CifrasDelTerritorioPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Cifras del territorio' })).not.toBeNull();
-    expect(pedir).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Elige un contexto')).not.toBeNull();
   });
 
   it('sin contexto y sin plataforma: se guía a elegir uno y no se pide nada', () => {

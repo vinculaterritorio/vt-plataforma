@@ -38,6 +38,10 @@ vi.mock('@/services/territorio', () => ({
   ]),
   getComunas: vi.fn(),
   getComunasParaCombobox: vi.fn(async (region: string) => COMUNAS.filter((c) => c.region === region)),
+  getSectoresDelCanal: vi.fn(async () => [
+    { code: 'agroindustria', name: 'Agroindustria' },
+    { code: 'salud', name: 'Salud' },
+  ]),
 }));
 
 const cambios = vi.fn();
@@ -60,8 +64,8 @@ function Banco({ iniciales, campoRechazado }: { iniciales: ValoresDeNecesidad; c
 }
 
 const VACIA: ValoresDeNecesidad = { title: 'Riego', description: 'Se pierde agua.', territory: null };
-const region = () => screen.getByRole('combobox', { name: 'Región (opcional)' }) as HTMLInputElement;
-const comuna = () => screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement;
+const region = () => screen.getByRole('combobox', { name: 'Región' }) as HTMLInputElement;
+const comuna = () => screen.getByRole('combobox', { name: 'Comuna' }) as HTMLInputElement;
 
 beforeEach(() => {
   cambios.mockReset();
@@ -155,10 +159,12 @@ describe('NeedForm · al editar, la comuna se precarga por su código', () => {
     expect(cambios).not.toHaveBeenCalled();
   });
 
-  it('si el catálogo no carga no afirma que «no coincide»: dice que no se pudo cargar', async () => {
+  it('si el catálogo no carga no afirma que «no coincide»: pide elegir comuna del catálogo', async () => {
     vi.mocked(getComunas).mockRejectedValue(new Error('503'));
     render(<Banco iniciales={{ ...VACIA, territory: 'San Carlos', communeCut: '16301' }} />);
-    expect(await screen.findByText(/No se pudo cargar el listado de comunas para mostrarlo/)).toBeTruthy();
+    expect(
+      await screen.findByText(/Territorio guardado: «San Carlos»\. Elige una comuna del catálogo/),
+    ).toBeTruthy();
     expect(screen.queryByText(/No coincide con una comuna del listado/)).toBeNull();
     expect(cambios).not.toHaveBeenCalled();
   });
@@ -174,7 +180,7 @@ describe('NeedForm · errores y accesibilidad de la comuna', () => {
 
   it('Región y Comuna tienen etiqueta visible, no sólo placeholder', () => {
     render(<Banco iniciales={VACIA} />);
-    for (const rotulo of ['Región (opcional)', 'Comuna (opcional)']) {
+    for (const rotulo of ['Región', 'Comuna']) {
       const etiqueta = screen.getByText(rotulo);
       expect(etiqueta.tagName).toBe('LABEL');
     }

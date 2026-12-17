@@ -246,7 +246,7 @@ export function SelectorRegionComuna({
         <p id={`${id}-region-ayuda`} className={styles.ayuda}>
           {sinCatalogo
             ? comunaObligatoria
-              ? 'No se pudo cargar el listado de regiones. Reinténtalo antes de enviar.'
+              ? 'No se pudo cargar el listado de regiones. Reintenta antes de guardar.'
               : 'No se pudo cargar el listado de regiones. Puedes guardar igual y elegir el territorio más tarde.'
             : 'Elige la región para poder elegir la comuna.'}
         </p>
@@ -271,14 +271,14 @@ export function SelectorRegionComuna({
         />
         <p id={`${id}-commune-ayuda`} className={styles.ayuda}>
           {sinComunas
-            ? 'No se pudo cargar el listado de comunas de esa región. Puedes guardar igual y elegir la comuna más tarde, o volver a elegir la región para intentarlo de nuevo.'
+            ? 'No se pudo cargar el listado de comunas de esa región. Vuelve a elegir la región para intentarlo de nuevo.'
             : sinPrecarga && territorio
-              ? `Territorio guardado: «${territorio}». No se pudo cargar el listado de comunas para mostrarlo aquí; se conserva tal cual si guardas.`
+              ? `Territorio guardado: «${territorio}». Elige una comuna del catálogo para continuar.`
               : fueraDeCatalogo && territorio
-                ? `Territorio guardado: «${territorio}». No coincide con una comuna del listado; se conserva hasta que elijas otra.`
+                ? `Territorio guardado: «${territorio}». No coincide con el listado; elige una comuna del catálogo.`
                 : conciliada && territorio
                   ? `«${territorio}» estaba escrito como texto libre y coincide con una comuna del listado: se guarda con su código oficial.`
-                  : 'La comuna se guarda con su código oficial: así la necesidad aparece en el territorio correcto.'}
+                  : 'Obligatoria en necesidades nuevas. Se guarda con el código oficial del catálogo.'}
         </p>
       </div>
       {territorio && (

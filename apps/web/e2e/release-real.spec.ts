@@ -49,10 +49,8 @@ test('industry DB session → context → create/edit/private draft → challeng
   await expect(page.getByText(/Guardar no publica/)).toBeVisible();
   await page.locator('#need-title').fill('Trazabilidad de origen en miel');
   await page.locator('#need-description').fill('Sólo Agrícola Las Vegas debe verla');
-  await page.getByRole('combobox', { name: /Región/ }).fill('Ñuble');
-  await page.getByRole('option', { name: 'Ñuble', exact: true }).click();
-  await page.getByRole('combobox', { name: /Comuna/ }).fill('Quillón');
-  await page.getByRole('option', { name: 'Quillón', exact: true }).click();
+  const { elegirTerritorioYSector } = await import('./territorio-calidad');
+  await elegirTerritorioYSector(page, { comuna: 'Quillón', sector: 'medioambiente' });
   const created = page.waitForResponse(r => r.url().endsWith('/api/v1/needs') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
   const response = await created;

@@ -406,18 +406,47 @@ export const crearNecesidad = async (
    */
   // #005: el canal sólo se escribe desde una sesión territorial; el origen
   // lo fija la sesión, no el cliente.
-  const delCanal = ctx.organizationKind === "territorial" ? validarCamposDelCanal(input) : CAMPOS_DEL_CANAL_VACIOS;
+  // Canal: todos los campos del formulario. Plataforma/empresa: sector opcional
+  // en el parseo, pero comuna y sector pasan a ser obligatorios en el alta nueva
+  // (decisión de calidad en origen, 17-12-2026). Históricos con NULL se conservan.
+  const delCanal =
+    ctx.organizationKind === "territorial"
+      ? validarCamposDelCanal(input)
+      : {
+          ...CAMPOS_DEL_CANAL_VACIOS,
+          sectorCode:
+            typeof input.sectorCode === "string" && input.sectorCode.trim() !== ""
+              ? input.sectorCode.trim()
+              : null,
+        };
   const origin = ctx.organizationKind === "territorial" ? "canal_formulario" : "plataforma";
 
   /*
    * #005 (T010): el formulario del canal se envía completo o no se envía. La
    * comuna, el sector, el correo, el título (formulario.md), el tipo de
    * beneficiario y la urgencia (FR-016) y la declaración (FR-020) son del
-   * alta del canal, y su ausencia es un 400 que dice cuál falta. El alta de plataforma puede nacer sin
+   * alta del canal, y su ausencia es un 400 que dice cuál falta. El alta de
+   * plataforma (empresa) exige comuna del catálogo y sector; puede nacer sin
    * título (S-005). El guardado progresivo (`guardarBorrador`) sigue campo a
    * campo.
    */
   const tituloDelCanal = typeof input.title === "string" ? input.title.trim() : "";
+  if (ctx.organizationKind === "empresa") {
+    if (typeof pedida !== "string") {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta la comuna del catálogo y no se guardó nada. Elígela de la lista y vuelve a enviar.",
+        [{ field: "communeCut" }],
+      );
+    }
+    if (delCanal.sectorCode === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el sector y no se guardó nada. Elígelo de la lista y vuelve a enviar.",
+        [{ field: "sectorCode" }],
+      );
+    }
+  }
   if (ctx.organizationKind === "territorial") {
     if (typeof pedida !== "string") {
       throw new DomainError(

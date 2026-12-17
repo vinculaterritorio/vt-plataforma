@@ -64,6 +64,7 @@ import {
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import { ConfirmarFirmaDeIndicador } from '@/components/ConfirmarFirmaDeIndicador';
+import { IndicatorCatalog } from '@/components/IndicatorCatalog';
 import { useAvisoConFoco } from '@/components/memberships/useAvisoConFoco';
 import styles from '../../needs/page.module.css';
 import formStyles from '../../needs/[id]/page.module.css';
@@ -112,8 +113,8 @@ export default function FirmaDeIndicadoresPage() {
             <>
               No tienes permiso para firmar indicadores. Firmar una fórmula es de quien
               administra la plataforma, porque queda acordada para todo el ecosistema.
-              Si necesitas ese acceso, pídeselo a quien la administra. El catálogo y el
-              estado de cada fórmula se pueden consultar en{' '}
+              Si necesitas ese acceso, pídeselo a quien la administra. Las cifras del
+              día a día están en{' '}
               <Link href="/indicators">Cifras de operación</Link>.
             </>
           }
@@ -320,6 +321,15 @@ function CatalogoParaFirmar({
           onCancelar={cancelar}
         />
       )}
+
+      <div className={styles.header}>
+        <h2 className={styles.title}>Catálogo y mediciones</h2>
+        <p className={formStyles.caption}>
+          Definiciones M-0x (propuestas o firmadas) y registro de mediciones. No
+          forma parte del tablero operativo de cada organización.
+        </p>
+      </div>
+      <IndicatorCatalog />
     </Marco>
   );
 }

@@ -265,11 +265,12 @@ describe("#332 C · el gobierno regional cuenta las cifras de su región (0117, 
       const c = await cifras(sid.gore);
       expect(Object.keys(c).sort()).toEqual(["ambito", "aviso", "celdas", "kind", "metricas", "propuesta", "umbralSmallN", "ventana"]);
       expect(c.kind).toBe("territorial");
-      expect(c.propuesta).toBe(true);
-      expect(c.aviso).toMatch(/PROPUESTA/);
-      expect(c.aviso).toMatch(/no son .*resultado atribuible/);
+      expect(c.propuesta).toBe(false);
+      expect(c.aviso).not.toMatch(/PROPUESTA|warehouse/i);
+      expect(c.aviso).toMatch(/territorio|decisiones/i);
       expect(c.ambito).toEqual({ tipo: "observacion", region: REGION });
-      expect(c.umbralSmallN).toBe(K_SMALL_N);
+      // Vista interna (17-12-2026): no blankea por k.
+      expect(c.umbralSmallN).toBe(0);
       expect(c.ventana).toEqual({ tipo: "meses", desde: mes(11), hasta: mes(0), meses: 12 });
       expect(c.metricas.map((m) => m.id)).toEqual(["M-03", "M-04", "M-05"]);
       expect(c.celdas).toHaveLength(72);
@@ -293,37 +294,33 @@ describe("#332 C · el gobierno regional cuenta las cifras de su región (0117, 
     });
   });
 
-  describe("N · small-N", () => {
-    it("N1 · bajo k de casos (3 de 3 empresas, hace un mes) → null, sin n", async () => {
-      expect(resumen(celda(await cifras(sid.gore), "M-03", CODIGO, 1))).toBe("-|-|-|true");
+  describe("N · vista interna sin blankear por k", () => {
+    it("N1 · bajo k de casos (3 de 3 empresas) se publica igual", async () => {
+      const r = resumen(celda(await cifras(sid.gore), "M-03", CODIGO, 1));
+      expect(r.endsWith("|false")).toBe(true);
+      expect(r.startsWith("-")).toBe(false);
     });
 
-    it("N2 · sin dato → null, nunca 0: M-04 sin desafíos, y un mes vacío", async () => {
+    it("N2 · sin desafíos el valor es 0 publicado, no null", async () => {
       const c = await cifras(sid.gore);
-      expect(resumen(celda(c, "M-04", CODIGO, 0))).toBe("-|-|-|true");
-      expect(resumen(celda(c, "M-03", CODIGO, 5))).toBe("-|-|-|true");
+      expect(resumen(celda(c, "M-04", CODIGO, 0))).toBe("0|0|0|false");
       for (const x of c.celdas) {
-        expect(x.suprimida, `${x.metrica} ${x.region} ${x.mes}`).toBe(x.valor === null);
-        if (x.metrica !== "M-05") expect(x.valor, `${x.metrica} ${x.region} ${x.mes}`).not.toBe(0);
-        if (!x.suprimida) {
-          expect(x.nCasos!).toBeGreaterThanOrEqual(K_SMALL_N);
-          expect(x.nOrganizaciones!).toBeGreaterThanOrEqual(K_SMALL_N);
-        }
+        expect(x.suprimida, `${x.metrica} ${x.region} ${x.mes}`).toBe(false);
+        expect(x.valor).not.toBeNull();
       }
     });
 
-    it("N3 · con VT_SMALL_N_THRESHOLD = 6 se endurece: el 5 de Aysén se esconde", async () => {
+    it("N3 · VT_SMALL_N_THRESHOLD no blankea la vista interna", async () => {
       const antes = process.env.VT_SMALL_N_THRESHOLD;
       process.env.VT_SMALL_N_THRESHOLD = "6";
       try {
         const c = await cifras(sid.gore);
-        expect(c.umbralSmallN).toBe(6);
-        expect(resumen(celda(c, "M-03", CODIGO, 0))).toBe("-|-|-|true");
+        expect(c.umbralSmallN).toBe(0);
+        expect(resumen(celda(c, "M-03", CODIGO, 0))).toBe("5|5|5|false");
       } finally {
         if (antes === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
         else process.env.VT_SMALL_N_THRESHOLD = antes;
       }
-      expect(resumen(celda(await cifras(sid.gore), "M-03", CODIGO, 0))).toBe("5|5|5|false");
     });
   });
 
@@ -360,23 +357,23 @@ describe("#332 C · el gobierno regional cuenta las cifras de su región (0117, 
   });
 
   describe("P · la plataforma, por su camino (6.7)", () => {
-    it("P1 · 200 sin contexto: 16 regiones y «Sin ubicar», 612 celdas, con las mismas invariantes", async () => {
+    it("P1 · 200 sin contexto: 16 regiones y «Sin ubicar», 612 celdas, sin blankear por k", async () => {
       const c = await cifras(SID_ADMIN);
       expect(c.ambito).toEqual({ tipo: "plataforma", region: null });
-      expect(c.umbralSmallN).toBe(K_SMALL_N);
+      expect(c.umbralSmallN).toBe(0);
+      expect(c.propuesta).toBe(false);
       expect(c.celdas).toHaveLength(3 * 17 * 12);
       expect(new Set(c.celdas.map((x) => x.regionCodigo)).size).toBe(17);
       expect(c.celdas.filter((x) => x.regionCodigo === null).every((x) => x.region === "Sin ubicar")).toBe(true);
       for (const x of c.celdas) {
-        expect(x.suprimida).toBe(x.valor === null);
-        if (!x.suprimida) {
-          expect(x.nCasos!).toBeGreaterThanOrEqual(K_SMALL_N);
-          expect(x.nOrganizaciones!).toBeGreaterThanOrEqual(K_SMALL_N);
-        }
+        expect(x.suprimida).toBe(false);
+        expect(x.valor).not.toBeNull();
+        expect(x.nCasos!).toBeGreaterThanOrEqual(0);
+        expect(x.nOrganizaciones!).toBeGreaterThanOrEqual(0);
       }
-      // La partida está dentro: Aysén del mes en curso tiene al menos sus 5 casos (o está escondida).
+      // La partida de Aysén del mes en curso sigue visible con su conteo real.
       const aysen = celda(c, "M-03", CODIGO, 0)!;
-      expect(aysen.suprimida || (aysen.nCasos ?? 0) >= 5).toBe(true);
+      expect(aysen.nCasos ?? 0).toBeGreaterThanOrEqual(5);
     });
   });
 

@@ -124,6 +124,12 @@ export function construirBase({ base, clave, raiz = RAIZ, psql, registrar = () =
   // GORE + regional_observation (#332/#355): superusuario por el sello del disparador.
   psql(SUPERUSUARIO, base, ["-q", "-v", "ON_ERROR_STOP=1", "-f", "-"], readFileSync(join(raiz, "db", "seeds", "gobierno-regional-dev.sql")));
   psql(SUPERUSUARIO, base, ["-q", "-v", "ON_ERROR_STOP=1", "-f", "-"], readFileSync(join(raiz, "db", "seeds", "indicadores-propuestos.sql")));
+  // Tableros ECharts: serie, embudo, calor y calidad con datos variados.
+  // Opcional: el árbol mínimo de pruebas unitarias de e2e-entorno no lo trae.
+  const analiticaTablero = join(raiz, "db", "seeds", "analitica-tablero.sql");
+  if (existsSync(analiticaTablero)) {
+    psql("vt_migrator", base, ["-q", "-v", "ON_ERROR_STOP=1", "-f", "-"], readFileSync(analiticaTablero));
+  }
   const tablas = psql(SUPERUSUARIO, base, ["-qAtc", "SELECT count(*) FROM pg_tables WHERE schemaname='public'"]).trim();
   const recibos = psql(SUPERUSUARIO, base, ["-qAtc", "SELECT count(*) FROM schema_migration"]).trim();
   registrar(`sembrada: ${tablas} tablas, ${recibos} recibos`);

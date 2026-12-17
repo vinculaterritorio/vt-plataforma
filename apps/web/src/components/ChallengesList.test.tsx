@@ -134,7 +134,9 @@ describe('lista de desafíos — el vacío tiene salida (#224)', () => {
     });
     const vacio = titulo.closest('[role="status"]') as HTMLElement;
     expect(within(vacio).getByText(/Guardar no publica/)).toBeDefined();
-    expect(within(vacio).getByText(/Elegir una necesidad para convertir/)).toBeDefined();
+    // La salida operativa vive en el PageHeader de /challenges (acción principal);
+    // el vacío explica el camino sin duplicar el llamado.
+    expect(within(vacio).getByText(/nace al convertir una necesidad/)).toBeDefined();
   });
 
   it('a quien NO puede convertir no le ofrece el enlace, y le dice quién lo hace', async () => {

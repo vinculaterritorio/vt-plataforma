@@ -95,6 +95,15 @@ export const SEMILLA = {
     identityId: "00000000-0000-4000-8000-000000000032",
     organizationId: "00000000-0000-4000-8000-000000000004",
   },
+  /**
+   * Patricia Gore: gestor_regional en el Gobierno Regional de Ñuble
+   * (kind=estado + regional_observation vigente). Semilla en analitica-tablero.sql.
+   */
+  patriciaGore: {
+    identityId: "00000000-0000-4000-8000-0000000000c0",
+    organizationId: "00000000-0000-4000-8000-0000000000a0",
+    role: "gestor_regional",
+  },
 } as const;
 
 export type Persona = keyof typeof SEMILLA;

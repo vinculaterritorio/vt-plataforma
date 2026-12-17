@@ -99,7 +99,16 @@ const interaccionesDeIa = (org: string) =>
   valor(`select count(*)::text from ai_interaction where organization_id = ${lit(org)}`);
 
 async function crearPorElApi(api: APIRequestContext, titulo: string): Promise<string> {
-  const alta = await api.post("/api/v1/needs", { data: { title: titulo, description: DESCRIPCION } });
+  // Calidad en origen: communeCut + sectorCode obligatorios al alta.
+  const alta = await api.post("/api/v1/needs", {
+    data: {
+      title: titulo,
+      description: DESCRIPCION,
+      communeCut: "16101",
+      territory: "Chillán",
+      sectorCode: "medioambiente",
+    },
+  });
   expect(alta.status(), `alta de «${titulo}»: ${await alta.text()}`).toBe(201);
   return ((await alta.json()) as { id: string }).id;
 }

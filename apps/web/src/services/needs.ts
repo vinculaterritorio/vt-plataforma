@@ -74,6 +74,8 @@ export interface NeedDraftInput {
   territory?: string | null;
   /** Con código, el servidor valida contra el catálogo y deriva `territory` (#296). */
   communeCut?: string | null;
+  /** Sector del catálogo (`need_sector`). Obligatorio en altas nuevas de empresa. */
+  sectorCode?: string | null;
   /**
    * La `version` que la pantalla leyó (B-06, #316). El contrato la deja
    * opcional, pero sin ella el servidor no tiene precondición y el último que

@@ -1180,12 +1180,12 @@
     }
   ],
   "denominador": {
-    "medido_el": "2026-12-16",
+    "medido_el": "2026-12-17",
     "rutas_distintas_que_llama_la_web": 60,
     "rutas_del_set": 42,
     "cubiertas": 30,
     "sin_cubrir": 30,
-    "nota": "Se recalcula con node scripts/denominador-del-humo.mjs. Subió +1 con /internships/frameworks (#478)."
+    "nota": "Se recalcula con node scripts/denominador-del-humo.mjs. Subió a 60 con /analytics/* (tableros ECharts)."
   },
   "sesiones": {
     "$nota": "Qué tiene que decir GET /api/v1/session de cada fichero de SMOKE_SESIONES antes de sondear nada. Si no coincide, el humo sale NO MEDIDO (2): una cookie con el nombre de otro rol no mide ese rol. administracion_plataforma lleva contexto en una organización propia porque las políticas de dominio exigen contexto activo (policy.guard.ts, DOMAIN_POLICIES); sin contexto, esas filas dan 403 VT_CONTEXT_INVALID (medido el 20-10, CORRIDA_LOCAL_2026-10-20.md).",
