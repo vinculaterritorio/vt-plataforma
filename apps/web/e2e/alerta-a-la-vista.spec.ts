@@ -180,6 +180,19 @@ function responder(ruta: string): { cuerpo: unknown; total?: number } {
   if (ruta.startsWith("/funding/calls")) return { cuerpo: [], total: 0 };
   if (ruta === "/capability-taxonomy") return { cuerpo: [] };
   if (ruta.startsWith("/projects")) return { cuerpo: [], total: 0 };
+  // Tablero de prácticas: no devolver `[]` (tumba `.embudo.map`).
+  if (ruta.startsWith("/analytics/")) {
+    return {
+      cuerpo: {
+        kind: "analitica_practicas",
+        aviso: "Maqueta e2e",
+        embudo: [],
+        tasaTermino: null,
+        notas: { p50: null, p90: null, n: 0, histograma: [] },
+        horas: { p50: null, p90: null, n: 0, histograma: [] },
+      },
+    };
+  }
   return { cuerpo: [] };
 }
 

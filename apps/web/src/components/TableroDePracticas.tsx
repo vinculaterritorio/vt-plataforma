@@ -49,7 +49,8 @@ export function TableroDePracticas() {
   }, [ventana]);
 
   const embudoOpt: EChartsOption | null = useMemo(() => {
-    if (!datos) return null;
+    const embudo = datos?.embudo;
+    if (!embudo || embudo.length === 0) return null;
     return {
       tooltip: { trigger: 'item' },
       series: [
@@ -65,7 +66,7 @@ export function TableroDePracticas() {
             overflow: 'truncate',
           },
           labelLine: { show: false },
-          data: datos.embudo.map((e) => ({ name: e.etapa, value: e.valor })),
+          data: embudo.map((e) => ({ name: e.etapa, value: e.valor })),
         },
       ],
     };
@@ -107,7 +108,8 @@ export function TableroDePracticas() {
       />
     );
   }
-  if (!datos) return null;
+  // Un mock/intercept que responde `[]` no es un tablero: no tumbar /internships.
+  if (!datos || Array.isArray(datos) || !Array.isArray(datos.embudo)) return null;
 
   return (
     <div className={styles.contenedor}>
@@ -135,7 +137,7 @@ export function TableroDePracticas() {
           Resumen de prácticas
         </h2>
         <ul className={styles.kpis}>
-          {datos.embudo.map((e) => (
+          {(datos.embudo ?? []).map((e) => (
             <li key={e.etapa} className={styles.kpi}>
               <h3>{e.etapa}</h3>
               <p className={styles.kpiValor}>{RECUENTO.format(e.valor)}</p>

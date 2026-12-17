@@ -113,7 +113,8 @@ export function TableroDeRol() {
       />
     );
   }
-  if (!datos) return null;
+  // Un mock/intercept que responde `[]` no es un tablero.
+  if (!datos || Array.isArray(datos) || !Array.isArray(datos.kpis)) return null;
 
   const cap = datos.capacidadesVsDemanda;
 
@@ -204,13 +205,13 @@ export function TableroDeRol() {
         </section>
       )}
 
-      {datos.calidad.length > 0 && (
+      {(datos.calidad?.length ?? 0) > 0 && (
         <section aria-labelledby="calidad-rol">
           <h2 id="calidad-rol" className={styles.seccionTitulo}>
             Calidad de datos
           </h2>
           <ul className={styles.alertas}>
-            {datos.calidad.map((c) => (
+            {datos.calidad!.map((c) => (
               <li key={c.indicador}>
                 {c.indicador}:{' '}
                 {c.sinRegistros || c.porcentaje == null
