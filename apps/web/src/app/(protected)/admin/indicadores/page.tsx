@@ -301,10 +301,16 @@ function CatalogoParaFirmar({
         </>
       )}
 
-      {abierta && (
+      {/*
+       * El diálogo queda montado y sólo cambia `open`. Montarlo al abrir
+       * (`{abierta && …}`) bajo StrictMode de `next dev` (el arnés e2e)
+       * dispara el `close` del desmontaje y cancela la firma al instante.
+       * Misma forma que el otorgar de `/memberships`.
+       */}
+      {lista.length > 0 && (
         <ConfirmarFirmaDeIndicador
-          open
-          definicion={abierta}
+          open={abierta !== null}
+          definicion={abierta ?? lista[0]!}
           firmante={firmante}
           firmando={firmando}
           onConfirmar={() => void confirmar()}

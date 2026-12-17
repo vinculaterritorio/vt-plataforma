@@ -190,7 +190,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           description={
             consulta
               ? `Nada en la oferta menciona «${consulta}». Vacía el campo para ver todo lo que hay.`
-              : 'Una oferta nace en borrador y sólo la ven las demás instituciones cuando se publica. Se crea en el bloque de abajo.'
+              : 'Una oferta nace en borrador y sólo la ven las demás instituciones cuando se publica. Usa «+ Nueva oferta» para registrarla.'
           }
         />
       ) : (

@@ -1,11 +1,19 @@
 /* Promovido desde apps/web NeedsList (#126). El redondeo es de la caja, no de cada segmento. */
 .grupo {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: stretch;
+  max-width: 100%;
   border: var(--vt-border-hair) solid var(--vt-sem-border-control);
   border-radius: var(--vt-radius-sm);
-  overflow: hidden;
+  /*
+   * overflow-x: auto (no hidden): con muchas pestañas (Prácticas a 390 px)
+   * el scroll lateral tiene que mostrar el rótulo entero; hidden lo cortaba.
+   * El anillo de foco es inset, así que el scroll no lo recorta.
+   */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   background: var(--vt-sem-bg-surface);
 }
 
@@ -21,6 +29,8 @@
  * grupo unido; cajas sueltas era un cambio compartido que la rompía.
  */
 .grupo .segmento.segmento {
+  flex: 0 0 auto;
+  white-space: nowrap;
   border-radius: 0;
   border-color: transparent;
   background: var(--vt-sem-bg-surface);

@@ -31,6 +31,7 @@ async function captura(page: import("@playwright/test").Page, nombre: string) {
 
 test.describe("funciones · canal territorial", () => {
   test("Carla territorial envía un borrador por el canal", async ({ page, context }) => {
+    test.setTimeout(60_000);
     await entrarComo(context, {
       identityId: SEMILLA.carla.identityId,
       organizationId: TERRITORIAL,
@@ -41,29 +42,33 @@ test.describe("funciones · canal territorial", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
 
     const marca = `e2e-canal-${Date.now().toString(36)}`;
-    await page.getByLabel(/título/i).fill(marca);
-    const problema = page.getByLabel(/problema|descripci/i).first();
-    if (await problema.count()) {
-      await problema.fill("Necesidad de prueba del canal territorial para e2e.");
-    }
-    const correo = page.getByLabel(/correo/i).first();
-    if (await correo.count()) {
-      await correo.fill("canal.e2e@example.com");
-    }
-    // Selectores opcionales del formulario (sector, urgencia…): si existen, el primero.
-    for (const nombre of [/sector/i, /beneficiario/i, /urgencia/i]) {
-      const sel = page.getByLabel(nombre).first();
-      if (await sel.count()) {
-        await sel.selectOption({ index: 1 }).catch(() => undefined);
-      }
-    }
-    const declaro = page.getByRole("checkbox", { name: /declaro/i });
-    if (await declaro.count()) await declaro.check();
+    await page.getByLabel("Título", { exact: true }).fill(marca);
 
-    await page.getByRole("button", { name: /enviar borrador/i }).click();
-    await expect(page.getByText(new RegExp(marca, "i")).or(page.getByRole("status")).first()).toBeVisible({
-      timeout: 20_000,
-    });
+    // Comuna es obligatoria para enviar (aunque el rótulo diga opcional).
+    await page.getByRole("combobox", { name: /Región/ }).fill("Ñuble");
+    await page.getByRole("option", { name: "Ñuble", exact: true }).click();
+    await page.getByRole("combobox", { name: /Comuna/ }).fill("Chillán");
+    await page.getByRole("option", { name: "Chillán", exact: true }).click();
+
+    await page.getByRole("combobox", { name: "Sector" }).click();
+    await page.getByRole("option").first().click();
+    await page.getByRole("combobox", { name: "Tipo de beneficiario" }).click();
+    await page.getByRole("option", { name: "Personas", exact: true }).click();
+    await page.getByRole("combobox", { name: "Urgencia" }).click();
+    await page.getByRole("option", { name: "Media", exact: true }).click();
+
+    await page.getByLabel("El problema, con tus palabras").fill(
+      "Necesidad de prueba del canal territorial para e2e.",
+    );
+    await page.getByLabel("Correo de tu organización").fill("canal.e2e@example.com");
+    await page.getByRole("checkbox", { name: /Declaro que esta información/i }).check();
+
+    const enviar = page.getByRole("button", { name: "Enviar borrador" });
+    await expect(enviar).toBeEnabled({ timeout: 10_000 });
+    await enviar.click();
+    await expect(
+      page.getByText(new RegExp(marca, "i")).or(page.getByRole("status")).first(),
+    ).toBeVisible({ timeout: 20_000 });
     await captura(page, "canal-nueva-escritorio");
   });
 
@@ -81,8 +86,6 @@ test.describe("funciones · canal territorial", () => {
     await captura(page, "canal-validacion-390");
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // Si hay pendientes, abre el primero y ofrece Archivar (acto real).
-    const fila = page.getByRole("button", { name: /.+/ }).filter({ hasText: /.+/ }).first();
     const pendientes = page.getByRole("button", { name: /pendientes/i });
     if (await pendientes.count()) await pendientes.click();
 
@@ -116,10 +119,6 @@ test.describe("funciones · procesos y cifras (GORE)", () => {
     context,
   }) => {
     await entrarComo(context, "gore");
-    const byRegion = [];
-    page.on("request", (r) => {
-      if (/\/api\/v1\/network\/by-region/.test(r.url())) byRegion.push(r.url());
-    });
     await page.goto("/procesos", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1, name: /procesos/i })).toBeVisible({
       timeout: 20_000,
@@ -163,15 +162,25 @@ test.describe("funciones · admin con platform_admin", () => {
       page.getByRole("heading", { level: 1, name: /pr[aá]cticas|pol[ií]ticas/i }),
     ).toBeVisible({ timeout: 20_000 });
 
-    const lista = page.getByRole("list", { name: /pol[ií]ticas/i });
-    await expect(lista.or(page.getByRole("checkbox").first())).toBeVisible();
-    const caja = page.getByRole("checkbox").first();
+    await expect(page.getByRole("list", { name: "Políticas M07" })).toBeVisible();
+    const caja = page.getByRole("checkbox", { name: "Universidad postula (canal B)" });
+    await expect(caja).toBeVisible();
     const antes = await caja.isChecked();
+    const patch = page.waitForResponse(
+      (r) =>
+        /\/api\/v1\/admin\/practicas\/politicas/.test(r.url()) && r.request().method() === "PATCH",
+    );
     await caja.click();
-    await expect(caja).toHaveChecked(!antes, { timeout: 10_000 });
-    // Vuelve al valor original para no dejar la base sucia entre corridas.
+    expect((await patch).ok()).toBeTruthy();
+    await expect.poll(async () => caja.isChecked()).toBe(!antes);
+
+    const patch2 = page.waitForResponse(
+      (r) =>
+        /\/api\/v1\/admin\/practicas\/politicas/.test(r.url()) && r.request().method() === "PATCH",
+    );
     await caja.click();
-    await expect(caja).toHaveChecked(antes, { timeout: 10_000 });
+    expect((await patch2).ok()).toBeTruthy();
+    await expect.poll(async () => caja.isChecked()).toBe(antes);
 
     await captura(page, "admin-practicas-escritorio");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -188,16 +197,17 @@ test.describe("funciones · admin con platform_admin", () => {
       page.getByRole("heading", { level: 1, name: /indicador/i }),
     ).toBeVisible({ timeout: 20_000 });
 
-    const firmar = page.getByRole("button", { name: /firmar/i }).first();
-    if (await firmar.count()) {
-      await firmar.click();
-      await expect(
-        page.getByRole("button", { name: /s[ií], firmar|cancelar/i }).first(),
-      ).toBeVisible({ timeout: 10_000 });
-      await page.getByRole("button", { name: /cancelar/i }).click();
-    } else {
-      await expect(page.locator("main")).toContainText(/indicador|f[oó]rmula|propuest/i);
-    }
+    await expect(page.locator("main")).toContainText(/definiciones|propuestas|firmar/i);
+
+    const firmar = page.getByRole("button", { name: /Firmar la fórmula de/ }).first();
+    await expect(firmar).toBeVisible({ timeout: 15_000 });
+    await firmar.click();
+    const dialogo = page.locator("dialog").filter({ hasText: /Firmar la fórmula/ });
+    await expect(dialogo).toBeVisible({ timeout: 10_000 });
+    await expect(dialogo.getByRole("button", { name: "Sí, firmar la fórmula" })).toBeVisible();
+    await dialogo.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialogo).toBeHidden({ timeout: 10_000 });
+
     await captura(page, "admin-indicadores-escritorio");
     await page.setViewportSize({ width: 390, height: 844 });
     await captura(page, "admin-indicadores-390");

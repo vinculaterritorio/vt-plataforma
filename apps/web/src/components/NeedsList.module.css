@@ -376,16 +376,17 @@ button.titleLink {
 }
 
 /*
- * Pestañas de sección (Prácticas): a 390 px se envuelven con tipografía más
- * compacta para que «Asignaciones» se lea entero; sin scroll que corte el rótulo.
+ * Contenedor de las pestañas de Prácticas: el SegmentedFilter ya hace
+ * scroll horizontal con rótulos enteros; aquí sólo se evita que el padre
+ * comprima el grupo.
  */
 .filtrosUnaFila {
-  flex-wrap: wrap;
-  overflow-x: visible;
-  row-gap: var(--vt-space-sm);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
 }
 .filtrosUnaFila > * {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   max-width: 100%;
 }
 @media (max-width: 767px) {
