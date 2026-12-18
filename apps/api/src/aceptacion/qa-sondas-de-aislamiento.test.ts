@@ -255,6 +255,8 @@ describe("Aceptación QA — sondeos de aislamiento, revocación y resiliencia",
     necesidadA = (
       await api.ok<Necesidad>(
         await api.enviar("/needs", empA.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} merma de fruta en packing`,
           description: "La merma de fruta llega al doce por ciento en la planta de packing.",
         }),
@@ -291,6 +293,8 @@ describe("Aceptación QA — sondeos de aislamiento, revocación y resiliencia",
     necesidadB = (
       await api.ok<Necesidad>(
         await api.enviar("/needs", empB.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad de la otra empresa`,
           description: "Los residuos de poscosecha no tienen destino definido en la región.",
         }),
@@ -415,6 +419,8 @@ describe("Aceptación QA — sondeos de aislamiento, revocación y resiliencia",
         metodo === "GET"
           ? await api.pedir("/needs", SID_SIN_MEMBRESIA)
           : await api.enviar("/needs", SID_SIN_MEMBRESIA, {
+              // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+              communeCut: "16301", sectorCode: "salud",
               title: `${MARCA} necesidad colada vía default deny`,
               description: "La autenticación externa no sustituye la autorización interna.",
             });
@@ -841,6 +847,8 @@ describe("Aceptación QA — sondeos de aislamiento, revocación y resiliencia",
     const necesidadRes = (
       await api.ok<Necesidad>(
         await api.enviar("/needs", empB.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad de resiliencia de los sondeos`,
           description: "El flujo esencial no depende de la asistencia de IA.",
         }),
@@ -866,6 +874,8 @@ describe("Aceptación QA — sondeos de aislamiento, revocación y resiliencia",
       // La operación ESENCIAL, entera: registrar, leer y buscar siguen.
       const otra = await api.ok<Necesidad>(
         await api.enviar("/needs", empB.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad guardada con la IA caída`,
           description: "Guardar no depende del componente caído.",
         }),

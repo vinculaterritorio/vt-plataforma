@@ -146,6 +146,8 @@ describe("#283: M-08 cuenta las emitidas en un registro que no se pierde", () =>
     const res = await pedir(sid, "/needs", {
       method: "POST",
       body: JSON.stringify({
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA_TITULO} ${titulo}`,
         description: `${MARCA_DESCRIPCION} Los productores pierden fruta en poscosecha.`,
         territory: "Quillón",

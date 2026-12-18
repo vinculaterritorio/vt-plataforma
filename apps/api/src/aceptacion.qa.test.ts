@@ -326,6 +326,8 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
         method: "POST",
         headers: { ...cookieHeader(sid), "content-type": "application/json" },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: "Acopio en Chillán (T-QA)",
           description: "Texto original del borrador T-QA.",
           territory: "Chillán",

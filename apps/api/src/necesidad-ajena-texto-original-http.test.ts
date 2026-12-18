@@ -101,7 +101,7 @@ describe("#329 · originalText y fieldOrigins de una necesidad ajena, por caso (
 
     p = await sembrarPartidaDeRegion(migrador, app.get(SessionService), MARCA);
 
-    const alta = await enviar("/needs", p.sid.empresa, { title: `${MARCA} poscosecha`, description: DESCRIPCION });
+    const alta = await enviar("/needs", p.sid.empresa, { communeCut: "16301", sectorCode: "salud", title: `${MARCA} poscosecha`, description: DESCRIPCION });
     expect(alta.status, await alta.clone().text()).toBe(201);
     necesidad = (await json<{ id: string }>(alta)).id;
     const doc = await enviar(`/needs/${necesidad}/documents`, p.sid.empresa, {
@@ -121,7 +121,7 @@ describe("#329 · originalText y fieldOrigins de una necesidad ajena, por caso (
     // El desafío queda en BORRADOR: el envío a revisión lo hace la prueba de la
     // Secretaría Técnica, después de medir que sin él no lee nada.
 
-    const otra = await enviar("/needs", p.sid.empresa, { title: `${MARCA} borrador`, description: DESCRIPCION });
+    const otra = await enviar("/needs", p.sid.empresa, { communeCut: "16301", sectorCode: "salud", title: `${MARCA} borrador`, description: DESCRIPCION });
     expect(otra.status, await otra.clone().text()).toBe(201);
     borrador = (await json<{ id: string }>(otra)).id;
     const docDelBorrador = await enviar(`/needs/${borrador}/documents`, p.sid.empresa, {

@@ -274,6 +274,8 @@ describe("Aceptación M03/M04/M11/M12/M13 — confidencialidad, procesos bajo de
     necesidadA = (
       await api.ok<Necesidad>(
         await api.enviar("/needs", empA.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} merma confidencial en packing`,
           description:
             "La merma de fruta llega al doce por ciento en la planta de packing. " +
@@ -775,6 +777,8 @@ describe("Aceptación M03/M04/M11/M12/M13 — confidencialidad, procesos bajo de
     // Adversarial: un documento con instrucciones embebidas es dato, no orden.
     const hostil = await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} ficha con contenido hostil`,
         description:
           "Se daña fruta por temperatura mal controlada en cámara. " +

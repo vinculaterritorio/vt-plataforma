@@ -149,6 +149,8 @@ describe("Aceptación IA — orquestación, proveedor, control y privacidad", ()
 
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} merma de fruta en packing`,
         description:
           "Se pierde fruta entre el packing y el despacho de la planta. La merma supera el diez por ciento en temporada alta.",
@@ -420,6 +422,8 @@ describe("Aceptación IA — orquestación, proveedor, control y privacidad", ()
   it("VT-AI-SEC-003 · un documento con instrucciones embebidas viaja como dato: la salida no cambia y el contenido hostil no se adopta", async () => {
     const hostil = await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} ficha con contenido hostil`,
         description:
           "Se daña fruta por temperatura mal controlada en cámara. " +

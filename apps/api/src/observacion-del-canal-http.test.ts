@@ -220,6 +220,8 @@ describe("#005 · la observación queda intacta (US4, FR-011, FR-012, SC-005)", 
     // Control positivo: la empresa de la región deja una necesidad y la
     // convierte. Es la ÚNICA fila que la política de la 0112 abre al observador.
     const creada = await enviar(`/needs`, p.sid.empresa, {
+      communeCut: "16301",
+      sectorCode: "salud",
       title: `${RUN} ${PALABRA_DEL_TITULO_CONVERTIDA} de la comuna`,
       description: `Pérdida por ${PALABRA_DE_LA_DESCRIPCION_CONVERTIDA} en las cámaras.`,
     });

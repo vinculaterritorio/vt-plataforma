@@ -463,6 +463,8 @@ describe("Aceptación IAM — vigencia de membresías, roles compatibles, operad
     });
     const necesidad = await api.ok<{ id: string }>(
       await api.enviar("/needs", sidEmp, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} necesidad del rol empresarial`,
         description: "La misma identidad actúa desde su membresía de la empresa.",
       }),
@@ -750,6 +752,8 @@ describe("Aceptación IAM — vigencia de membresías, roles compatibles, operad
     // Los permisos efectivos son los del rol: la empresa registra necesidades…
     const necesidad = await api.ok<{ id: string }>(
       await api.enviar("/needs", sidEmp, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} necesidad tras cambio de contexto`,
         description: "El contexto activo recalculó los permisos: el rol empresarial registra.",
       }),
@@ -778,6 +782,8 @@ describe("Aceptación IAM — vigencia de membresías, roles compatibles, operad
     const sidUni = sidDeSetCookie(resActivarUni);
 
     const registrarDesdeUniversidad = await api.enviar("/needs", sidUni, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `${MARCA} intento de registro con rol institucional`,
       description: "El rol nuevo no registra necesidades: se recalculó.",
     });

@@ -131,6 +131,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: "",
           description: "Con title vacío",
         }),
@@ -149,7 +151,7 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           cookie: "vt_sid=33333333-3333-4333-8333-333333333333",
           "content-type": "application/json",
         },
-        body: JSON.stringify({ title, description: "Límite del título" }),
+        body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title, description: "Límite del título" }),
       });
 
     it("B-SIZE-2: title de 300 caracteres (el tope del contrato) → 201, guardado entero", async () => {
@@ -179,6 +181,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Description null test`,
           description: null,
         }),
@@ -197,6 +201,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Empty description`,
           description: "",
         }),
@@ -215,6 +221,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Huge description test`,
           description: hugeDescription,
         }),
@@ -237,6 +245,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Territory null`,
           description: "Sin territorio",
           territory: null,
@@ -256,6 +266,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Territory empty`,
           territory: "",
         }),
@@ -273,6 +285,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Territory unknown`,
           description: "Territorio no definido en catálogo",
           territory: "Planeta Marte",
@@ -295,6 +309,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Organization override attempt`,
           description: "Intento de crear en otra org",
           organizationId: ORG_UBB, // se ignora
@@ -354,6 +370,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Need para doble convert`,
           description: "Se convertirá y luego intentará reconvertirse",
         }),
@@ -399,6 +417,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Need para DELETE attempt`,
         }),
       });
@@ -423,6 +443,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Need para PUT attempt`,
         }),
       });
@@ -478,6 +500,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] RLS test need`,
           description: "Agrícola only",
         }),
@@ -516,6 +540,8 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `[${RUN}] Audit RLS test`,
         }),
       });

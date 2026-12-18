@@ -108,7 +108,7 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
     enviar(`/admin/organizations/${org}/regional-observation/actions/revoke`, sid);
 
   const crear = async (sid: string, titulo: string, descripcion: string) => {
-    const res = await enviar("/needs", sid, { title: titulo, description: descripcion });
+    const res = await enviar("/needs", sid, { communeCut: "16301", sectorCode: "salud", title: titulo, description: descripcion });
     expect(res.status, await res.clone().text()).toBe(201);
     return (await json<{ id: string }>(res)).id;
   };

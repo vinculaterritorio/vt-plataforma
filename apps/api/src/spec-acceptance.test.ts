@@ -532,6 +532,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
     it("S-005/Q-E1/C1 Brief L35: representante_empresarial (Rodrigo/Agrícola) INGRESA la necesidad → 201 draft+private", async () => {
       const res = await post("/needs", SID_RODRIGO, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `[${RUN}] Frío de campo para arándano en Bulnes`,
         description: `Texto original ${RUN}: falta cadena de frío en origen para el arándano de Bulnes.`,
         territory: "Bulnes",
@@ -554,6 +556,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
      */
     it("S-005/destil C-14 (R-1b): gestor_institucional NO puede INGRESAR una necesidad → POST /needs 403", async () => {
       const res = await post("/needs", SID_MARIA_UNACH, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `[${RUN}] Ingreso indebido por gestor_institucional (C-14)`,
         description: "El ingreso territorial es de la industria; la universidad estructura.",
       });
@@ -574,6 +578,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
     it("S-005/VT-TST-VS01-013 (ADR-026): organizationId del body se IGNORA en POST /needs — la fila queda en la org del contexto", async () => {
       const res = await post("/needs", SID_RODRIGO, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `[${RUN}] Need con organizationId atacante`,
         description: "Debe quedar en Agrícola Las Vegas, no en UBB.",
         organizationId: ORG_UBB, // se ignora
@@ -616,6 +622,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
     beforeAll(async () => {
       const res = await post("/needs", SID_RODRIGO, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `[${RUN}] Trazabilidad apícola (IA)`,
         description: ORIGINAL,
         territory: "Quillón",
@@ -743,6 +751,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
     beforeAll(async () => {
       const res = await post("/needs", SID_RODRIGO, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `[${RUN}] Riego tecnificado en Ñiquén (conversión)`,
         description: "Borrador destinado a convertirse en desafío.",
         territory: "Ñiquén",

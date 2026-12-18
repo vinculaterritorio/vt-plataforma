@@ -109,6 +109,8 @@ describe("Aceptación Seguridad — VT-SEC-AUTH-002 · VT-SEC-SECRET-001", () =>
     // Antes de la revocación, la sesión entra al dominio: control positivo.
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", orgPropia.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} control previo a la revocación`,
         description: "Mientras la membresía está activa, la sesión crea necesidades.",
       }),
@@ -217,6 +219,8 @@ describe("Aceptación Seguridad — VT-SEC-AUTH-002 · VT-SEC-SECRET-001", () =>
       await api.pedir("/needs", SID_SIN_CONTEXTO),
       await api.pedir(`/needs/${randomUUID()}`, orgControl.sid),
       await api.enviar("/needs", orgControl.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `<b>${MARCA}</b> con marcas`,
         description: "El título con HTML debe dar 400 por el pipe global.",
       }),

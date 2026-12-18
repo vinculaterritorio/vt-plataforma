@@ -93,7 +93,7 @@ describe("M03: necesidades y desafíos por HTTP", () => {
   const crearNecesidad = async (over: Record<string, unknown> = {}) => {
     const res = await pedir("/needs", SID_RODRIGO, {
       method: "POST",
-      body: JSON.stringify({ title: `${RUN} necesidad`, description: "texto de origen", ...over }),
+      body: JSON.stringify({ title: `${RUN} necesidad`, description: "texto de origen", communeCut: "16301", sectorCode: "salud", ...over }),
     });
     expect(res.status, "el fixture tiene que poder crear su necesidad").toBe(201);
     const n = (await res.json()) as Necesidad;

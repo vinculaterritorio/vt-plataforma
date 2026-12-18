@@ -223,6 +223,8 @@ describe("Aceptación IAM/Seguridad — VT-SEC-IAM-001..006 · VT-IAM-RF-006", (
     // Representante empresarial: registrar necesidades SÍ…
     await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} matriz de privilegios`,
         description: "Lo suyo: registrar la necesidad de la empresa.",
       }),
@@ -241,6 +243,8 @@ describe("Aceptación IAM/Seguridad — VT-SEC-IAM-001..006 · VT-IAM-RF-006", (
     expect(exportarGestor.status, "el gestor institucional sí exporta").toBe(200);
     // …registrar necesidades NO…
     const registrar = await api.enviar("/needs", uniB.sid, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `${MARCA} intento de registro del gestor`,
       description: "Estructurar no es registrar.",
     });
@@ -458,6 +462,8 @@ describe("Aceptación IAM/Seguridad — VT-SEC-IAM-001..006 · VT-IAM-RF-006", (
     // ORGANIZACIÓN: la necesidad de A es suya y sólo suya.
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} ámbito organizacional`,
         description: "Un objeto, un ámbito: la organización del contexto.",
       }),

@@ -308,7 +308,7 @@ describe("#005: validación del canal territorial (HTTP real, PG real)", () => {
       borrador = await crearBorrador("ficha");
       const res = await pedir("/needs", SID_EMPRESA, {
         method: "POST",
-        body: JSON.stringify({ title: `${RUN} plataforma de la empresa`, description: "texto de plataforma" }),
+        body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: `${RUN} plataforma de la empresa`, description: "texto de plataforma" }),
       });
       expect(res.status).toBe(201);
       plataforma = ((await res.json()) as { id: string }).id;
@@ -483,7 +483,7 @@ describe("#005: validación del canal territorial (HTTP real, PG real)", () => {
       ajena = await crearBorrador("indistinguible");
       const res = await pedir("/needs", SID_EMPRESA, {
         method: "POST",
-        body: JSON.stringify({ title: `${RUN} plataforma indistinguible`, description: "texto" }),
+        body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: `${RUN} plataforma indistinguible`, description: "texto" }),
       });
       expect(res.status).toBe(201);
       plataforma = ((await res.json()) as { id: string }).id;
@@ -647,7 +647,7 @@ describe("#005: validación del canal territorial (HTTP real, PG real)", () => {
     it("G5 · el mandato no convierte la de plataforma ajena: 404", async () => {
       const res = await pedir("/needs", SID_EMPRESA, {
         method: "POST",
-        body: JSON.stringify({ title: `${RUN} plataforma no convertible`, description: "texto" }),
+        body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: `${RUN} plataforma no convertible`, description: "texto" }),
       });
       expect(res.status).toBe(201);
       const plataforma = ((await res.json()) as { id: string }).id;

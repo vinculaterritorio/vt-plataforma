@@ -96,6 +96,8 @@ describe("GET /needs/:id/suggestions — las sugerencias sobreviven a recargar",
   };
   const crearNecesidad = async (titulo: string) => {
     const res = await post("/needs", SID_RODRIGO, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `[${RUN}] ${titulo}`,
       description: `Marcador ${RUN}: ${titulo}.`,
       territory: "Quillón",

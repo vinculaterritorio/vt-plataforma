@@ -295,6 +295,8 @@ describe("Aceptación Datos — procedencia, origen, historia, vigencia, version
   it("VT-DAT-001 · procedencia registrada: cada campo escrito deja su origen 'manual' con responsable, y la ficha lo expone", async () => {
     const creada = await api.ok<Necesidad>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} procedencia del dato`,
         description: "El alta a mano deja el origen escrito campo a campo.",
       }),
