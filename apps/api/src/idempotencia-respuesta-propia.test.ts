@@ -205,7 +205,7 @@ describe("idempotencia · un handler que responde por su cuenta no puede tumbar 
     const sid = sidDeLaCookie(entrada);
 
     const clave = CLAVE_NECESIDAD;
-    const cuerpo = JSON.stringify({ title: "Necesidad para medir la idempotencia" });
+    const cuerpo = JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: "Necesidad para medir la idempotencia" });
     const crear = () =>
       fetch(`${baseUrl}/api/v1/needs`, {
         method: "POST",

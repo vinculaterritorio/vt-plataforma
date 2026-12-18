@@ -100,6 +100,8 @@ describe("Aceptación Seguridad — VT-SEC-SEARCH-001 · VT-SEC-VIS-001", () => 
   it("VT-SEC-SEARCH-001 · el dueño encuentra su necesidad (positivo)", async () => {
     const creada = await api.ok<{ id: string; visibility: string }>(
       await api.enviar("/needs", SID_RODRIGO, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} trazabilidad de fruta en packing`,
         description: "Se pierde fruta por falta de trazabilidad entre packing y despacho.",
       }),

@@ -144,6 +144,8 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
 
   const crearNecesidad = async (titulo: string) => {
     const res = await enviar("/needs", SID_RODRIGO, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: titulo,
       description: "Se pierde fruta por falta de frío en el packing.",
     });

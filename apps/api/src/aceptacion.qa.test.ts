@@ -326,6 +326,8 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
         method: "POST",
         headers: { ...cookieHeader(sid), "content-type": "application/json" },
         body: JSON.stringify({
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: "Acopio en Chillán (T-QA)",
           description: "Texto original del borrador T-QA.",
           territory: "Chillán",
@@ -400,7 +402,10 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
         body: JSON.stringify({
           title: "Frío de campo para arándano en Bulnes",
           description: "Texto original: falta cadena de frío en origen para el arándano de Bulnes.",
-          territory: "Bulnes",
+          // Calidad en origen (17-12-2026): comuna del catálogo (Bulnes) y sector; el
+          // territorio sale del catálogo, no del texto del cliente.
+          communeCut: "16102",
+          sectorCode: "salud",
         }),
       });
       expect(created.status).toBe(201);

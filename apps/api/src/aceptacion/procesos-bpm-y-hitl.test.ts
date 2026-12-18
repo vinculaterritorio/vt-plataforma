@@ -882,6 +882,8 @@ describe("Aceptación Procesos — BPM: estados, bitácora, colaboración, IA ba
     const necesidad = (
       await api.ok<{ id: string }>(
         await api.enviar("/needs", empA.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad con asistencia`,
           description: "La merma de fruta llega al doce por ciento en la planta de packing.",
         }),

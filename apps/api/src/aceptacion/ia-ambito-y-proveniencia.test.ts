@@ -119,6 +119,8 @@ describe("Aceptación IA — VT-AI-IAM-001 · VT-AI-DAT-001 · VT-AI-DAT-002", (
   it("VT-AI-IAM-001 · la asistencia obedece al invocante: la propia funciona y se anota en su ámbito; la ajena no existe (positivo + negativo)", async () => {
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} asistencia de estructuración`,
         description: TEXTO_DECLARADO,
       }),

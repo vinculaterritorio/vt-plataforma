@@ -111,6 +111,8 @@ describe("Aceptación Seguridad — VT-SEC-TEN-002 · VT-SEC-TEN-003", () => {
   it("VT-SEC-TEN-002 · la universidad de la MISMA región abre la convertida de la empresa (positivo)", async () => {
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", p.sid.empresa, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} frío para la fruta`,
         description: "Se pierde fruta por falta de frío en el packing.",
       }),
@@ -219,6 +221,8 @@ describe("Aceptación Seguridad — VT-SEC-TEN-002 · VT-SEC-TEN-003", () => {
     necesidadPrivada = (
       await api.ok<{ id: string }>(
         await api.enviar("/needs", p.sid.empresa, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} logística de despacho`,
           description: "Ordenar la logística de la bodega.",
         }),

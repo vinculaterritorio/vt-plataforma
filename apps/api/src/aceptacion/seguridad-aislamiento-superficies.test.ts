@@ -87,6 +87,8 @@ describe("Aceptación Seguridad — VT-SEC-TEN-004", () => {
     necesidadAjena = (
       await api.ok<{ id: string; visibility: string }>(
         await api.enviar("/needs", SID_RODRIGO, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} trazabilidad de packing`,
           description: "Se pierde fruta entre el packing y el despacho.",
         }),

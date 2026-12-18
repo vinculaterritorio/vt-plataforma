@@ -86,7 +86,7 @@ describe("#287 · el nombre del actor en el historial, sólo para quien administ
   const crearNecesidad = async (sid: string): Promise<string> => {
     const r = await pedir("/needs", sid, {
       method: "POST",
-      body: JSON.stringify({ title: `Historial 287 ${Date.now().toString(36)}` }),
+      body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: `Historial 287 ${Date.now().toString(36)}` }),
     });
     expect(r.status, "la necesidad de la prueba se crea").toBe(201);
     return ((await r.json()) as { id: string }).id;

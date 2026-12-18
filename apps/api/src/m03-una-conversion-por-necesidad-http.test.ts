@@ -93,7 +93,7 @@ describe("#335 SB-2: una conversión por necesidad, también en la carrera con d
     });
 
   const nuevaNecesidad = async (nombre: string): Promise<string> => {
-    const res = await enviar("/needs", { title: `${RUN} ${nombre}`, description: "Para la carrera de conversión" });
+    const res = await enviar("/needs", { communeCut: "16301", sectorCode: "salud", title: `${RUN} ${nombre}`, description: "Para la carrera de conversión" });
     expect(res.status, await res.clone().text()).toBe(201);
     const id = ((await res.json()) as { id: string }).id;
     necesidades.push(id);

@@ -175,6 +175,9 @@ describe("Aceptación Integraciones — fomento, archivos y proveedor de IA", ()
       await api.enviar("/needs", empA.sid, {
         title: `${MARCA} necesidad con documentos`,
         description: "Necesidad de la empresa para las pruebas de archivos e IA.",
+        // Calidad en origen (17-12-2026): comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301",
+        sectorCode: "salud",
       }),
       201,
     );
@@ -398,7 +401,7 @@ describe("Aceptación Integraciones — fomento, archivos y proveedor de IA", ()
     const candidatos = [
       ...fuentesBajo(raizApi).filter(
         (p) =>
-          !p.includes(`modules${"/"}ai`) &&
+          !p.replaceAll("\\", "/").includes("modules/ai") && // rutas de Windows llevan "\\"
           !p.includes("aceptacion") &&
           !p.includes("pruebas") &&
           !p.includes("mocks"),

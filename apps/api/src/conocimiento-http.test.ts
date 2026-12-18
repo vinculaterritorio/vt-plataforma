@@ -481,7 +481,7 @@ describe("M11 · #335 SB-4: la procedencia «necesidad» es una necesidad propia
 
     const n = await pedir("/needs", SID_A, {
       method: "POST",
-      body: JSON.stringify({ title: "Necesidad de la agrícola para #335 SB-4", description: "Medir el frío." }),
+      body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: "Necesidad de la agrícola para #335 SB-4", description: "Medir el frío." }),
     });
     expect(n.status).toBe(201);
     necesidadDeAgricola = ((await n.json()) as { id: string }).id;

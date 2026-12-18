@@ -48,7 +48,7 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
   const crear = async (over: Record<string, unknown> = {}) => {
     const res = await pedir("/needs", {
       method: "POST",
-      body: JSON.stringify({ title: `${MARCA} necesidad`, description: "escrita a mano", ...over }),
+      body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: `${MARCA} necesidad`, description: "escrita a mano", ...over }),
     });
     expect(res.status, await res.clone().text()).toBe(201);
     return (await res.json()) as Necesidad;
@@ -145,7 +145,7 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
     // Guardado progresivo (S-005): mandar sólo el título no dice nada del resto.
     const res = await pedir("/needs", {
       method: "POST",
-      body: JSON.stringify({ title: `${MARCA} sólo título` }),
+      body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: `${MARCA} sólo título` }),
     });
     const n = (await res.json()) as Necesidad;
 

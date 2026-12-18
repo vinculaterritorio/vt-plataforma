@@ -221,6 +221,8 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       necesidad = (
         await ok<{ id: string }>(
           await enviar("/needs", SID_EMPRESA, {
+            // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+            communeCut: "16301", sectorCode: "salud",
             title: `${MARCA} pérdida de fruta`,
             description: "Se pierde fruta por falta de frío en el packing.",
           }),

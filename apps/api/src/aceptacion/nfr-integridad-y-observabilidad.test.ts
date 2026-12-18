@@ -299,6 +299,8 @@ describe("Aceptación NFR — integridad, propagación, resiliencia y observabil
     // Antes de la revocación, las cuatro superficies responden para la sesión.
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} necesidad de propagación`,
         description: "Sirve para medir que la revocación llega a todas las superficies.",
       }),
@@ -366,6 +368,8 @@ describe("Aceptación NFR — integridad, propagación, resiliencia y observabil
     const necesidadRes = (
       await api.ok<{ id: string }>(
         await api.enviar("/needs", empD.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad de resiliencia`,
           description: "El flujo principal debe sobrevivir a la caída de la IA.",
         }),
@@ -393,6 +397,8 @@ describe("Aceptación NFR — integridad, propagación, resiliencia y observabil
       // El flujo principal NO se interrumpe: registrar, leer y buscar siguen.
       const otra = await api.ok<{ id: string }>(
         await api.enviar("/needs", empD.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad guardada con la IA caída`,
           description: "Guardar no depende del componente caído.",
         }),
@@ -458,6 +464,8 @@ describe("Aceptación NFR — integridad, propagación, resiliencia y observabil
       // vive en la consulta, y tres errores por caminos distintos.
       const creada = await api.ok<{ id: string }>(
         await api.enviar("/needs", empD.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA_TITULO} necesidad de observabilidad`,
           description: `${MARCA_ERROR} descripción que jamás debería verse en un registro.`,
         }),
@@ -469,6 +477,8 @@ describe("Aceptación NFR — integridad, propagación, resiliencia y observabil
       const prohibida = await api.pedir("/exports/needs.csv", empD.sid);
       expect(prohibida.status).toBe(403);
       const cuerpoInvalido = await api.enviar("/needs", empD.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `<<<${MARCA_ERROR} inyección de marcas>>>`,
       });
       expect(cuerpoInvalido.status, "el saneador rechaza las marcas de inyección").toBe(400);

@@ -95,6 +95,8 @@ describe("Aceptación Seguridad — VT-SEC-AI-001..005", () => {
     necesidad = (
       await api.ok<{ id: string }>(
         await api.enviar("/needs", SID_RODRIGO, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} asistencia de poscosecha`,
           description: "Queremos ordenar la poscosecha con apoyo de IA.",
         }),

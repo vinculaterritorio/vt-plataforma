@@ -288,7 +288,7 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
   });
   it.each([["gestor_institucional", SID_MARIA], ["gestor_regional", SID_REGIONAL]])(
     "%s no origina needs y no accede al tenant empresarial", async (_role, sid) => {
-      const denied = await send("POST", "/needs", sid, { title: "Debe rechazarse" });
+      const denied = await send("POST", "/needs", sid, { communeCut: "16301", sectorCode: "salud", title: "Debe rechazarse" });
       expect(denied.status).toBe(403);
       expect(await denied.json()).toMatchObject({ error: { code: "VT_AUTH_FORBIDDEN" } });
       const foreign = await send("GET", `/needs/${NEED_MIEL_AGRICOLA}`, sid);
@@ -371,6 +371,8 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     ok(necesidades.status, [200]);
     await filas(necesidades, "necesidades de Agrícola Las Vegas");
     const createdNeedRes = await send("POST", "/needs", SID_RODRIGO_ACTIVO, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `Smoke contrato ${Date.now().toString(36)}`,
       description: "Cobertura endpoint a endpoint",
     });

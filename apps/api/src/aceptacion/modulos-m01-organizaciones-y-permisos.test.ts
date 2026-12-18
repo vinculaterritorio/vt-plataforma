@@ -695,6 +695,8 @@ describe("Aceptación M01 — organizaciones, membresías, permisos y continuida
     });
     const necesidad = await api.ok<{ id: string }>(
       await api.enviar("/needs", sidMultiEnEmpA, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} necesidad del ámbito empresa`,
         description: "La misma identidad registra desde su membresía de la empresa.",
       }),
@@ -739,6 +741,8 @@ describe("Aceptación M01 — organizaciones, membresías, permisos y continuida
     // representante —registra necesidades…
     await api.ok<{ id: string }>(
       await api.enviar("/needs", sidMultiEnEmpA, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} necesidad del rol empresarial`,
         description: "El rol de la empresa registra necesidades.",
       }),
@@ -754,6 +758,8 @@ describe("Aceptación M01 — organizaciones, membresías, permisos y continuida
     // Negativo cruzado por ámbito: con el contexto de la universidad, la
     // MISMA identidad NO registra necesidades (el rol del ámbito no lo tiene)…
     const registrarDesdeUniversidad = await api.enviar("/needs", personaMulti.sid, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `${MARCA} intento de registro desde la universidad`,
       description: "El rol institucional no registra necesidades.",
     });
@@ -821,6 +827,8 @@ describe("Aceptación M01 — organizaciones, membresías, permisos y continuida
         metodo === "GET"
           ? await api.pedir("/needs", SID_SIN_MEMBRESIA)
           : await api.enviar("/needs", SID_SIN_MEMBRESIA, {
+              // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+              communeCut: "16301", sectorCode: "salud",
               title: `${MARCA} necesidad colada vía default deny`,
               description: "La autenticación externa no sustituye la autorización interna.",
             });

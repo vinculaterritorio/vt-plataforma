@@ -239,6 +239,8 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
               "content-type": "application/json",
             },
             body: JSON.stringify({
+              // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+              communeCut: "16301", sectorCode: "salud",
               title: `[${RUN}] Concurrencia test ${i}`,
               description: `Usuario paralelo ${i}`,
               territory: "Concurrencia",
@@ -360,6 +362,8 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
             "content-type": "application/json",
           },
           body: JSON.stringify({
+            // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+            communeCut: "16301", sectorCode: "salud",
             title: `[${RUN}] Race condition test`,
             description: "Para convertir simultáneamente",
           }),
@@ -437,6 +441,8 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
               "content-type": "application/json",
             },
             body: JSON.stringify({
+              // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+              communeCut: "16301", sectorCode: "salud",
               title: `[${RUN}-AGRICOLA] RLS test ${i}`,
               description: "Agrícola RLS test",
             }),
@@ -516,6 +522,8 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
               "content-type": "application/json",
             },
             body: JSON.stringify({
+              // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+              communeCut: "16301", sectorCode: "salud",
               title: `[${RUN}-UNACH] RLS test ${i}`,
               description: "Andes RLS test",
             }),

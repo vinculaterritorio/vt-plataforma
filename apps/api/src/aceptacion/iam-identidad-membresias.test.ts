@@ -230,6 +230,8 @@ describe("Aceptación IAM — VT-IAM-RF-002 · VT-IAM-RF-005 · VT-IAM-RF-010 ·
     });
     await api.ok<{ id: string }>(
       await api.enviar("/needs", sidEEnEmpA, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} necesidad desde la otra membresía`,
         description: "La segunda membresía simultánea también abre el dominio.",
       }),
@@ -294,6 +296,8 @@ describe("Aceptación IAM — VT-IAM-RF-002 · VT-IAM-RF-005 · VT-IAM-RF-010 ·
     // Positivo: rol que registra + organización que es empresa → entra.
     await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} control positivo del rol atado al tipo`,
         description: "Representante empresarial en una empresa registra.",
       }),
@@ -301,6 +305,8 @@ describe("Aceptación IAM — VT-IAM-RF-002 · VT-IAM-RF-005 · VT-IAM-RF-010 ·
     );
     // Negativo por ROL: gestor institucional (ámbito universidad) no registra.
     const porRol = await api.enviar("/needs", uniB.sid, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `${MARCA} intento de registro desde universidad`,
       description: "El rol no registra necesidades.",
     });
@@ -310,6 +316,8 @@ describe("Aceptación IAM — VT-IAM-RF-002 · VT-IAM-RF-005 · VT-IAM-RF-010 ·
     // organización del contexto es una universidad (membresía …016, anterior
     // a la regla de #333). Rol correcto, atributo que no habilita.
     const porAtributo = await api.enviar("/needs", SID_MARIA_016, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `${MARCA} intento con rol correcto en tipo incorrecto`,
       description: "La organización del contexto no es una empresa.",
     });
@@ -326,6 +334,8 @@ describe("Aceptación IAM — VT-IAM-RF-002 · VT-IAM-RF-005 · VT-IAM-RF-010 ·
     // La necesidad nace con la membresía activa: atribución inicial.
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", empD.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} necesidad previa a la revocación`,
         description: "Se crea con la membresía activa y queda atribuida a la organización.",
       }),

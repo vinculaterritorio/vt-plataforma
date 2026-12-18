@@ -309,7 +309,13 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
     it("A1 · un representante empresarial en una EMPRESA la crea (201)", async () => {
       const res = await pedir("/needs", SID_EMPRESA, {
         method: "POST",
-        body: JSON.stringify({ title: `${RUN} de la empresa`, description: "texto de origen" }),
+        body: JSON.stringify({
+          title: `${RUN} de la empresa`,
+          description: "texto de origen",
+          // Calidad en origen (17-12-2026): comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301",
+          sectorCode: "salud",
+        }),
       });
       expect(res.status).toBe(201);
       const necesidad = (await res.json()) as { id: string; status: string };

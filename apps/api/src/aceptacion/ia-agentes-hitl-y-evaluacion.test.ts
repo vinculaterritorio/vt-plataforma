@@ -171,6 +171,8 @@ describe("Aceptación IA — HITL, evaluación multiinstitucional, memoria y nar
     necesidad1 = (
       await api.ok<{ id: string }>(
         await api.enviar("/needs", empA.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad uno`,
           description: "La merma de fruta llega al doce por ciento en la planta de packing.",
         }),
@@ -180,6 +182,8 @@ describe("Aceptación IA — HITL, evaluación multiinstitucional, memoria y nar
     necesidad2 = (
       await api.ok<{ id: string }>(
         await api.enviar("/needs", empA.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad dos`,
           description: "El trigo de primavera pierde calidad por mala secada en cosecha.",
         }),
@@ -189,6 +193,8 @@ describe("Aceptación IA — HITL, evaluación multiinstitucional, memoria y nar
     necesidadAjena = (
       await api.ok<{ id: string }>(
         await api.enviar("/needs", empB.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad de la otra empresa`,
           description: "Los residuos de poscosecha no tienen destino definido en la región.",
         }),

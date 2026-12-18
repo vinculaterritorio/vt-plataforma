@@ -182,6 +182,8 @@ describe("Aceptación Integraciones — contratos, prioridades y aislamiento", (
     await crearCatalogo();
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} merma poscosecha`,
         description: "Se pierde fruta entre la cosecha y el despacho en temporada alta.",
       }),
@@ -355,6 +357,8 @@ describe("Aceptación Integraciones — contratos, prioridades y aislamiento", (
       // (registrar y editar la necesidad) sigue completo.
       const otra = await api.ok<{ id: string }>(
         await api.enviar("/needs", empA.sid, {
+          // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+          communeCut: "16301", sectorCode: "salud",
           title: `${MARCA} necesidad con la integración apagada`,
           description: "La plataforma sigue operando sin la integración opcional.",
         }),
@@ -447,6 +451,8 @@ describe("Aceptación Integraciones — contratos, prioridades y aislamiento", (
     expect(cuerpo.error?.code).toBe("VT_CONTEXT_INVALID");
 
     const intentoDeCrear = await api.enviar("/needs", SID_SIN_MEMBRESIA, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `${MARCA} necesidad colada vía SSO`,
       description: "La autenticación externa no sustituye la autorización interna.",
     });

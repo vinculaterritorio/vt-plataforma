@@ -269,6 +269,8 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
       await pedir("/needs", SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({
+          communeCut: "16301",
+          sectorCode: "salud",
           title: `${MARCA} pérdida de fruta en poscosecha`,
           description: "Se pierde fruta por falta de frío en el packing de Chillán.",
           territory: "Ñuble",

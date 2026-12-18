@@ -89,6 +89,8 @@ describe("M03: la Secretaría Técnica sólo lee el desafío que su dueña le en
 
   const crearCaso = async (nombre: string): Promise<Caso> => {
     const n = await enviar("/needs", SID_RODRIGO, {
+      // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+      communeCut: "16301", sectorCode: "salud",
       title: `${MARCA} necesidad ${nombre}`,
       description: "Se pierde fruta por falta de frío en el packing.",
     });

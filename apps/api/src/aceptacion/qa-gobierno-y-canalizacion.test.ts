@@ -440,6 +440,8 @@ describe("Aceptación Gobierno — baseline, arquitectura y recorrido V1.0", () 
     // 1 · ACTOR y NECESIDAD: la empresa registra; nace borrador y privada.
     const necesidad = await api.ok<Necesidad>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} pérdida de fruta en poscosecha`,
         description: "Se pierde fruta por falta de frío en el packing de Chillán.",
         territory: "Ñuble",

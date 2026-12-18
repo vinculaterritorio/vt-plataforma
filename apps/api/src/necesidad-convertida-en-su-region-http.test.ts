@@ -104,7 +104,7 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
     JSON.stringify(await r.json()).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>");
 
   const crear = async (sid: string, titulo: string) => {
-    const res = await enviar("/needs", sid, { title: titulo, description: "Se pierde fruta por falta de frío." });
+    const res = await enviar("/needs", sid, { communeCut: "16301", sectorCode: "salud", title: titulo, description: "Se pierde fruta por falta de frío." });
     expect(res.status, await res.clone().text()).toBe(201);
     return (await json<{ id: string }>(res)).id;
   };

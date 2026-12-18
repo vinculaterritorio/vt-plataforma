@@ -49,7 +49,7 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
         "content-type": "application/json",
         ...(clave ? { "idempotency-key": clave } : {}),
       },
-      body: JSON.stringify({ title: titulo, description: "sembrada por idempotencia-http" }),
+      body: JSON.stringify({ communeCut: "16301", sectorCode: "salud", title: titulo, description: "sembrada por idempotencia-http" }),
     });
 
   const cuantas = async (titulo: string) =>

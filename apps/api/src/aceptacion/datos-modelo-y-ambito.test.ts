@@ -143,6 +143,8 @@ describe("Aceptación Datos — VT-DAT-003 · VT-DAT-005 · VT-DAT-008 · VT-DAT
   it("VT-DAT-003 · el identificador interno es estable: sobrevive a la edición y ancla la auditoría (positivo)", async () => {
     const creada = await api.ok<{ id: string; visibility: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} identificador estable`,
         description: "El id no cambia cuando cambia el contenido.",
       }),
@@ -212,6 +214,8 @@ describe("Aceptación Datos — VT-DAT-003 · VT-DAT-005 · VT-DAT-008 · VT-DAT
     // deriva el ámbito de su propio contexto y el campo intruso no manda.
     const creada = await api.ok<{ id: string }>(
       await api.enviar("/needs", empA.sid, {
+        // Calidad en origen: comuna del catálogo (San Carlos) y sector.
+        communeCut: "16301", sectorCode: "salud",
         title: `${MARCA} ámbito derivado del contexto`,
         description: "El organizationId del cuerpo no tiene autoridad.",
         organizationId: uniB.org,
